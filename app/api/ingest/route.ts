@@ -7,6 +7,16 @@ import { parsePrice, upsertPriceAndHistory } from '@/lib/matching/price-writer';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
+// Kaynağın (ör. Apify Amazon) verdiği gerçek puan ve yorum sayısı; yoksa alan hiç yazılmaz (DB varsayılanı 0).
+function realRating(item: any): { rating?: number; reviews_count?: number } {
+  const out: { rating?: number; reviews_count?: number } = {};
+  const rating = Number(item.rating ?? item.stars);
+  const reviews = Number(item.reviewsCount ?? item.ratingsTotal);
+  if (Number.isFinite(rating) && rating > 0 && rating <= 5) out.rating = Math.round(rating * 10) / 10;
+  if (Number.isInteger(reviews) && reviews > 0) out.reviews_count = reviews;
+  return out;
+}
+
 export async function POST(request: Request) {
   try {
     // Güvenlik Koruması
@@ -117,9 +127,9 @@ export async function POST(request: Request) {
             brand_id: brandObj?.id,
             category_id: catObj?.id,
             image_url: imgUrl,
-            rating: item.rating || item.stars || 4.5,
-            reviews_count: item.reviewsCount || item.ratingsTotal || 150,
-            is_trend: item.isTrend || true
+            // Puan/yorum yalnızca kaynak gerçekten veriyorsa yazılır; uydurma varsayılan YOK (tüketici mevzuatı).
+            ...realRating(item),
+            is_trend: item.isTrend === true
           }).select().single();
           
           if (insertErr) {

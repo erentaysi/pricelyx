@@ -289,9 +289,8 @@ async function matchAndSaveProduct({ title, price: rawPrice, originalPrice, imag
       brand_id: brandObj?.id || null,
       category_id: catObj?.id || null,
       image_url: image || null,
-      rating: 4.8,
-      reviews_count: Math.floor(Math.random() * 500) + 100,
-      is_trend: true,
+      // Sahte puan/yorum sayısı üretilmez (eskiden rating 4.8 + rastgele reviews_count yazılıyordu).
+      is_trend: false,
       specs: {}
     }).select().single();
     
