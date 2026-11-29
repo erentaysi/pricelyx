@@ -10,6 +10,10 @@ export const supabase = createClient(supabaseUrl, supabaseKey);
 // Bu client RLS'i bypass eder, asla client component'e import etme.
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
+if (!supabaseServiceKey && typeof window === 'undefined') {
+  console.error('[supabase] SUPABASE_SERVICE_ROLE_KEY tanımlı değil: supabaseAdmin anon key ile çalışıyor, RLS korumalı yazmalar ve okumalar başarısız olacak.');
+}
+
 export const supabaseAdmin = supabaseServiceKey
   ? createClient(supabaseUrl, supabaseServiceKey, {
       auth: {

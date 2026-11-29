@@ -49,7 +49,8 @@ export default function VendorApplicationPage() {
           name: formData.name,
           xmlUrl: formData.xmlUrl,
           taxId: formData.taxId,
-          inviteCode: formData.inviteCode
+          inviteCode: formData.inviteCode,
+          acceptedTerms: formData.acceptedTerms
         })
       });
 

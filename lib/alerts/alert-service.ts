@@ -4,7 +4,7 @@
  * Alarm oluşturma, değerlendirme ve tetikleme mantığı.
  * Veritabanı (Supabase) ile çalışır.
  */
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { PriceAlert, AlertType, AlertEvaluation, INotificationProvider, AlertNotification } from './types';
 import { calculateAiPriceTarget } from './ai-price-target';
 import { EmailNotificationProvider } from './notification-providers';
