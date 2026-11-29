@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { routes } from '@/lib/routes';
+import { findBrandBySlug, brandSlug } from '@/lib/brands';
 import ProductCard from '@/app/components/ProductCard';
 import { Metadata } from 'next';
 import Link from 'next/link';
@@ -16,10 +17,11 @@ export async function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const [catRes, brandRes] = await Promise.all([
+  const [catRes, brandFound] = await Promise.all([
     supabase.from('categories').select('id, name').eq('slug', params.slug).single(),
-    supabase.from('brands').select('id, name').eq('slug', params.brand_slug).single(),
+    findBrandBySlug(params.brand_slug),
   ]);
+  const brandRes = { data: brandFound };
 
   if (!catRes.data || !brandRes.data) return { title: 'Bulunamadı' };
 
@@ -37,22 +39,21 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function CategoryBrandPage({ params }: Props) {
-  const [catRes, brandRes] = await Promise.all([
+  const [catRes, brand] = await Promise.all([
     supabase.from('categories').select('id, name, slug').eq('slug', params.slug).single(),
-    supabase.from('brands').select('id, name, slug').eq('slug', params.brand_slug).single(),
+    findBrandBySlug(params.brand_slug),
   ]);
 
-  if (!catRes.data || !brandRes.data) notFound();
-  
+  if (!catRes.data || !brand) notFound();
+
   const category = catRes.data;
-  const brand = brandRes.data;
 
   // Fetch Intersected Products
   const { data: products } = await supabase
     .from('products')
     .select(`
       id, title, slug, image_url, rating, reviews_count,
-      brands (name, slug),
+      brands (name),
       categories (name, slug),
       product_prices (price, vendors(name))
     `)
@@ -67,7 +68,7 @@ export default async function CategoryBrandPage({ params }: Props) {
   // Related Brands in this Category
   const { data: relatedProducts } = await supabase
     .from('products')
-    .select('brands(name, slug)')
+    .select('brands(name)')
     .eq('category_id', category.id)
     .neq('brand_id', brand.id)
     .limit(100);
@@ -76,7 +77,7 @@ export default async function CategoryBrandPage({ params }: Props) {
   (relatedProducts || []).forEach(p => {
     if (p.brands) {
       const b = Array.isArray(p.brands) ? p.brands[0] : p.brands;
-      if (b?.slug && b?.name) relatedBrandsMap.set(b.slug, b.name);
+      if (b?.name) relatedBrandsMap.set(brandSlug(b.name), b.name);
     }
   });
 

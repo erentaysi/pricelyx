@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { routes } from '@/lib/routes';
+import { brandSlug } from '@/lib/brands';
 import ProductCard from '@/app/components/ProductCard';
 import { Metadata } from 'next';
 import Link from 'next/link';
@@ -67,7 +68,7 @@ export default async function CategoryPage({ params }: Props) {
     .from('products')
     .select(`
       id, title, slug, image_url, rating, reviews_count,
-      brands (name, slug),
+      brands (name),
       product_prices (price, last_updated_at, updated_at, vendors(name))
     `)
     .eq('category_id', category.id)
@@ -95,7 +96,7 @@ export default async function CategoryPage({ params }: Props) {
   
   const brandSlugs = Array.from(new Set(products.map(p => {
     const b = Array.isArray(p.brands) ? p.brands[0] : p.brands;
-    return b?.slug;
+    return b?.name ? brandSlug(b.name) : null;
   }).filter(Boolean)));
 
   // Schemas

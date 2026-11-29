@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { routes } from '@/lib/routes';
+import { findBrandBySlug } from '@/lib/brands';
 import ProductCard from '@/app/components/ProductCard';
 import { Metadata } from 'next';
 import Link from 'next/link';
@@ -11,19 +12,13 @@ type Props = {
   params: { slug: string };
 };
 
+// brands tablosunda slug kolonu yok: sayfalar ilk istekte üretilip önbelleğe alınır.
 export async function generateStaticParams() {
-  const { data: brands } = await supabase.from('brands').select('slug').not('slug', 'is', null);
-  return (brands || []).map((brand) => ({
-    slug: brand.slug,
-  }));
+  return [];
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { data: brand } = await supabase
-    .from('brands')
-    .select('name, slug')
-    .eq('slug', params.slug)
-    .single();
+  const brand = await findBrandBySlug(params.slug);
 
   if (!brand) return { title: 'Bulunamadı' };
 
@@ -41,11 +36,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function BrandPage({ params }: Props) {
-  const { data: brand } = await supabase
-    .from('brands')
-    .select('id, name, slug')
-    .eq('slug', params.slug)
-    .single();
+  const brand = await findBrandBySlug(params.slug);
 
   if (!brand) notFound();
 
@@ -54,7 +45,7 @@ export default async function BrandPage({ params }: Props) {
     .from('products')
     .select(`
       id, title, slug, image_url, rating, reviews_count,
-      brands (name, slug),
+      brands (name),
       categories (name, slug),
       product_prices (price, last_updated_at, updated_at, vendors(name))
     `)
