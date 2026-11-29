@@ -69,11 +69,11 @@ export class AiCoachService {
     const { data: product, error } = await supabase
       .from('products')
       .select(`
-        id, title, description, rating, reviews_count,
+        id, title, rating, reviews_count,
         brands (name),
         categories (id, name),
         product_prices (price, vendors(name)),
-        price_history (price, date)
+        price_history (price, date:recorded_at)
       `)
       .eq('id', productId)
       .single();

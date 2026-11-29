@@ -87,9 +87,9 @@ export async function GET(request: Request) {
     // Fiyat geçmişini al
     const { data: history } = await supabase
       .from('price_history')
-      .select('price, date')
+      .select('price, date:recorded_at')
       .eq('product_id', productId)
-      .order('date', { ascending: false })
+      .order('recorded_at', { ascending: false })
       .limit(90);
 
     if (!history || history.length < 5 || !currentPrice) {

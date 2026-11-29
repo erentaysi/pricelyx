@@ -238,7 +238,7 @@ export class ScoringService {
       .select(`
         id, rating, reviews_count, category_id,
         product_prices (price),
-        price_history (price, date)
+        price_history (price, date:recorded_at)
       `)
       .eq('id', productId)
       .single();
