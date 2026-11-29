@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { generateProductSlug } from '@/lib/utils';
+import { revalidatePath } from 'next/cache';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -53,6 +54,8 @@ export async function POST(request: Request) {
     let insertedCount = 0;
     let updatedCount = 0;
     let skippedCount = 0;
+    // Bu batch'te fiyatı yazılan ürünlerin slug'ları: yalnızca bu sayfalar geçersiz kılınır.
+    const touchedSlugs = new Set<string>();
 
     // 4. Diziyi Teker Teker İşle
     for (const item of productsArray) {
@@ -89,13 +92,14 @@ export async function POST(request: Request) {
         const cleanTitle = title.trim();
         // Ürünü Kontrol Et (daha önce eklenmiş mi?)
         const { data: existingProducts, error: existErr } = await supabase.from('products')
-          .select('id')
+          .select('id, slug')
           .ilike('title', cleanTitle)
           .limit(1);
           
         if (existErr) console.error(`[Ingest Error] Ürün arama hatası (${cleanTitle}):`, existErr.message);
           
         let finalProductId = existingProducts && existingProducts.length > 0 ? existingProducts[0].id : null;
+        let finalSlug: string | null = existingProducts && existingProducts.length > 0 ? existingProducts[0].slug : null;
         console.log(`[Ingest Trace] Ürün: ${cleanTitle} | Var Mı: ${finalProductId ? 'EVET (' + finalProductId + ')' : 'HAYIR'}`);
 
         if (!finalProductId) {
@@ -120,6 +124,7 @@ export async function POST(request: Request) {
             finalProductId = newProd.id;
             const generatedSlug = generateProductSlug(cleanTitle, newProd.id);
             const { error: updateErr } = await supabase.from('products').update({ slug: generatedSlug }).eq('id', newProd.id);
+            if (!updateErr) finalSlug = generatedSlug;
             if (updateErr) console.error(`[Ingest Error] Slug güncellenemedi (${cleanTitle}):`, updateErr.message);
           }
         }
@@ -217,6 +222,7 @@ export async function POST(request: Request) {
              insertedCount++;
           }
           processedCount++;
+          if (finalSlug) touchedSlugs.add(finalSlug);
         } else {
           console.error(`[Ingest Trace] SKIPPED: finalProductId=${finalProductId}, activeVendorId=${activeVendorId} | Ürün: ${cleanTitle}`);
           skippedCount++;
@@ -229,11 +235,20 @@ export async function POST(request: Request) {
       }
     }
 
-    // On-Demand Revalidation: Fiyatlar güncellendiği için ürün ve kategori sayfalarını cache'ten temizle
-    const { revalidatePath } = require('next/cache');
-    revalidatePath('/urunler/[slug]', 'page');
-    revalidatePath('/kategori/[slug]', 'page');
-    revalidatePath('/', 'page');
+    // Önbellek yenileme (Vercel Active CPU için hedefli):
+    // Eskiden her batch'te TÜM ürün/kategori sayfaları ve ana sayfa geçersiz kılınıyordu; bir scrape turunda
+    // onlarca batch olduğu için ISR fiilen hiç çalışmıyor, botlar her sayfayı yeniden render ettiriyordu.
+    // - Her batch: yalnızca bu batch'te fiyatı yazılan ürün sayfaları (render etmez, sadece eskimiş işaretler).
+    // - Tur sonu: n8n turun SON batch isteğine ?revalidate=all eklerse (POST /api/ingest?revalidate=all)
+    //   ana sayfa, kategori ve marka sayfaları bir kez yenilenir. Boş gövdeli istek 400 döner; son batch'le gönder.
+    //   Göndermezse bu sayfalar zaten en geç 1 saatte (revalidate = 3600) kendiliğinden yenilenir.
+    touchedSlugs.forEach((slug) => revalidatePath(`/urunler/${slug}`));
+    const revalidateAll = new URL(request.url).searchParams.get('revalidate') === 'all';
+    if (revalidateAll) {
+      revalidatePath('/kategori/[slug]', 'page');
+      revalidatePath('/marka/[slug]', 'page');
+      revalidatePath('/', 'page');
+    }
 
     return NextResponse.json({ 
       success: true, 
@@ -242,7 +257,9 @@ export async function POST(request: Request) {
         received: productsArray.length,
         inserted: insertedCount,
         updated: updatedCount,
-        skipped: skippedCount
+        skipped: skippedCount,
+        revalidatedProductPages: touchedSlugs.size,
+        revalidatedListings: revalidateAll
       }
     });
 
