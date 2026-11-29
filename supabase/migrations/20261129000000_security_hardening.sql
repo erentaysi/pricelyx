@@ -1,5 +1,9 @@
 -- Güvenlik sıkılaştırması: P0-6 (satıcının kendini onaylaması / sahte fiyat) ve P0-7 (alarm e-postası sızıntısı)
--- ÖNKOŞUL: alert-service ve /git/[id] route'unun supabaseAdmin kullanan sürümü DEPLOY edilmiş olmalı.
+-- Sıra notu: Normalde önce supabaseAdmin kullanan kod deploy edilir. Site durdurulmuşken uygulanması güvenli:
+-- eski kodda misafir alarmı zaten çalışmıyor (is_triggered kolonu yoktu), satıcı paneli güncellemeleri çalışmaya devam eder.
+-- Bu migration'dan sonra anon key ile affiliate_campaigns'a yazan scriptler (scripts/seed_campaigns.js) reddedilir.
+-- Gövde, supabase/tests/security_hardening_rollback_test.sql ile canlıda geri alınan işlemde test edildi.
+-- Geri alma: supabase/rollback/20261129000000_security_hardening_down.sql
 -- Politika adları canlıda farklı olabileceği için ilgili tablolardaki politikalar komut tipine göre dinamik olarak kaldırılır.
 
 BEGIN;
@@ -83,3 +87,13 @@ BEGIN
 END $$;
 
 COMMIT;
+
+-- ── Doğrulama (salt okuma): uygulamadan sonra beklenen politikalar ──
+-- price_alerts: alerts_owner_select / alerts_owner_update / alerts_owner_delete (yalnızca authenticated)
+-- product_prices: yalnızca SELECT ("Herkes fiyatları okuyabilir")
+-- vendors: SELECT + vendors_owner_update; affiliate_campaigns: yalnızca SELECT; clicks: RLS açık, politika yok
+SELECT tablename, policyname, cmd, roles::text
+FROM pg_policies
+WHERE schemaname = 'public'
+  AND tablename IN ('vendors', 'product_prices', 'price_alerts', 'affiliate_campaigns', 'clicks')
+ORDER BY tablename, policyname;
