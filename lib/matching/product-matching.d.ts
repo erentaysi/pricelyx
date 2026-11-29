@@ -6,6 +6,7 @@ export interface Fingerprint {
   tokens: Set<string>;
   digitTokens: Set<string>;
   variants: Set<string>;
+  accessories: Set<string>;
   modelCodes: Set<string>;
   brand: string;
   barcode: string | null;
