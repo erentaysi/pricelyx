@@ -62,12 +62,12 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 
   const title = `${product.title} Fiyatları | En Uygun Fiyat`;
   const description = `${brandName} ${product.title} ürününün en ucuz fiyatını bulun, fiyat geçmişini inceleyin. Trendyol, Amazon ve Hepsiburada fiyatlarını karşılaştırın.`;
-  const canonicalUrl = routes.productCanonical(params.slug);
+  const canonicalPath = routes.product(params.slug); // generateSeoMetadata SITE_URL ekler: tam URL verilirse çift domain oluşur
 
   return generateSeoMetadata({
     title,
     description,
-    path: canonicalUrl,
+    path: canonicalPath,
     imageUrl: product.image_url?.replace('http://', 'https://'),
   });
 }
