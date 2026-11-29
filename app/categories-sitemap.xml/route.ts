@@ -9,7 +9,10 @@ export async function GET() {
   
   const { data: categories } = await supabase
     .from('categories')
-    .select('slug').not('slug', 'is', null);
+    // Yalnızca ürünü olan kategoriler: boş kategori sayfası 404 döner, sitemap'te olmamalı.
+    .select('slug, products!inner(id)')
+    .not('slug', 'is', null)
+    .limit(1, { foreignTable: 'products' });
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

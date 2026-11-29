@@ -52,9 +52,8 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     .eq('slug', params.slug)
     .single();
 
-  if (!product) {
-    return { title: 'Ürün Bulunamadı' };
-  }
+  // Gövde akışa başlamadan 404 status'u verilsin (soft 404 önlemi, bkz. kategori/[slug]).
+  if (!product) notFound();
 
   const categoryObj: any = Array.isArray(product.categories) ? product.categories[0] : product.categories;
   const categoryName = categoryObj?.name || 'Kategori';
@@ -63,12 +62,12 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 
   const title = `${product.title} Fiyatları | En Uygun Fiyat`;
   const description = `${brandName} ${product.title} ürününün en ucuz fiyatını bulun, fiyat geçmişini inceleyin. Trendyol, Amazon ve Hepsiburada fiyatlarını karşılaştırın.`;
-  const canonicalUrl = routes.productCanonical(params.slug);
+  const canonicalPath = routes.product(params.slug); // generateSeoMetadata SITE_URL ekler: tam URL verilirse çift domain oluşur
 
   return generateSeoMetadata({
     title,
     description,
-    path: canonicalUrl,
+    path: canonicalPath,
     imageUrl: product.image_url?.replace('http://', 'https://'),
   });
 }
@@ -183,28 +182,42 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   const priceValidUntil = new Date();
   priceValidUntil.setDate(priceValidUntil.getDate() + 7); // 1 haftalık geçerlilik
   
-  // JSON-LD Structured Data for Google (Sadece taze fiyat varsa ve lowestPrice > 0 ise offers ekle)
-  const offersSchema = lowestPrice > 0 && freshPrices.length > 0 ? {
-    '@type': 'AggregateOffer',
-    url: `https://www.piinti.com/urunler/${params.slug}`,
+  // JSON-LD teklifleri: yalnızca 30 günden taze fiyatlar (sayfada eski fiyatlar "güncel değil" diye soluk gösteriliyor;
+  // Google'a doğrulanamayan fiyat vermemek için bilinçli olarak dışarıda). Mağaza başına tek teklif (en ucuz).
+  const freshByVendor = new Map<string, any>();
+  for (const sp of freshPrices) {
+    const key = String(sp.vendor_id || sp.vendors?.id || sp.vendors?.name || sp.product_url);
+    const prev = freshByVendor.get(key);
+    if (!prev || Number(sp.price) < Number(prev.price)) freshByVendor.set(key, sp);
+  }
+  const offerList = Array.from(freshByVendor.values()).map((sp: any) => ({
+    '@type': 'Offer',
+    price: Number(sp.price),
     priceCurrency: 'TRY',
-    lowPrice: lowestPrice,
-    highPrice: highestPrice > 0 ? highestPrice : lowestPrice,
-    offerCount: freshPrices.length,
-    offers: freshPrices.map((sp: any) => ({
-      '@type': 'Offer',
-      price: sp.price,
-      priceCurrency: 'TRY',
-      priceValidUntil: priceValidUntil.toISOString().split('T')[0],
-      itemCondition: 'https://schema.org/NewCondition',
-      availability: sp.in_stock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-      url: sp.product_url ? sp.product_url : `https://www.piinti.com/git/${product.id}?vendor=${sp.vendor_id || sp.vendors?.id}`,
-      seller: {
-        '@type': 'Organization',
-        name: sp.vendors?.name || 'Bilinmeyen Satıcı'
-      }
-    }))
-  } : undefined;
+    priceValidUntil: priceValidUntil.toISOString().split('T')[0],
+    itemCondition: 'https://schema.org/NewCondition',
+    ...(sp.in_stock === true
+      ? { availability: 'https://schema.org/InStock' }
+      : sp.in_stock === false
+      ? { availability: 'https://schema.org/OutOfStock' }
+      : {}),
+    url: sp.product_url && String(sp.product_url).startsWith('http') ? sp.product_url : routes.productCanonical(params.slug),
+    seller: { '@type': 'Organization', name: sp.vendors?.name || 'Bilinmeyen Satıcı' },
+  }));
+
+  const offersSchema = offerList.length === 0
+    ? undefined
+    : offerList.length === 1
+    ? offerList[0]
+    : {
+        '@type': 'AggregateOffer',
+        url: routes.productCanonical(params.slug),
+        priceCurrency: 'TRY',
+        lowPrice: Math.min(...offerList.map((o) => o.price)),
+        highPrice: Math.max(...offerList.map((o) => o.price)),
+        offerCount: offerList.length,
+        offers: offerList,
+      };
 
   const productLd: any = {
     '@context': 'https://schema.org',
@@ -213,7 +226,6 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
     image: product.image_url ? [product.image_url.replace('http://', 'https://')] : undefined,
     description: (product.title || 'Ürün') + ' modeli en ucuz fiyat seçenekleriyle Piinti\'de! Tüm mağazaların fiyatlarını tek ekranda karşılaştırın.',
     sku: product.id.toString(),
-    mpn: product.id.toString(),
     brand: {
       '@type': 'Brand',
       name: brandName || 'Diğer',
@@ -242,7 +254,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.home() },
+      { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.homeCanonical() },
       ...(categoryName ? [{ '@type': 'ListItem', position: 2, name: categoryName, item: routes.categoryCanonical(generateSeoSlug(categoryName)) }] : []),
       { '@type': 'ListItem', position: categoryName ? 3 : 2, name: product.title, item: routes.productCanonical(params.slug) }
     ]
@@ -298,7 +310,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
            <ChevronRight className="w-3 h-3" />
            {categoryName && (
              <>
-               <Link href={`/urunler?cat=${categoryName}`} className="hover:text-primary transition-colors">{categoryName}</Link>
+               <Link href={routes.category(generateSeoSlug(categoryName))} className="hover:text-primary transition-colors">{categoryName}</Link>
                <ChevronRight className="w-3 h-3" />
              </>
            )}

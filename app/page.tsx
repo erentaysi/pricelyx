@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
+import { routes } from '@/lib/routes';
 import SearchForm from '@/app/components/SearchForm';
 import { 
   Smartphone, 
@@ -39,7 +40,7 @@ export default async function Home() {
     supabase
       .from('products')
       .select(`
-        id, title, image_url, rating, reviews_count, is_trend, category_id,
+        id, title, slug, image_url, rating, reviews_count, is_trend, category_id,
         brands (name),
         product_prices!inner (price, original_price, vendor_id, last_updated_at, updated_at, vendors(id, name))
       `)
@@ -206,9 +207,11 @@ export default async function Home() {
               <div className="flex overflow-x-auto hide-scrollbar gap-4 pb-2 md:pb-0 px-2">
                   {dbCategories?.map(cat => {
                       const count = productsList.filter(p => p.category_id === cat.id).length;
+                      // Ürünü olmayan kategori sayfası 404 döner: kırık iç link verme.
+                      if (count === 0) return null;
                       return (
                           <Link 
-                            href={`/urunler?cat=${cat.name}`} 
+                            href={routes.category(cat.slug)} 
                             key={cat.id}
                             className="flex items-center gap-3 bg-slate-50 hover:bg-primary/5 text-slate-700 hover:text-primary px-5 py-3 rounded-2xl whitespace-nowrap transition-all duration-300 border border-slate-100 hover:border-primary/20 group shadow-sm hover:shadow-md hover:-translate-y-0.5 flex-none min-w-max"
                           >
@@ -293,7 +296,7 @@ export default async function Home() {
                       </div>
                       <h2 className="text-2xl md:text-3xl font-black text-slate-800">Popüler {section.category.name}</h2>
                   </div>
-                  <Link href={`/urunler?cat=${section.category.slug}`} className="text-primary font-bold hover:underline flex items-center gap-1 bg-white px-4 py-2 rounded-full border border-primary/20 shadow-sm hover:bg-primary/5 transition-colors">
+                  <Link href={routes.category(section.category.slug)} className="text-primary font-bold hover:underline flex items-center gap-1 bg-white px-4 py-2 rounded-full border border-primary/20 shadow-sm hover:bg-primary/5 transition-colors">
                       Tümünü Gör <ChevronRight className="w-4 h-4" />
                   </Link>
                 </div>

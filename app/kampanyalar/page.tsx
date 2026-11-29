@@ -4,6 +4,13 @@ import ProductCard from '@/app/components/ProductCard';
 import CountdownTimer from '@/app/components/CountdownTimer';
 import { Tag, ExternalLink, CheckCircle2 } from 'lucide-react';
 import CopyButton from './CopyButton';
+import { generateSeoMetadata } from '@/lib/seo';
+
+export const metadata = generateSeoMetadata({
+  title: 'Fırsatlar ve İndirim Kampanyaları',
+  description: 'Fiyatı düşen ürünler, güncel indirim kodları ve mağaza kampanyaları tek sayfada. Trendyol, Hepsiburada, Amazon ve diğer mağazalardaki fırsatları Piinti ile yakalayın.',
+  path: '/kampanyalar',
+});
 
 export const revalidate = 3600;
 
@@ -12,7 +19,7 @@ export default async function Kampanyalar() {
   const { data: discountedProducts } = await supabase
     .from('products')
     .select(`
-      id, title, image_url, rating, reviews_count, is_trend,
+      id, title, slug, image_url, rating, reviews_count, is_trend,
       brands (name),
       categories (slug),
       product_prices!inner (price, original_price)
@@ -83,8 +90,8 @@ export default async function Kampanyalar() {
               <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
                   <Link href="#kuponlar" className="px-6 py-3 bg-purple-50 hover:bg-purple-100 text-purple-600 rounded-xl font-bold whitespace-nowrap transition-all flex items-center gap-2"><Tag className="w-4 h-4"/> Aktif Kuponlar</Link>
                   <Link href="#urunler" className="px-6 py-3 bg-red-500 hover:bg-red-600 text-white rounded-xl font-bold whitespace-nowrap shadow-md shadow-red-500/20 transition-all flex items-center gap-2">🔥 Flaş İndirimler</Link>
-                  <Link href="/urunler?cat=akilli-telefon" className="px-6 py-3 bg-blue-50 text-blue-600 rounded-xl font-bold whitespace-nowrap hover:bg-blue-100 transition-colors flex items-center gap-2">📱 Telefonlar</Link>
-                  <Link href="/urunler?cat=bilgisayar-laptop" className="px-6 py-3 bg-indigo-50 text-indigo-600 rounded-xl font-bold whitespace-nowrap hover:bg-indigo-100 transition-colors flex items-center gap-2">💻 Laptop & PC</Link>
+                  <Link href="/kategori/cep-telefonu-aksesuar" className="px-6 py-3 bg-blue-50 text-blue-600 rounded-xl font-bold whitespace-nowrap hover:bg-blue-100 transition-colors flex items-center gap-2">📱 Telefonlar</Link>
+                  <Link href="/kategori/bilgisayar-laptop" className="px-6 py-3 bg-indigo-50 text-indigo-600 rounded-xl font-bold whitespace-nowrap hover:bg-indigo-100 transition-colors flex items-center gap-2">💻 Laptop & PC</Link>
               </div>
           </div>
       </section>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Database, Star } from "lucide-react";
 import { generateProductSlug } from "@/lib/utils";
+import { routes } from "@/lib/routes";
 import { analyzePriceTrend } from "@/lib/analytics";
 import { isPriceStale } from "@/lib/price-utils";
 
@@ -51,7 +52,7 @@ export default function ProductCard({ product }: ProductCardProps) {
   };
 
   return (
-    <Link href={`/urun/${generateProductSlug(product.title, product.id)}`} className="group h-full">
+    <Link href={product.slug ? routes.product(product.slug) : `/urun/${generateProductSlug(product.title, product.id)}`} className="group h-full">
       <div className="bg-white rounded-3xl border border-slate-100 hover:border-primary/20 hover:shadow-2xl hover:shadow-primary/5 transition-all duration-500 flex flex-col h-full overflow-hidden relative">
         
         {/* Badges Container */}

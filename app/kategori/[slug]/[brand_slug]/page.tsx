@@ -5,6 +5,7 @@ import { findBrandBySlug, brandSlug } from '@/lib/brands';
 import ProductCard from '@/app/components/ProductCard';
 import { Metadata } from 'next';
 import Link from 'next/link';
+import { cache } from 'react';
 
 export const revalidate = 3600;
 
@@ -16,17 +17,40 @@ export async function generateStaticParams() {
   return [];
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const [catRes, brandFound] = await Promise.all([
-    supabase.from('categories').select('id, name').eq('slug', params.slug).single(),
-    findBrandBySlug(params.brand_slug),
+// Metadata ve sayfa aynı veriyi kullanır. notFound() metadata içinde: bkz. kategori/[slug] (soft 404).
+const getCategoryBrandPageData = cache(async (catSlug: string, brandSlugParam: string) => {
+  const [catRes, brand] = await Promise.all([
+    supabase.from('categories').select('id, name, slug').eq('slug', catSlug).maybeSingle(),
+    findBrandBySlug(brandSlugParam),
   ]);
-  const brandRes = { data: brandFound };
+  if (!catRes.data || !brand) return null;
+  const category = catRes.data;
 
-  if (!catRes.data || !brandRes.data) return { title: 'Bulunamadı' };
+  const { data: products } = await supabase
+    .from('products')
+    .select(`
+      id, title, slug, image_url, rating, reviews_count,
+      brands (name),
+      categories (name, slug),
+      product_prices (price, last_updated_at, updated_at, vendors(name))
+    `)
+    .eq('category_id', category.id)
+    .eq('brand_id', brand.id)
+    .order('created_at', { ascending: false })
+    .limit(40);
 
-  const title = `En Ucuz ${brandRes.data.name} ${catRes.data.name} Fiyatları`;
-  const description = routes.seoContent.getCategoryBrandDescription(catRes.data.name, brandRes.data.name);
+  // Zayıf İçerik Koruması (Thin Content)
+  if (!products || products.length === 0) return null;
+  return { category, brand, products };
+});
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const pageData = await getCategoryBrandPageData(params.slug, params.brand_slug);
+  if (!pageData) notFound();
+  const { category, brand } = pageData;
+
+  const title = `En Ucuz ${brand.name} ${category.name} Fiyatları`;
+  const description = routes.seoContent.getCategoryBrandDescription(category.name, brand.name);
   const canonical = routes.categoryBrandCanonical(params.slug, params.brand_slug);
 
   return {
@@ -39,31 +63,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function CategoryBrandPage({ params }: Props) {
-  const [catRes, brand] = await Promise.all([
-    supabase.from('categories').select('id, name, slug').eq('slug', params.slug).single(),
-    findBrandBySlug(params.brand_slug),
-  ]);
-
-  if (!catRes.data || !brand) notFound();
-
-  const category = catRes.data;
-
-  // Fetch Intersected Products
-  const { data: products } = await supabase
-    .from('products')
-    .select(`
-      id, title, slug, image_url, rating, reviews_count,
-      brands (name),
-      categories (name, slug),
-      product_prices (price, vendors(name))
-    `)
-    .eq('category_id', category.id)
-    .eq('brand_id', brand.id)
-    .order('created_at', { ascending: false })
-    .limit(40);
-
-  // Zayıf İçerik Koruması (Thin Content)
-  if (!products || products.length === 0) notFound();
+  const pageData = await getCategoryBrandPageData(params.slug, params.brand_slug);
+  if (!pageData) notFound();
+  const { category, brand, products } = pageData;
 
   // Related Brands in this Category
   const { data: relatedProducts } = await supabase
@@ -85,7 +87,7 @@ export default async function CategoryBrandPage({ params }: Props) {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.home() },
+      { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.homeCanonical() },
       { '@type': 'ListItem', position: 2, name: category.name, item: routes.categoryCanonical(category.slug) },
       { '@type': 'ListItem', position: 3, name: `${brand.name} ${category.name}`, item: routes.categoryBrandCanonical(category.slug, brand.slug) }
     ]

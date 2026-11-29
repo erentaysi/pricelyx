@@ -5,6 +5,7 @@ import { brandSlug } from '@/lib/brands';
 import ProductCard from '@/app/components/ProductCard';
 import { Metadata } from 'next';
 import Link from 'next/link';
+import { cache } from 'react';
 
 export const revalidate = 3600; // ISR (1 saat)
 
@@ -19,14 +20,37 @@ export async function generateStaticParams() {
   }));
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+// Metadata ve sayfa aynı veriyi kullanır (istek başına tek sorgu).
+// notFound() metadata içinde çağrılır: kök loading.tsx yüzünden sayfa gövdesi akışa 200 ile
+// başladığında atılan notFound() status'u değiştiremiyor (soft 404). Metadata akıştan önce çözülür.
+const getCategoryPageData = cache(async (slug: string) => {
   const { data: category } = await supabase
     .from('categories')
-    .select('name, slug')
-    .eq('slug', params.slug)
-    .single();
+    .select('id, name, slug, parent_id')
+    .eq('slug', slug)
+    .maybeSingle();
+  if (!category) return null;
 
-  if (!category) return { title: 'Bulunamadı' };
+  const { data: products } = await supabase
+    .from('products')
+    .select(`
+      id, title, slug, image_url, rating, reviews_count,
+      brands (name),
+      product_prices (price, last_updated_at, updated_at, vendors(name))
+    `)
+    .eq('category_id', category.id)
+    .order('created_at', { ascending: false })
+    .limit(40);
+
+  // Eğer kategoride hiç ürün yoksa boş sayfa oluşturma (Thin Content Koruması)
+  if (!products || products.length === 0) return null;
+  return { category, products };
+});
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const pageData = await getCategoryPageData(params.slug);
+  if (!pageData) notFound();
+  const { category } = pageData;
 
   const title = `${category.name} Modelleri, Fiyatları ve İndirimleri`;
   const description = routes.seoContent.getCategoryDescription(category.name);
@@ -53,39 +77,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function CategoryPage({ params }: Props) {
-  const { data: category } = await supabase
-    .from('categories')
-    .select('id, name, slug, parent_id')
-    .eq('slug', params.slug)
-    .single();
-
-  if (!category) {
-    notFound();
-  }
-
-  // Fetch Category Products
-  const { data: products } = await supabase
-    .from('products')
-    .select(`
-      id, title, slug, image_url, rating, reviews_count,
-      brands (name),
-      product_prices (price, last_updated_at, updated_at, vendors(name))
-    `)
-    .eq('category_id', category.id)
-    .order('created_at', { ascending: false })
-    .limit(40);
-
-  // Eğer kategoride hiç ürün yoksa boş sayfa oluşturma (Thin Content Koruması)
-  if (!products || products.length === 0) {
-    notFound();
-  }
+  const pageData = await getCategoryPageData(params.slug);
+  if (!pageData) notFound();
+  const { category, products } = pageData;
 
   // Fetch Related Categories
   const { data: relatedCategories } = await supabase
     .from('categories')
-    .select('name, slug')
+    .select('name, slug, products!inner(id)') // yalnızca ürünü olan kategoriler (boş kategori 404 döner)
     .eq('parent_id', category.parent_id || category.id)
     .neq('id', category.id)
+    .limit(1, { foreignTable: 'products' })
     .limit(5);
 
   // Extract Brands for Internal Linking
@@ -104,8 +106,8 @@ export default async function CategoryPage({ params }: Props) {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.home() },
-      { '@type': 'ListItem', position: 2, name: 'Tüm Kategoriler', item: routes.listing() },
+      { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.homeCanonical() },
+      { '@type': 'ListItem', position: 2, name: 'Tüm Kategoriler', item: routes.listingCanonical() },
       { '@type': 'ListItem', position: 3, name: category.name, item: routes.categoryCanonical(category.slug) }
     ]
   };

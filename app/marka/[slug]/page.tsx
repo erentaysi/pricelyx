@@ -5,6 +5,7 @@ import { findBrandBySlug } from '@/lib/brands';
 import ProductCard from '@/app/components/ProductCard';
 import { Metadata } from 'next';
 import Link from 'next/link';
+import { cache } from 'react';
 
 export const revalidate = 3600;
 
@@ -17,10 +18,32 @@ export async function generateStaticParams() {
   return [];
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const brand = await findBrandBySlug(params.slug);
+// Metadata ve sayfa aynı veriyi kullanır. notFound() metadata içinde: bkz. kategori/[slug] (soft 404).
+const getBrandPageData = cache(async (slug: string) => {
+  const brand = await findBrandBySlug(slug);
+  if (!brand) return null;
 
-  if (!brand) return { title: 'Bulunamadı' };
+  const { data: products } = await supabase
+    .from('products')
+    .select(`
+      id, title, slug, image_url, rating, reviews_count,
+      brands (name),
+      categories (name, slug),
+      product_prices (price, last_updated_at, updated_at, vendors(name))
+    `)
+    .eq('brand_id', brand.id)
+    .order('created_at', { ascending: false })
+    .limit(40);
+
+  // Zayıf İçerik Koruması
+  if (!products || products.length === 0) return null;
+  return { brand, products };
+});
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const pageData = await getBrandPageData(params.slug);
+  if (!pageData) notFound();
+  const { brand } = pageData;
 
   const title = `${brand.name} Ürünleri, Fiyatları ve Kampanyaları`;
   const description = routes.seoContent.getBrandDescription(brand.name);
@@ -36,25 +59,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function BrandPage({ params }: Props) {
-  const brand = await findBrandBySlug(params.slug);
-
-  if (!brand) notFound();
-
-  // Fetch Brand Products
-  const { data: products } = await supabase
-    .from('products')
-    .select(`
-      id, title, slug, image_url, rating, reviews_count,
-      brands (name),
-      categories (name, slug),
-      product_prices (price, last_updated_at, updated_at, vendors(name))
-    `)
-    .eq('brand_id', brand.id)
-    .order('created_at', { ascending: false })
-    .limit(40);
-
-  // Zayıf İçerik Koruması
-  if (!products || products.length === 0) notFound();
+  const pageData = await getBrandPageData(params.slug);
+  if (!pageData) notFound();
+  const { brand, products } = pageData;
 
   // Extract Categories for Internal Linking (e.g. Apple Telefonlar, Apple Tabletler)
   const categoriesMap = new Map();
@@ -71,8 +78,8 @@ export default async function BrandPage({ params }: Props) {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.home() },
-      { '@type': 'ListItem', position: 2, name: 'Markalar', item: routes.listing() },
+      { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.homeCanonical() },
+      { '@type': 'ListItem', position: 2, name: 'Markalar', item: routes.listingCanonical() },
       { '@type': 'ListItem', position: 3, name: brand.name, item: routes.brandCanonical(brand.slug) }
     ]
   };
