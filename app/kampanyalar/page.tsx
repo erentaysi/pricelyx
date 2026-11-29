@@ -12,7 +12,7 @@ export default async function Kampanyalar() {
   const { data: discountedProducts } = await supabase
     .from('products')
     .select(`
-      id, title, image_url, rating, reviews_count, is_trend,
+      id, title, slug, image_url, rating, reviews_count, is_trend,
       brands (name),
       categories (slug),
       product_prices!inner (price, original_price)

@@ -39,7 +39,7 @@ export default async function Home() {
     supabase
       .from('products')
       .select(`
-        id, title, image_url, rating, reviews_count, is_trend, category_id,
+        id, title, slug, image_url, rating, reviews_count, is_trend, category_id,
         brands (name),
         product_prices!inner (price, original_price, vendor_id, last_updated_at, updated_at, vendors(id, name))
       `)

@@ -156,7 +156,7 @@ export default function HesabimPage() {
                   <h3 className="font-bold text-slate-900 line-clamp-2 text-sm h-10 mb-2">{product.title}</h3>
                   <div className="flex items-center justify-between mt-4">
                     <span className="text-lg font-black text-primary">{minPrice.toLocaleString('tr-TR')} TL</span>
-                    <Link href={`/urun/${product.slug}`} className="w-8 h-8 bg-slate-900 text-white rounded-full flex items-center justify-center hover:bg-primary transition-colors">
+                    <Link href={`/urunler/${product.slug}`} className="w-8 h-8 bg-slate-900 text-white rounded-full flex items-center justify-center hover:bg-primary transition-colors">
                       <ExternalLink className="w-4 h-4" />
                     </Link>
                   </div>
