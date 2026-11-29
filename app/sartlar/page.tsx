@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Kullanım Koşulları | Piinti',
+  title: 'Kullanım Koşulları',
   description: 'Piinti Kullanım Koşulları ve Şartlar.',
 };
 

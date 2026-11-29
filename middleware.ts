@@ -2,17 +2,16 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
 
+// Middleware yalnızca oturum gerektiren yollarda çalışır (bkz. config.matcher).
+// Eskiden ürün, kategori, blog, görsel, robots.txt ve sitemap dahil her istekte çalışıp Supabase oturumunu
+// yeniliyordu; bu Vercel Active CPU'sunu gereksiz tüketiyordu.
+// - Güvenlik başlıkları next.config.mjs headers() ile tüm sayfalara eklenir.
+// - HTTP -> HTTPS yönlendirmesini Vercel kendisi yapar.
+// - Navbar, favori butonu gibi istemci bileşenleri oturumu tarayıcıdaki Supabase client'ı ile yeniler.
 export async function middleware(request: NextRequest) {
-  const host = request.headers.get('host');
-  const proto = request.headers.get('x-forwarded-proto');
-
-  if (process.env.NODE_ENV === 'production' && proto === 'http') {
-     return NextResponse.redirect(`https://${host}${request.nextUrl.pathname}${request.nextUrl.search}`, 301);
-  }
-
   let response = NextResponse.next();
-  
-  // Refresh Supabase Session Cookies
+
+  // Sunucu tarafında oturum okuyan sayfalar (profil, giriş, auth callback, admin) için çerezleri yenile
   const { supabaseResponse, user } = await updateSession(request, response);
   response = supabaseResponse;
 
@@ -27,20 +26,17 @@ export async function middleware(request: NextRequest) {
       return NextResponse.redirect(new URL('/', request.url));
     }
   }
-  
-  response.headers.set('X-Frame-Options', 'DENY');
-  response.headers.set('X-Content-Type-Options', 'nosniff');
-  response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-  response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  response.headers.set('X-XSS-Protection', '1; mode=block');
-  
-  if (process.env.NODE_ENV === 'production') {
-    response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
-  }
 
   return response;
 }
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico).*)'],
+  matcher: [
+    '/admin/:path*',
+    '/profil/:path*',
+    '/hesabim/:path*',
+    '/giris/:path*',
+    '/auth/:path*',
+    '/satici/:path*',
+  ],
 };

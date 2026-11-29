@@ -60,9 +60,9 @@ export class PredictionService {
     // 2. Fiyat Geçmişi (Tüm zamanlar veya max 365 gün çekebiliriz)
     const { data: history } = await supabase
       .from('price_history')
-      .select('price, date')
+      .select('price, date:recorded_at')
       .eq('product_id', productId)
-      .order('date', { ascending: false })
+      .order('recorded_at', { ascending: false })
       .limit(180); // Son 6 ayın verisi fazlasıyla yeterli
 
     // Eğer tarih bazlı kopyalar (aynı günde 2 fiyat) varsa, günlük en düşük fiyata göre tekilleştir (Deduplication)

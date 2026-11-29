@@ -1,6 +1,7 @@
 require('dotenv').config({ path: './.env.local' });
 const { createClient } = require('@supabase/supabase-js');
 const { upsertPriceAndHistory } = require('./price_helper');
+const { matchProduct } = require('./product_matcher');
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -168,26 +169,15 @@ async function run() {
        continue;
     }
 
-    let bId = null;
-    if (brand) {
-      const { data: bData } = await supabase.from('brands').select('id').eq('name', brand).single();
-      if (bData) bId = bData.id;
-      else {
-        const { data: newB } = await supabase.from('brands').insert([{ name: brand }]).select().single();
-        if (newB) bId = newB.id;
-      }
-    }
-
-    let pId = null;
-    const { data: existingP } = await supabase.from('products').select('id').eq('title', title).single();
-    if (existingP) {
-      pId = existingP.id;
-    } else {
-      const { data: newP, error: pErr } = await supabase.from('products').insert([{
-        title, brand_id: bId, image_url, category_id: CATEGORY_ID
-      }]).select('id').single();
-      if (pErr) continue;
-      pId = newP.id;
+    // Ortak eşleştirme (barkod → marka + model kodu → normalize başlık); eşleşme canonical ANA ürün.
+    let pId;
+    try {
+      const m = await matchProduct(supabase, { title: title, brand: brand || null, barcode: null, imageUrl: image_url, categoryId: CATEGORY_ID });
+      pId = m.productId;
+      if (!m.created) console.log(`🔗 [EŞLEŞTİ:${m.method}] "${title}" -> ${m.productId}`);
+    } catch (err) {
+      console.log(`[HATA - ÜRÜN] ${title} -> ${err.message}`);
+      continue;
     }
 
     const res = await upsertPriceAndHistory(supabase, pId, vendorId, price, url, true);

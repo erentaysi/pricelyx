@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
+import { SITE_URL } from '@/lib/routes';
 
 export async function GET() {
-  const baseUrl = 'https://www.piinti.com';
+  const baseUrl = SITE_URL;
   
   const sitemaps = [
     `${baseUrl}/products-sitemap.xml`,

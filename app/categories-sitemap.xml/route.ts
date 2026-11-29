@@ -1,19 +1,24 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
-import { generateSeoSlug } from '@/lib/utils';
+import { SITE_URL } from '@/lib/routes';
+
+export const revalidate = 3600;
 
 export async function GET() {
-  const baseUrl = 'https://www.piinti.com';
+  const baseUrl = SITE_URL;
   
   const { data: categories } = await supabase
     .from('categories')
-    .select('name');
+    // Yalnızca ürünü olan kategoriler: boş kategori sayfası 404 döner, sitemap'te olmamalı.
+    .select('slug, products!inner(id)')
+    .not('slug', 'is', null)
+    .limit(1, { foreignTable: 'products' });
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   ${(categories || []).map((cat) => `
   <url>
-    <loc>${baseUrl}/kategori/${generateSeoSlug(cat.name)}</loc>
+    <loc>${baseUrl}/kategori/${cat.slug}</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>`).join('')}

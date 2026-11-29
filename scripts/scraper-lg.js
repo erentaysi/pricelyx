@@ -86,8 +86,7 @@ async function scrapeLG() {
                         title: title.replace('| LG Türkiye', '').trim(),
                         brand: 'LG',
                         price: priceNum,
-                        image: image,
-                        rating: Math.random() > 0.3 ? 4.9 : 4.5
+                        image: image
                     };
                 }
                 return null;

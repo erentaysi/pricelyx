@@ -4,7 +4,7 @@
  * Alarm oluşturma, değerlendirme ve tetikleme mantığı.
  * Veritabanı (Supabase) ile çalışır.
  */
-import { supabase } from '@/lib/supabase';
+import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { PriceAlert, AlertType, AlertEvaluation, INotificationProvider, AlertNotification } from './types';
 import { calculateAiPriceTarget } from './ai-price-target';
 import { EmailNotificationProvider } from './notification-providers';
@@ -226,7 +226,7 @@ export class AlertService {
       .from('price_history')
       .select('price')
       .eq('product_id', productId)
-      .gte('date', since.toISOString())
+      .gte('recorded_at', since.toISOString())
       .order('price', { ascending: true })
       .limit(1)
       .single();
@@ -240,9 +240,9 @@ export class AlertService {
 
     const { data: history } = await supabase
       .from('price_history')
-      .select('price, date')
+      .select('price, date:recorded_at')
       .eq('product_id', productId)
-      .order('date', { ascending: false })
+      .order('recorded_at', { ascending: false })
       .limit(90);
 
     if (!history || history.length < 5) return null;

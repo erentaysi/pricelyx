@@ -7,7 +7,7 @@
  */
 import { Metadata } from 'next';
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://piinti.com';
+import { SITE_URL } from './routes';
 const SITE_NAME = 'Piinti';
 
 // ─── Metadata & OpenGraph ──────────────────────────────────────
@@ -25,7 +25,7 @@ export function generateSeoMetadata({ title, description, path, imageUrl, noinde
   const defaultImage = `${SITE_URL}/og-image.jpg`;
 
   return {
-    title: `${title} | ${SITE_NAME}`,
+    title, // "| Piinti" eki layout title.template ile eklenir
     description,
     metadataBase: new URL(SITE_URL),
     alternates: {

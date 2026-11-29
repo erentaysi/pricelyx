@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+// RLS sonrası product_prices/price_history'ye yalnız service role yazabilir.
+import { supabaseAdmin as supabase } from '@/lib/supabase';
+import { parsePrice, upsertPriceAndHistory } from '@/lib/matching/price-writer';
+import { matchOrCreateProduct, type BrandRow } from '@/lib/matching/product-matching';
 import { fetchSecureXml, parseSecureXml, sanitizeText } from '@/lib/xml-security';
 
 export const dynamic = 'force-dynamic';
@@ -42,6 +45,8 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Satıcılar çekilemedi.' }, { status: 500 });
   }
 
+  const { data: brandRows } = await supabase.from('brands').select('id, name');
+  const brandsCache: BrandRow[] = brandRows || [];
   const results = [];
 
   for (const vendor of vendors) {
@@ -67,11 +72,11 @@ export async function GET(request: Request) {
       for (const item of productList) {
         try {
           const rawTitle = sanitizeText(item.title);
-          const rawPrice = parseFloat(item.price);
+          const rawPrice = parsePrice(item.price);
           const rawUrl = sanitizeText(item.url);
           
           // Veri Kalite Kontrolü
-          if (!rawTitle || isNaN(rawPrice) || rawPrice <= 0 || !rawUrl) {
+          if (!rawTitle || rawPrice === null || !rawUrl) {
             itemsRejected++;
             continue; // Hatalı veriyi atla
           }
@@ -83,52 +88,24 @@ export async function GET(request: Request) {
              inStock = !(stockStr === 'false' || stockStr === '0' || stockStr === 'no');
           }
 
-          // 1. Ürünü eşleştir (Adına göre basit eşleşme. Gerçekte ASIN veya EAN kullanılır)
-          const { data: existingProduct } = await supabase
-            .from('products')
-            .select('id')
-            .eq('title', rawTitle)
-            .maybeSingle();
-
-          let productId = existingProduct?.id;
-
-          // Yoksa ürünü oluştur (Basit yaklaşım)
-          if (!productId) {
-            const { data: newProd } = await supabase
-              .from('products')
-              .insert({ title: rawTitle, is_trend: false })
-              .select('id')
-              .single();
-            if (newProd) productId = newProd.id;
-          }
+          // 1. Ortak eşleştirme: barkod/EAN → marka + model kodu → normalize başlık; eşleşme canonical ANA ürün.
+          const matchRes = await matchOrCreateProduct(supabase, {
+            title: rawTitle,
+            brand: item.brand ? sanitizeText(String(item.brand)) : null,
+            barcode: item.barcode ?? item.ean ?? item.gtin ?? null,
+            imageUrl: item.image ? sanitizeText(String(item.image)) : null,
+          }, { brandsCache });
+          const productId = matchRes.productId;
 
           if (productId) {
-            // Fiyat tablosunda bu satıcının bu ürünü var mı?
-            const { data: existingPrice } = await supabase
-              .from('product_prices')
-              .select('id')
-              .eq('product_id', productId)
-              .eq('vendor_id', vendor.id)
-              .maybeSingle();
-
-            if (existingPrice) {
-               // Update
-               await supabase.from('product_prices').update({
-                 price: rawPrice,
-                 product_url: rawUrl,
-                 in_stock: inStock,
-                 last_updated_at: new Date().toISOString()
-               }).eq('id', existingPrice.id);
-            } else {
-               // Insert
-               await supabase.from('product_prices').insert({
-                 product_id: productId,
-                 vendor_id: vendor.id,
-                 price: rawPrice,
-                 product_url: rawUrl,
-                 in_stock: inStock,
-                 last_updated_at: new Date().toISOString()
-               });
+            // Tek yazma noktası: canonical ana ürün + price_history (değişim / 7 gün heartbeat)
+            const res = await upsertPriceAndHistory(supabase, productId, vendor.id, rawPrice, rawUrl, inStock, {
+              originalPrice: item.original_price ?? item.list_price,
+              canonicalResolved: true,
+            });
+            if (!res.success) {
+              itemsRejected++;
+              continue;
             }
             itemsProcessed++;
           } else {

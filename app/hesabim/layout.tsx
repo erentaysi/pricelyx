@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Hesabım | Piinti',
+  title: 'Hesabım',
   robots: {
     index: false,
     follow: false,

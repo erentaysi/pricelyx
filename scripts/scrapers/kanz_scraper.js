@@ -1,7 +1,7 @@
 require('dotenv').config({ path: './.env.local' });
 const { createClient } = require('@supabase/supabase-js');
 const { upsertPriceAndHistory } = require('./price_helper');
-const { findCanonicalProduct } = require('./product_matcher');
+const { matchProduct, cleanBarcode } = require('./product_matcher');
 const puppeteer = require('puppeteer-extra');
 const StealthPlugin = require('puppeteer-extra-plugin-stealth');
 puppeteer.use(StealthPlugin());
@@ -82,36 +82,15 @@ async function scrapeKanz() {
       console.log(`📦 ${products.length} adet ürün bulundu. Veritabanına işleniyor...`);
 
       for (let item of products) {
-        let bId = null;
-        if (item.brand) {
-          const { data: bData } = await supabase.from('brands').select('id').eq('name', item.brand).single();
-          if (bData) bId = bData.id;
-        }
-
-        let productId = null;
-        const { data: existingP } = await supabase.from('products').select('id').eq('title', item.title).single();
-        
-        if (existingP) {
-          productId = existingP.id;
-        } else {
-          let canonicalId = null;
-          if (bId) canonicalId = await findCanonicalProduct(supabase, item.title, bId);
-          
-          const { data: productData, error: productErr } = await supabase
-            .from('products')
-            .insert({
-              title: item.title,
-              brand_id: bId,
-              image_url: item.image_url,
-              category_id: CATEGORY_ID,
-              canonical_id: canonicalId
-            })
-            .select('id')
-            .single();
-
-          if (productErr) continue;
-          productId = productData.id;
-          if (canonicalId) console.log(`🔗 [CANONICAL] "${item.title}" -> Parent: ${canonicalId}`);
+        // Ortak eşleştirme (barkod → marka + model kodu → normalize başlık); eşleşme canonical ANA ürün.
+        let productId;
+        try {
+          const m = await matchProduct(supabase, { title: item.title, brand: item.brand || null, barcode: null, imageUrl: item.image_url, categoryId: CATEGORY_ID });
+          productId = m.productId;
+          if (!m.created) console.log(`🔗 [EŞLEŞTİ:${m.method}] "${item.title}" -> ${m.productId}`);
+        } catch (err) {
+          console.log(`[HATA - ÜRÜN] ${item.title} -> ${err.message}`);
+          continue;
         }
 
         const res = await upsertPriceAndHistory(supabase, productId, vendorId, item.price, item.url, true);

@@ -5,13 +5,17 @@ import { Metadata } from 'next';
 import { analyzePriceTrend } from "@/lib/analytics";
 import Image from "next/image";
 import { generateProductSlug } from "@/lib/utils";
-import { routes } from "@/lib/routes";
+import { routes, SITE_URL } from "@/lib/routes";
+import { brandSlug } from "@/lib/brands";
 import ProductCard from "@/app/components/ProductCard";
 
 export const dynamic = 'force-dynamic';
 
-export async function generateMetadata({ searchParams }: { searchParams: { q?: string, cat?: string, brand?: string, page?: string } }): Promise<Metadata> {
-  const { q, cat, brand, page } = searchParams;
+export async function generateMetadata({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }): Promise<Metadata> {
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const q = one(searchParams.q);
+  const cat = one(searchParams.cat);
+  const brand = one(searchParams.brand);
   let title = "Tüm Ürünler";
   let description = "Milyonlarca ürünü ve en güncel fiyatları Piinti ile saniyeler içinde karşılaştırın.";
 
@@ -26,19 +30,25 @@ export async function generateMetadata({ searchParams }: { searchParams: { q?: s
     description = `${brand} marka tüm ürünlerin en güncel piyasa fiyatlarını ve indirimlerini keşfedin.`;
   }
 
-  const canonicalUrl = new URL('https://www.piinti.com/urunler');
-  if (cat) canonicalUrl.searchParams.set('cat', cat);
-  if (brand) canonicalUrl.searchParams.set('brand', brand);
-  if (page && page !== '1') canonicalUrl.searchParams.set('page', page);
+  // Filtreli/sayfalı/aramalı /urunler varyasyonları indekslenmez (yinelenen içerik, force-dynamic CPU).
+  // İndekslenecek karşılıkları statik (ISR) kategori/marka sayfalarıdır; canonical oraya işaret eder.
+  const hasParams = Object.values(searchParams).some((v) => v !== undefined && v !== '');
+  const catSlug = cat && /^[a-z0-9-]+$/.test(cat) ? cat : undefined;
+  const bSlug = brand ? brandSlug(brand) : undefined;
+  const canonical = catSlug && bSlug
+    ? routes.categoryBrandCanonical(catSlug, bSlug)
+    : catSlug
+    ? routes.categoryCanonical(catSlug)
+    : bSlug && !q
+    ? routes.brandCanonical(bSlug)
+    : `${SITE_URL}${routes.listing()}`;
 
   return {
-    title: `${title} | Piinti`,
+    title: `${title}`,
     description,
-    alternates: {
-      canonical: canonicalUrl.toString(),
-    },
+    alternates: { canonical },
     robots: {
-      index: !q, // Arama (q) parametresi varsa indekslemeyi kapat
+      index: !hasParams,
       follow: true,
     }
   };
@@ -187,9 +197,9 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.home() },
-      { '@type': 'ListItem', position: 2, name: 'Tüm Ürünler', item: routes.listing() },
-      ...(cat ? [{ '@type': 'ListItem', position: 3, name: cat, item: `https://www.piinti.com/urunler?cat=${cat}` }] : [])
+      { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.homeCanonical() },
+      { '@type': 'ListItem', position: 2, name: 'Tüm Ürünler', item: routes.listingCanonical() },
+      ...(cat ? [{ '@type': 'ListItem', position: 3, name: cat, item: routes.categoryCanonical(cat) }] : [])
     ]
   };
 
@@ -197,7 +207,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
     '@context': 'https://schema.org',
     '@type': 'CollectionPage',
     name: q ? `"${q}" Arama Sonuçları` : cat ? `${cat} Modelleri` : 'Tüm Ürünler',
-    url: typeof window !== 'undefined' ? window.location.href : 'https://www.piinti.com/urunler',
+    url: `${SITE_URL}${routes.listing()}`,
     mainEntity: {
       '@type': 'ItemList',
       itemListElement: filteredProducts.slice(0, 20).map((p: any, i: number) => ({
@@ -211,8 +221,8 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
   return (
     <>
       {/* Schema Injections */}
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd).replace(/</g, '\\u003c') }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionLd).replace(/</g, '\\u003c') }} />
       
       <div className="max-w-7xl mx-auto px-6 py-12 flex flex-col md:flex-row gap-8">
       {/* Sidebar Filters */}

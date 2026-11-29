@@ -15,13 +15,13 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     return { title: "Mağaza Bulunamadı" };
   }
 
-  const title = `${vendor.name} Mağazası Ürünleri ve İndirimleri | Piinti`;
+  const title = `${vendor.name} Mağazası Ürünleri ve İndirimleri`;
   const description = `${vendor.name} mağazasında satılan tüm ürünleri inceleyin. En uygun ${vendor.name} fiyatlarını ve kampanyalarını Piinti'de keşfedin.`;
 
   return {
     title,
     description,
-    alternates: { canonical: `https://piinti.com/magaza/${generateSeoSlug(vendor.name)}` }
+    alternates: { canonical: `https://www.piinti.com/magaza/${generateSeoSlug(vendor.name)}` }
   };
 }
 
@@ -98,7 +98,7 @@ export default async function MagazaPage({ params, searchParams }: { params: { s
     "@type": "CollectionPage",
     name: vendor.name,
     description: `${vendor.name} mağazasında satılan ürünler`,
-    url: `https://piinti.com/magaza/${generateSeoSlug(vendor.name)}`
+    url: `https://www.piinti.com/magaza/${generateSeoSlug(vendor.name)}`
   };
 
   return (
