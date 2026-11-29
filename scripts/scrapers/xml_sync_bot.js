@@ -56,7 +56,12 @@ function normalizeProduct(item, vendorUrl) {
   if (Array.isArray(image)) image = image[0];
   if (typeof image === 'object') image = image['#text'] || '';
 
-  return { title, price, link, image };
+  // Marka ve barkod (varsa): eşleştirmenin en güvenilir sinyalleri
+  const textOf = (v) => (v && typeof v === 'object' ? v['#text'] : v) || null;
+  const brand = textOf(item.brand || item.Brand || item.marka || item.Marka);
+  const barcode = textOf(item.barcode || item.Barcode || item.barkod || item.Barkod || item.ean || item.EAN || item.gtin || item['g:gtin']);
+
+  return { title, price, link, image, brand, barcode };
 }
 
 async function syncVendorXML(vendor) {
@@ -91,28 +96,9 @@ async function syncVendorXML(vendor) {
           continue; // Eksik veya 0₺ ürünleri atla
         }
 
-        // Akıllı eşleştirme (Tam isim eşleşmesi veya yeni ürün)
-        let canonicalId = null;
-        const { data: existing } = await supabase
-          .from('products')
-          .select('id, canonical_id')
-          .eq('title', p.title)
-          .limit(1)
-          .single();
-
-        if (existing) {
-          canonicalId = existing.canonical_id || existing.id;
-        } else {
-          // Yeni ürün olarak ekle (Category/Brand null şimdilik)
-          const { data: newProd, error: insertProdError } = await supabase
-            .from('products')
-            .insert([{ title: p.title, image_url: p.image }])
-            .select('id')
-            .single();
-          
-          if (insertProdError) throw insertProdError;
-          canonicalId = newProd.id;
-        }
+        // Ortak eşleştirme (barkod → marka + model kodu → normalize başlık); eşleşme canonical ANA ürün.
+        const m = await matcher.matchProduct(supabase, { title: p.title, brand: p.brand, barcode: p.barcode, imageUrl: p.image || null });
+        const canonicalId = m.productId;
 
         // Fiyatı ve geçmişini priceHelper ile kaydet
         const res = await priceHelper.upsertPriceAndHistory(supabase, canonicalId, vendor.id, p.price, p.link);

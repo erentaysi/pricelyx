@@ -11,5 +11,5 @@ export function upsertPriceAndHistory(
   price: unknown,
   url: string,
   inStock?: boolean,
-  opts?: { originalPrice?: unknown; shippingInfo?: string | null }
+  opts?: { originalPrice?: unknown; shippingInfo?: string | null; canonicalResolved?: boolean }
 ): Promise<{ success: boolean; productId?: string; isNew?: boolean; historyInserted?: boolean; error?: string }>;

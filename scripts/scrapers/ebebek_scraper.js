@@ -4,7 +4,7 @@ puppeteer.use(StealthPlugin());
 require('dotenv').config({ path: './.env.local' });
 const { createClient } = require('@supabase/supabase-js');
 const { upsertPriceAndHistory } = require('./price_helper');
-const { findCanonicalProduct, findProductByBarcode, cleanBarcode } = require('./product_matcher');
+const { matchProduct, cleanBarcode } = require('./product_matcher');
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -136,61 +136,15 @@ async function run() {
       }
     }
 
-    // 1. Ürün Eşleştirme (Barkod Öncelikli Mimari)
-    let productId = null;
-
-    // (1) Önce Barkod ile Eşleştir
-    if (barcode) {
-      productId = await findProductByBarcode(supabase, barcode);
-      if (productId) {
-        console.log(`🎯 [BARKOD EŞLEŞTİ] "${item.title}" barkod (${barcode}) ile mevcut ürüne bağlandı (ID: ${productId})`);
-      }
-    }
-
-    // (2) Barkod eşleşmediyse veya yoksa: Mevcut marka + başlık benzerliği (%75)
-    if (!productId) {
-      const { data: existingP } = await supabase.from('products').select('id, barcode').eq('title', item.title).limit(1).maybeSingle();
-      
-      if (existingP) {
-        productId = existingP.id;
-        if (!existingP.barcode && barcode) {
-          await supabase.from('products').update({ barcode }).eq('id', productId);
-        }
-      } else {
-        let canonicalId = null;
-        let bId = null;
-        if (item.brand) {
-           const { data: bData } = await supabase.from('brands').select('id').eq('name', item.brand).single();
-           if (bData) bId = bData.id;
-        }
-
-        if (bId) {
-          canonicalId = await findCanonicalProduct(supabase, item.title, bId);
-        }
-
-        const { data: productData, error: productErr } = await supabase
-          .from('products')
-          .insert({
-            title: item.title,
-            brand_id: bId,
-            image_url: item.image_url,
-            category_id: CATEGORY_ID,
-            canonical_id: canonicalId,
-            barcode: barcode || null
-          })
-          .select('id')
-          .single();
-
-        if (productErr) {
-          console.log(`[ATLANDI] ${item.title} -> ${productErr.message}`);
-          continue;
-        }
-        productId = productData.id;
-        
-        if (canonicalId) {
-          console.log(`🔗 [CANONICAL BAĞLANTI] "${item.title}" ürünü Parent ürüne bağlandı (Parent ID: ${canonicalId})`);
-        }
-      }
+    // Ortak eşleştirme (barkod → marka + model kodu → normalize başlık); eşleşme canonical ANA ürün.
+    let productId;
+    try {
+      const m = await matchProduct(supabase, { title: item.title, brand: item.brand || null, barcode: barcode, imageUrl: item.image_url, categoryId: CATEGORY_ID });
+      productId = m.productId;
+      if (!m.created) console.log(`🔗 [EŞLEŞTİ:${m.method}] "${item.title}" -> ${m.productId}`);
+    } catch (err) {
+      console.log(`[HATA - ÜRÜN] ${item.title} -> ${err.message}`);
+      continue;
     }
 
     // 2. Fiyat ve Geçmiş bilgisini ekle veya güncelle

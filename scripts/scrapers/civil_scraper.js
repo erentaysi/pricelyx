@@ -1,7 +1,7 @@
 require('dotenv').config({ path: './.env.local' });
 const { createClient } = require('@supabase/supabase-js');
 const { upsertPriceAndHistory } = require('./price_helper');
-const { findCanonicalProduct, findProductByBarcode, cleanBarcode } = require('./product_matcher');
+const { matchProduct, cleanBarcode } = require('./product_matcher');
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -77,56 +77,15 @@ async function run() {
       // Endpoint hatası olursa sessizce fallback'e geç
     }
 
-    // Brand (Marka) ID'sini al veya oluştur
-    let bId = null;
-    if (brand) {
-      const { data: bData } = await supabase.from('brands').select('id').eq('name', brand).single();
-      if (bData) bId = bData.id;
-      else {
-        const { data: newB } = await supabase.from('brands').insert([{ name: brand }]).select().single();
-        if (newB) bId = newB.id;
-      }
-    }
-
-    // 1. Ürün Eşleştirme (Barkod Öncelikli Mimari)
-    let pId = null;
-
-    // (1) Önce Barkod ile Eşleştir
-    if (barcode) {
-      pId = await findProductByBarcode(supabase, barcode);
-      if (pId) {
-        console.log(`🎯 [BARKOD EŞLEŞTİ] "${title}" barkod (${barcode}) ile mevcut ürüne bağlandı (ID: ${pId})`);
-      }
-    }
-
-    // (2) Barkod eşleşmediyse veya yoksa: Mevcut marka + başlık benzerliği (%75)
-    if (!pId) {
-      const { data: existingP } = await supabase.from('products').select('id, barcode').eq('title', title).limit(1).maybeSingle();
-      
-      if (existingP) {
-        pId = existingP.id;
-        // Mevcut üründe barkod eksikse ve yenisinde varsa güncelle
-        if (!existingP.barcode && barcode) {
-          await supabase.from('products').update({ barcode }).eq('id', pId);
-        }
-      } else {
-        // Yeni ürün oluşturulacak, Canonical Parent var mı diye bak:
-        let canonicalId = null;
-        if (bId) {
-          canonicalId = await findCanonicalProduct(supabase, title, bId);
-        }
-
-        const { data: newP, error: pErr } = await supabase.from('products').insert([{
-          title, brand_id: bId, image_url, category_id: CATEGORY_ID, canonical_id: canonicalId, barcode: barcode || null
-        }]).select('id').single();
-        
-        if (pErr) { console.log(`[HATA - ÜRÜN] ${title} -> ${pErr.message}`); continue; }
-        pId = newP.id;
-        
-        if (canonicalId) {
-          console.log(`🔗 [CANONICAL BAĞLANTI] "${title}" ürünü (ID: ${pId}) Parent ürüne bağlandı (Parent ID: ${canonicalId})`);
-        }
-      }
+    // Ortak eşleştirme (barkod → marka + model kodu → normalize başlık); eşleşme canonical ANA ürün.
+    let pId;
+    try {
+      const m = await matchProduct(supabase, { title: title, brand: brand || null, barcode: barcode, imageUrl: image_url, categoryId: CATEGORY_ID });
+      pId = m.productId;
+      if (!m.created) console.log(`🔗 [EŞLEŞTİ:${m.method}] "${title}" -> ${m.productId}`);
+    } catch (err) {
+      console.log(`[HATA - ÜRÜN] ${title} -> ${err.message}`);
+      continue;
     }
 
     // 2. Fiyat ve History upsert (Helper kullanımı)

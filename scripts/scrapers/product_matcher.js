@@ -1,104 +1,38 @@
-// Daha temiz ve izole olması için normalize ve similarity'yi buraya alalım
-function normalizeTitle(title) {
-  if (!title) return '';
-  return title
-    .toLowerCase()
-    .replace(/[^\w\sçğıöşü]/g, ' ')
-    .replace(/\b(adet|cm|gr|ml|kg|yaş|ay)\b/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+// scripts/scrapers/product_matcher.js
+// İnce sarmalayıcı: eşleştirme mantığı lib/matching/product-matching.js'te (ingest, sync-xml ve
+// scripts/product-matcher.js ile aynı motor). Eşleşme her zaman canonical ANA ürünü döner;
+// artık yeni "child" ürün açılmaz, fiyat ana ürüne yazılır.
+const matching = require('../../lib/matching/product-matching');
 
-function calculateSimilarity(str1, str2) {
-  const words1 = new Set(str1.split(' '));
-  const words2 = new Set(str2.split(' '));
-  
-  if (words1.size === 0 || words2.size === 0) return 0;
-  
-  let intersection = 0;
-  for (let w of words1) {
-    if (words2.has(w)) intersection++;
+let brandsCache = null;
+
+/**
+ * Ürünü eşleştirir ya da açar. brands tablosu ilk çağrıda bir kez okunur.
+ * @param {object} supabase service-role istemcisi
+ * @param {{title: string, brand?: string, barcode?: string, imageUrl?: string, categoryId?: number}} item
+ * @returns {Promise<{productId: string, slug: string|null, created: boolean, method: string|null}>}
+ */
+async function matchProduct(supabase, item) {
+  if (!brandsCache) {
+    const { data, error } = await supabase.from('brands').select('id, name');
+    if (error) throw new Error(`brands okunamadı: ${error.message}`);
+    brandsCache = data || [];
   }
-  
-  const union = new Set([...words1, ...words2]).size;
-  return intersection / union;
+  return matching.matchOrCreateProduct(supabase, item, { brandsCache });
 }
 
-/**
- * Gelen ürün için veritabanında "Canonical" bir parent ürün olup olmadığını kontrol eder.
- * @returns {Promise<string|null>} canonical_id (Eğer eşleşen varsa ID'sini döner, yoksa null)
- */
-async function findCanonicalProduct(supabase, title, brandId) {
-  if (!brandId) return null; // Marka yoksa eşleştirme çok riskli
-  
-  const normTitle = normalizeTitle(title);
-  if (normTitle.length < 3) return null;
-
-  // Aynı markaya ait olan ana ürünleri getir (canonical_id IS NULL)
-  // NOT: Şimdilik limit(500) koyduk, marka bazında çok şişerse pg_trgm RPC yazılacak.
-  const { data: candidates, error } = await supabase
-    .from('products')
-    .select('id, title')
-    .eq('brand_id', brandId)
-    .is('canonical_id', null) 
-    .limit(500);
-
-  if (error || !candidates || candidates.length === 0) return null;
-
-  let bestMatch = null;
-  let highestSimilarity = 0;
-
-  for (let c of candidates) {
-    const cNorm = normalizeTitle(c.title);
-    const sim = calculateSimilarity(normTitle, cNorm);
-    
-    // %75'ten fazla benziyorsa ve en iyi eşleşmeyse
-    if (sim > 0.75 && sim > highestSimilarity) {
-      highestSimilarity = sim;
-      bestMatch = c.id;
-    }
-  }
-
-  // Eğer eşleşme bulunduysa Parent (Canonical) ID'sini dön
-  return bestMatch;
-}
-
-/**
- * Barkod değerini rakam dışı tüm karakterlerden (boşluk, tire vb.) arındırır.
- * @param {string|number} barcode
- * @returns {string|null}
- */
-function cleanBarcode(barcode) {
-  if (!barcode) return null;
-  const cleaned = String(barcode).trim().replace(/\D/g, '');
-  return cleaned.length >= 6 ? cleaned : null;
-}
-
-/**
- * Verilen barkod ile products tablosunda eşleşen ürün var mı kontrol eder.
- * @param {object} supabase
- * @param {string|number} rawBarcode
- * @returns {Promise<string|null>} Eşleşen ürünün id'si veya null
- */
+/** Geriye dönük: barkodla mevcut (ana) ürün id'si. */
 async function findProductByBarcode(supabase, rawBarcode) {
-  const barcode = cleanBarcode(rawBarcode);
+  const barcode = matching.cleanBarcode(rawBarcode);
   if (!barcode) return null;
-
-  const { data, error } = await supabase
-    .from('products')
-    .select('id, barcode, title')
-    .eq('barcode', barcode)
-    .limit(1)
-    .maybeSingle();
-
-  if (error || !data) return null;
-  return data.id;
+  const { data } = await supabase.from('products').select('id, slug, title, brand_id, barcode, canonical_id').eq('barcode', barcode).limit(1);
+  if (!data || !data[0]) return null;
+  return (await matching.resolveCanonical(supabase, data[0])).id;
 }
 
 module.exports = {
-  normalizeTitle,
-  calculateSimilarity,
-  findCanonicalProduct,
-  cleanBarcode,
-  findProductByBarcode
+  matchProduct,
+  normalizeTitle: matching.normalizeTitle,
+  cleanBarcode: matching.cleanBarcode,
+  findProductByBarcode,
 };
