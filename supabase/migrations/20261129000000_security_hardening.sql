@@ -52,6 +52,10 @@ END $$;
 
 ALTER TABLE public.price_alerts ENABLE ROW LEVEL SECURITY;
 
+-- alert-service bu kolonları yazıyor/okuyor; canlı tabloda yoklardı ve alarm kurma hata veriyordu.
+ALTER TABLE public.price_alerts ADD COLUMN IF NOT EXISTS is_triggered BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.price_alerts ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
 CREATE POLICY alerts_owner_select ON public.price_alerts
   FOR SELECT TO authenticated USING (auth.uid() = user_id);
 CREATE POLICY alerts_owner_update ON public.price_alerts
