@@ -143,7 +143,7 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
 
         {prices.length === 0 && (
           <div className="p-12 text-center text-slate-500 italic font-medium">
-            Üzgünüz, henüz bu ürün için doğrulanmış fiyat bilgisi bulunmuyor.
+            Üzgünüz, henüz bu ürün için güncel fiyat bilgisi bulunmuyor.
           </div>
         )}
       </div>

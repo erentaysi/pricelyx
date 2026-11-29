@@ -28,13 +28,13 @@ import { SITE_URL } from '@/lib/routes';
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Piinti | Türkiye'nin En Şeffaf Fiyat Karşılaştırma Platformu",
+    default: "Piinti | Fiyat Karşılaştırma ve Fiyat Geçmişi",
     template: "%s | Piinti"
   },
-  description: "Milyonlarca ürünü, yüzlerce mağazayı anlık analiz edin. Piinti ile en ucuz fiyatı, fiyat geçmişini ve kullanıcı yorumlarını tek adreste bulun.",
+  description: "Farklı mağazalardaki fiyatları ve fiyat geçmişini tek adreste karşılaştırın, satın almadan önce en uygun teklifi görün.",
   openGraph: {
     title: "Piinti | Akıllı Alışveriş ve Fiyat Karşılaştırma",
-    description: "Sınıfının en iyisi yapay zeka destekli fiyat analizi ile tasarruf etmeye bugün başlayın.",
+    description: "Mağaza fiyatlarını ve fiyat geçmişini karşılaştırarak daha bilinçli alışveriş yapın.",
     url: "https://www.piinti.com",
     siteName: "Piinti",
     locale: "tr_TR",
@@ -96,7 +96,7 @@ function Footer() {
                       />
                     </Link>
                     <p className="text-slate-300 text-sm leading-relaxed mb-8">
-                      Milyonlarca ürünü anlık olarak analiz eden Piinti, alışveriş yolculuğunuzda size en doğru şeffaflığı sunar.
+                      Piinti, farklı mağazalardaki fiyatları ve fiyat geçmişini bir arada göstererek alışveriş kararınızı kolaylaştırır.
                     </p>
                     <div className="flex gap-4">
                         <a href="#" aria-label="Twitter" className="w-10 h-10 rounded-full border border-slate-700 flex items-center justify-center hover:bg-white hover:text-slate-900 transition-all duration-300"><Twitter className="w-4 h-4" /></a>

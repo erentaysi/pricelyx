@@ -38,7 +38,7 @@ export const routes = {
   // Yardımcı SEO Metinleri (İleride DB veya AI'a bağlanacak)
   seoContent: {
     getCategoryDescription: (catName: string) => `En ucuz ${catName} modellerini inceleyin, farklı mağazaların ${catName} fiyatlarını karşılaştırın ve indirimleri kaçırmayın. ${catName} kategorisinde en iyi fiyat/performans ürünlerini keşfedin.`,
-    getBrandDescription: (brandName: string) => `${brandName} markasının tüm ürünleri, en düşük fiyat garantisi ve kullanıcı yorumlarıyla Piinti'de. ${brandName} indirimleri, kampanyaları ve fiyat geçmişi analizleri.`,
+    getBrandDescription: (brandName: string) => `${brandName} ürünlerinin farklı mağazalardaki fiyatları ve fiyat geçmişi Piinti'de. ${brandName} indirimlerini ve kampanyalarını karşılaştırın.`,
     getCategoryBrandDescription: (catName: string, brandName: string) => `En iyi ${brandName} ${catName} modelleri ve güncel fiyatları. ${brandName} marka ${catName} arayışınızda mağaza fiyatlarını karşılaştırarak en ucuz seçeneği bulun.`
   }
 };

@@ -24,7 +24,7 @@ const faqs = [
   },
   {
     q: "Hangi mağazaların fiyatlarını gösteriyorsunuz?",
-    a: "Şu an ağırlıklı olarak Amazon Türkiye başta olmak üzere, Türkiye'nin en güvenilir ve lider e-ticaret platformlarındaki fiyatları ve kampanyaları listeliyoruz. Mağaza ağımız her geçen gün genişlemektedir."
+    a: "Şu an ağırlıklı olarak Amazon Türkiye başta olmak üzere, Türkiye'deki büyük e-ticaret platformlarındaki fiyatları ve kampanyaları listeliyoruz. Mağaza ağımız her geçen gün genişlemektedir."
   },
   {
     q: "Piinti bu hizmetten nasıl para kazanıyor?",

@@ -124,7 +124,7 @@ export default async function Home() {
         "@id": "https://www.piinti.com/#website",
         "url": "https://www.piinti.com/",
         "name": "Piinti",
-        "description": "Türkiye'nin En Akıllı Fiyat Karşılaştırma Platformu",
+        "description": "Mağaza fiyatlarını ve fiyat geçmişini karşılaştıran fiyat karşılaştırma sitesi",
         "potentialAction": {
           "@type": "SearchAction",
           "target": {
@@ -180,7 +180,7 @@ export default async function Home() {
                 </h1>
                 
                 <p className="text-lg md:text-xl mb-12 text-slate-400 font-medium max-w-2xl mx-auto leading-relaxed">
-                    Milyonlarca ürün, yüzlerce mağaza ve şeffaf fiyat geçmişi ile alışverişin kontrolünü elinize alın. Fazla ödemeye son verin.
+                    Mağaza fiyatlarını ve fiyat geçmişini yan yana görün, alışverişin kontrolünü elinize alın.
                 </p>
 
                 <div className="max-w-3xl mx-auto items-center justify-center flex relative group">
@@ -332,7 +332,7 @@ export default async function Home() {
                         <Zap className="w-10 h-10" />
                     </div>
                     <h3 className="text-xl font-bold mb-4 text-gray-900 tracking-tight">Fiyat Alarmları</h3>
-                    <p className="text-gray-500 leading-relaxed max-w-xs mx-auto">Pazar yerlerindeki fiyat değişimlerini anlık olarak yakalar ve tasarruf etmeni sağlarız.</p>
+                    <p className="text-gray-500 leading-relaxed max-w-xs mx-auto">Takip ettiğin ürün için hedef fiyatını kaydet, fiyat değişimlerini takip et.</p>
                 </div>
             </div>
         </div>

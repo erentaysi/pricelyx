@@ -64,7 +64,7 @@ export default async function Hakkimizda() {
                           <div className="text-4xl text-primary font-bold bg-primary/10 w-16 h-16 flex items-center justify-center rounded-xl">✓</div>
                           <div>
                               <h3 className="text-xl font-semibold mb-2">Güvenilir Bilgi</h3>
-                              <p className="text-gray-600">Gerçek zamanlı fiyat güncellemeleri ile her zaman doğru bilgiye ulaşın.</p>
+                              <p className="text-gray-600">Fiyatlar mağazalardan düzenli aralıklarla toplanır ve her fiyatın son güncellenme zamanı gösterilir.</p>
                           </div>
                       </div>
                       

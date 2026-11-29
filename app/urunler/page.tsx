@@ -17,7 +17,7 @@ export async function generateMetadata({ searchParams }: { searchParams: { [key:
   const cat = one(searchParams.cat);
   const brand = one(searchParams.brand);
   let title = "Tüm Ürünler";
-  let description = "Milyonlarca ürünü ve en güncel fiyatları Piinti ile saniyeler içinde karşılaştırın.";
+  let description = "Ürünlerin farklı mağazalardaki fiyatlarını ve fiyat geçmişini Piinti ile karşılaştırın.";
 
   if (q) {
     title = `"${q}" İçin En Ucuz Fiyatlar ve Modeller`;

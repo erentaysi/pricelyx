@@ -155,7 +155,7 @@ function EmptyState() {
         Henüz yorum yapılmadı
       </h4>
       <p className="text-sm text-slate-400 max-w-xs leading-relaxed">
-        Bu ürün için şu an doğrulanmış bir kullanıcı yorumu bulunmuyor.
+        Bu ürün için şu an kullanıcı yorumu bulunmuyor.
         Satın aldıktan sonra ilk yorumu sen yapabilirsin.
       </p>
     </div>
@@ -285,8 +285,8 @@ export default function ReviewSummary({ productId, reviews }: ReviewSummaryProps
           </h3>
           <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">
             {hasReviews
-              ? `${totalCount} Doğrulanmış Yorum`
-              : "Doğrulanmış Yorum Sistemi"}
+              ? `${totalCount} Kullanıcı Yorumu`
+              : "Kullanıcı Yorumları"}
           </p>
         </div>
 
