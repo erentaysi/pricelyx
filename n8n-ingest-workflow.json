@@ -1,0 +1,92 @@
+{
+  "name": "Piinti Fiyat Toplama → /api/ingest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 5 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Hergün 05:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://api.apify.com/v2/datasets/APIFY_DATASET_ID/items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "clean", "value": "true" },
+            { "name": "format", "value": "json" }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Kaynak: Apify veri seti",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [450, 300],
+      "notes": "APIFY_DATASET_ID'yi doldurun. Credential: Query Auth, name=token, value=<Apify API token>."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Ürünleri 25'lik batch'lere böler; turun SON batch'i last=true taşır.\n// /api/ingest batch başına en fazla 100 kabul eder; 25, 60 sn'lik Vercel sınırının rahat altında kalır.\nconst BATCH = 25;\nconst items = $input.all().map(i => i.json).filter(p => p && (p.title || p.name));\nconst out = [];\nfor (let i = 0; i < items.length; i += BATCH) {\n  out.push({ json: { items: items.slice(i, i + BATCH), last: i + BATCH >= items.length, batchNo: out.length + 1 } });\n}\nreturn out;"
+      },
+      "name": "25'lik batch'lere böl",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://piinti.com/api/ingest' + ($json.last ? '?revalidate=all' : '') }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ items: $json.items }) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1000
+            }
+          },
+          "timeout": 65000
+        }
+      },
+      "name": "POST /api/ingest (son batch ?revalidate=all)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [850, 300],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "notes": "Credential: Header Auth, name=Authorization, value=Bearer <INGEST_SECRET_KEY>. Batching 1/1000ms: batch'ler sırayla gider, revalidate=all en sona kalır."
+    }
+  ],
+  "connections": {
+    "Hergün 05:00": {
+      "main": [[{ "node": "Kaynak: Apify veri seti", "type": "main", "index": 0 }]]
+    },
+    "Kaynak: Apify veri seti": {
+      "main": [[{ "node": "25'lik batch'lere böl", "type": "main", "index": 0 }]]
+    },
+    "25'lik batch'lere böl": {
+      "main": [[{ "node": "POST /api/ingest (son batch ?revalidate=all)", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
