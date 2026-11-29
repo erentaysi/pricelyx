@@ -1,5 +1,6 @@
 require('dotenv').config({ path: '.env.local' });
 const { createClient } = require('@supabase/supabase-js');
+const { parsePrice, upsertPriceAndHistory } = require('../lib/matching/price-writer');
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://gocwltgntiiklxwljdin.supabase.co',
@@ -244,8 +245,9 @@ function detectCategory(title) {
  * Eğer ürün zaten varsa, o ürüne yeni mağaza fiyatını ekler.
  * Yoksa yeni ürün oluşturup fiyat ekler.
  */
-async function matchAndSaveProduct({ title, price, image, url, vendorId, shippingInfo, brand }) {
-  if (!title || !price || price <= 0) return null;
+async function matchAndSaveProduct({ title, price: rawPrice, originalPrice, image, url, vendorId, shippingInfo, brand }) {
+  const price = parsePrice(rawPrice);
+  if (!title || price === null) return null;
   
   // Başlığı temizle
   let cleanTitle = title.replace(/(Prime Üyelerine Özel|Fırsat|Günün Fırsatı|Bedava Kargo|Ücretsiz Kargo|Kargo Bedava|Hızlı Teslimat|Fırsat Ürünü|Yarın Kapında|Teslimat Bilgisi|Hızlı Teslimat|Amazon'un Seçimi)/gi, '').trim();
@@ -298,36 +300,17 @@ async function matchAndSaveProduct({ title, price, image, url, vendorId, shippin
   
   if (!productId) return null;
   
-  // Bu mağazanın fiyatını ekle/güncelle (upsert mantığı)
-  const { data: existingPrice } = await supabase
-    .from('product_prices')
-    .select('id')
-    .eq('product_id', productId)
-    .eq('vendor_id', vendorId)
-    .single();
-  
-  if (!existingPrice) {
-    await supabase.from('product_prices').insert({
-      product_id: productId,
-      vendor_id: vendorId,
-      price: price,
-      original_price: Math.floor(price * 1.08),
-      product_url: url,
-      shipping_info: shippingInfo || 'Standart Kargo',
-      in_stock: true
-    });
-    await supabase.from('price_history').insert({
-      product_id: productId, vendor_id: vendorId, price: price
-    });
-  } else {
-    await supabase.from('product_prices').update({
-      price: price,
-      product_url: url,
-      updated_at: new Date().toISOString()
-    }).eq('id', existingPrice.id);
+  // Tek yazma noktası: canonical ana ürün + price_history (değişim / 7 gün heartbeat).
+  // Eskiden güncellemede price_history yazılmıyordu ve original_price = price*1.08 uyduruluyordu.
+  const res = await upsertPriceAndHistory(supabase, productId, vendorId, price, url, true, {
+    originalPrice,
+    shippingInfo: shippingInfo || null,
+  });
+  if (!res.success) {
+    console.error(`[Fiyat yazılamadı] ${cleanTitle}: ${res.error}`);
+    return null;
   }
-  
-  return productId;
+  return res.productId;
 }
 
 /**

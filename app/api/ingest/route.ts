@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { generateProductSlug } from '@/lib/utils';
 import { revalidatePath } from 'next/cache';
+import { parsePrice, upsertPriceAndHistory } from '@/lib/matching/price-writer';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -54,6 +55,7 @@ export async function POST(request: Request) {
     let insertedCount = 0;
     let updatedCount = 0;
     let skippedCount = 0;
+    let historyCount = 0;
     // Bu batch'te fiyatı yazılan ürünlerin slug'ları: yalnızca bu sayfalar geçersiz kılınır.
     const touchedSlugs = new Set<string>();
 
@@ -68,9 +70,15 @@ export async function POST(request: Request) {
         }
 
         let extractedBrand = item.brand || 'Bilinmiyor';
-        let rawPrice = item.price?.value !== undefined ? item.price.value : (item.priceAmount || item.price || 0);
-        let extractedPrice = parseFloat(String(rawPrice).replace(/[^0-9.]/g, ''));
-        let extractedOriginalPrice = item.originalPrice ? parseFloat(String(item.originalPrice).replace(/[^0-9.]/g, '')) : null;
+        const rawPrice = item.price?.value !== undefined ? item.price.value : (item.priceAmount ?? item.price);
+        // TR biçimi ("1.299,90") dahil doğru parse; 0/NaN/aşırı değer → ürünü atla (ürün de açılmaz)
+        const extractedPrice = parsePrice(rawPrice);
+        const rawOriginalPrice = item.originalPrice?.value !== undefined ? item.originalPrice.value : item.originalPrice;
+        if (extractedPrice === null) {
+          console.error(`[Ingest Trace] SKIPPED: geçersiz fiyat ${JSON.stringify(rawPrice)} | Ürün: ${title}`);
+          skippedCount++;
+          continue;
+        }
         let imgUrl = item.image || item.imageUrl || item.thumbnailImage || item.thumbnail || '📦';
         let url = item.url || item.link || '#';
 
@@ -165,62 +173,20 @@ export async function POST(request: Request) {
 
         const activeVendorId = vendorObj?.id;
 
-        // Fiyatları Ekle veya Güncelle (Upsert mantığı)
+        // Fiyat + geçmiş: tek yazma noktası (canonical ana ürün, değişim/7 gün heartbeat, fiyat doğrulama)
         if (finalProductId && activeVendorId) {
-            const { data: existingPrice, error: priceFetchErr } = await supabase.from('product_prices')
-            .select('id, price')
-            .eq('product_id', finalProductId)
-            .eq('vendor_id', activeVendorId)
-            .single();
-
-          if (priceFetchErr && priceFetchErr.code !== 'PGRST116') { // PGRST116 = not found (beklenen bir durum)
-            console.error(`[Ingest Error] Fiyat arama hatası (Product ID: ${finalProductId}):`, priceFetchErr.message);
+          const res = await upsertPriceAndHistory(supabase, finalProductId, activeVendorId, extractedPrice, url, true, {
+            originalPrice: rawOriginalPrice,
+            shippingInfo: item.delivery || null,
+          });
+          if (!res.success) {
+            console.error(`[Ingest Error] Fiyat yazılamadı (${cleanTitle}):`, res.error);
+            skippedCount++;
+            continue;
           }
-
-          const nowIso = new Date().toISOString();
-
-          if (existingPrice) {
-             const { error: priceUpdateErr } = await supabase.from('product_prices').update({
-               price: extractedPrice,
-               original_price: extractedOriginalPrice,
-               product_url: url,
-               updated_at: nowIso,
-               last_updated_at: nowIso
-             }).eq('id', existingPrice.id);
-             if (priceUpdateErr) console.error(`[Ingest Error] Fiyat güncellenemedi:`, priceUpdateErr.message);
-
-             if (existingPrice.price !== extractedPrice) {
-                const { error: histErr } = await supabase.from('price_history').insert({
-                    product_id: finalProductId,
-                    vendor_id: activeVendorId,
-                    price: extractedPrice
-                });
-                if (histErr) console.error(`[Ingest Error] Price History (Update) hatası:`, histErr.message);
-             }
-             console.log(`[Ingest Trace] Ürün fiyatı güncellendi: ${cleanTitle}`);
-             updatedCount++;
-          } else {
-             const { error: priceInsertErr } = await supabase.from('product_prices').insert({
-               product_id: finalProductId,
-               vendor_id: activeVendorId,
-               price: extractedPrice,
-               original_price: extractedOriginalPrice,
-               product_url: url,
-               shipping_info: item.delivery || 'Ücretsiz Kargo',
-               updated_at: nowIso,
-               last_updated_at: nowIso
-             });
-             if (priceInsertErr) console.error(`[Ingest Error] Fiyat eklenemedi:`, priceInsertErr.message);
-
-             const { error: histErr2 } = await supabase.from('price_history').insert({
-                product_id: finalProductId,
-                vendor_id: activeVendorId,
-                price: extractedPrice
-             });
-             if (histErr2) console.error(`[Ingest Error] Price History (Insert) hatası:`, histErr2.message);
-             console.log(`[Ingest Trace] Yeni ürün fiyatı eklendi: ${cleanTitle}`);
-             insertedCount++;
-          }
+          if (res.isNew) insertedCount++;
+          else updatedCount++;
+          if (res.historyInserted) historyCount++;
           processedCount++;
           if (finalSlug) touchedSlugs.add(finalSlug);
         } else {
@@ -258,6 +224,7 @@ export async function POST(request: Request) {
         inserted: insertedCount,
         updated: updatedCount,
         skipped: skippedCount,
+        historyRows: historyCount,
         revalidatedProductPages: touchedSlugs.size,
         revalidatedListings: revalidateAll
       }

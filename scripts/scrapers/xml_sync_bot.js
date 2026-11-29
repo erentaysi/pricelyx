@@ -45,7 +45,7 @@ function normalizeProduct(item, vendorUrl) {
   // Fiyat (Price)
   let priceRaw = item.price || item.Price || item.fiyat || item.Fiyat || item.sale_price || item.indirimli_fiyat || '0';
   if (typeof priceRaw === 'object') priceRaw = priceRaw['#text'] || '0';
-  const price = parseFloat(String(priceRaw).replace(/[^0-9,.]/g, '').replace(',', '.'));
+  const price = priceHelper.parsePrice(priceRaw); // TR "1.299,90" dahil; geçersizse null
 
   // Link (URL)
   let link = item.link || item.Link || item.url || item.Url || '';
@@ -86,7 +86,7 @@ async function syncVendorXML(vendor) {
       try {
         const p = normalizeProduct(item, vendor.xml_feed_url);
         
-        if (!p.title || p.price <= 0 || !p.link) {
+        if (!p.title || p.price === null || !p.link) {
           errorCount++;
           continue; // Eksik veya 0₺ ürünleri atla
         }
@@ -115,7 +115,8 @@ async function syncVendorXML(vendor) {
         }
 
         // Fiyatı ve geçmişini priceHelper ile kaydet
-        await priceHelper.upsertPriceAndHistory(supabase, canonicalId, vendor.id, p.price, p.link);
+        const res = await priceHelper.upsertPriceAndHistory(supabase, canonicalId, vendor.id, p.price, p.link);
+        if (!res.success) throw new Error(res.error);
         
         successCount++;
         if (successCount % 50 === 0) console.log(`   ... ${successCount} ürün işlendi`);
