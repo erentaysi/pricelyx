@@ -37,6 +37,7 @@ import {
 import Image from 'next/image';
 import { Metadata } from 'next';
 import { generateSeoMetadata, generateProductSchema } from '@/lib/seo';
+import { getVerifiedRating, formatRatingSource } from '@/lib/ratings';
 
 export const revalidate = 3600;
 // generateStaticParams olmadan Next 14 bu dinamik rotayı her istekte render eder (revalidate yok sayılır).
@@ -141,6 +142,8 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   const categoryName = categoryObj?.name;
   const brandObj: any = Array.isArray(product.brands) ? product.brands[0] : product.brands;
   const brandName = brandObj?.name;
+  // Kaynağı doğrulanmış puan yoksa (bugün hiçbir üründe yok) puan hiçbir yerde gösterilmez
+  const verifiedRating = getVerifiedRating(product);
   
   const rawPrices = familyPrices || [];
 
@@ -231,10 +234,11 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
       name: brandName || 'Diğer',
     },
     ...(offersSchema ? { offers: offersSchema } : {}),
-    aggregateRating: product.rating && product.reviews_count > 0 ? {
+    // Yalnızca kaynağı doğrulanmış puan yapısal veriye girer (bkz. lib/ratings.ts)
+    aggregateRating: verifiedRating ? {
       '@type': 'AggregateRating',
-      ratingValue: product.rating,
-      reviewCount: product.reviews_count
+      ratingValue: verifiedRating.rating,
+      reviewCount: verifiedRating.reviewsCount
     } : undefined
   };
 
@@ -369,16 +373,18 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
             {product.title} <span className="text-slate-400 font-medium">Fiyatları</span>
           </h1>
             
-            <div className="flex flex-wrap items-center gap-6 mb-10 pb-10 border-b border-dashed border-slate-200">
-              <div className="flex items-center gap-2 bg-amber-50 text-amber-700 px-4 py-2 rounded-2xl text-sm font-black border border-amber-100">
-                <Star className="w-4 h-4 fill-amber-500 text-amber-500" /> {product.rating}
+            {/* Puan yalnızca kaynağıyla gösterilir (bkz. lib/ratings.ts). Kaynağı doğrulanamayan puan,
+                "doğrulanmış yorum" ve "%100 orijinal ürün" iddiaları kaldırıldı. */}
+            {verifiedRating ? (
+              <div className="flex flex-wrap items-center gap-6 mb-10 pb-10 border-b border-dashed border-slate-200">
+                <div className="flex items-center gap-2 bg-amber-50 text-amber-700 px-4 py-2 rounded-2xl text-sm font-black border border-amber-100">
+                  <Star className="w-4 h-4 fill-amber-500 text-amber-500" /> {verifiedRating.rating.toFixed(1)}
+                </div>
+                <span className="text-slate-400 text-sm font-bold tracking-tight">{formatRatingSource(verifiedRating)}</span>
               </div>
-              <span className="text-slate-400 text-sm font-bold tracking-tight">{product.reviews_count.toLocaleString('tr-TR')} DOĞRULANMIŞ YORUM</span>
-              <span className="hidden sm:block text-slate-200">|</span>
-              <span className="text-slate-500 text-xs font-black uppercase tracking-widest flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-emerald-500" /> %100 Orijinal Ürün
-              </span>
-            </div>
+            ) : (
+              <div className="mb-10 pb-10 border-b border-dashed border-slate-200" />
+            )}
 
             {/* Tüm Fiyatlar 30 Günden Eskiyse Uyarı Notu */}
             {allPricesStale && (
@@ -524,13 +530,10 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                   <div className="w-20 h-20 bg-white/10 backdrop-blur rounded-[2rem] flex items-center justify-center text-primary border border-white/10 mx-auto mb-8 shadow-2xl group-hover:scale-110 transition-transform duration-500">
                     <ShieldCheck className="w-10 h-10" />
                   </div>
-                  <h2 className="text-2xl font-bold mb-4 tracking-tight uppercase">Piinti Güvencesi</h2>
-                  <div className="text-5xl font-black bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent mb-6 tracking-tighter">DOĞRULANMIŞ</div>
-                  <p className="text-slate-400 font-bold text-xs uppercase tracking-[0.2em] leading-loose">
-                    Piinti Analytics Motoru<br />
-                    Tüm fiyatları anlık olarak<br />
-                    <span className="text-white border-b-2 border-primary">orijinal mağazalardan</span><br />
-                    doğrular ve günceller.
+                  <h2 className="text-2xl font-bold mb-4 tracking-tight">Fiyatlar nasıl toplanır?</h2>
+                  <p className="text-slate-300 text-sm leading-relaxed max-w-md mx-auto">
+                    Fiyatlar mağaza sitelerinden düzenli aralıklarla toplanır. Her fiyatın yanında son güncellenme
+                    zamanı gösterilir; satın almadan önce güncel fiyatı ve stok durumunu mağazada kontrol edin.
                   </p>
                 </div>
              </section>

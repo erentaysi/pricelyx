@@ -7,6 +7,7 @@
 import { supabase } from '@/lib/supabase';
 import { ProductScore, ScoringInput, SCORING_ENGINE_VERSION } from './types';
 import { assignBadges } from './badge-engine';
+import { getVerifiedRating } from '@/lib/ratings';
 
 export class ScoringService {
 
@@ -287,6 +288,8 @@ export class ScoringService {
       }
     }
 
+    const verifiedRating = getVerifiedRating(product);
+
     return {
       productId,
       currentPrice,
@@ -296,8 +299,9 @@ export class ScoringService {
       minPrice90d: d90Prices.length > 0 ? Math.min(...d90Prices) : null,
       maxPrice90d: d90Prices.length > 0 ? Math.max(...d90Prices) : null,
       priceHistory: history.slice(0, 30),
-      rating: product.rating,
-      reviewsCount: product.reviews_count || 0,
+      // Kaynağı doğrulanmamış puan skora ve "X/5 puan, N yorum" metinlerine girmez (bkz. lib/ratings.ts)
+      rating: verifiedRating?.rating ?? null,
+      reviewsCount: verifiedRating?.reviewsCount ?? 0,
       competitorPrices,
       segmentAvgPrice,
       dataPointCount: history.length + prices.length,

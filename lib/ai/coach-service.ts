@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { AiCoachAnalysis } from './provider';
 import { OpenAIProvider } from './openai';
 import { AI_COACH_SYSTEM_PROMPT } from './prompts';
+import { getVerifiedRating } from '@/lib/ratings';
 
 // ─── Promise Deduplication & In-Memory Cache ────────────────────────
 // Aynı ürüne aynı anda gelen yüzlerce isteği TEK bir OpenAI çağrısında birleştirir.
@@ -112,12 +113,15 @@ export class AiCoachService {
       .sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime())
       .slice(0, 30); // Son 30 hareket
 
+    const verifiedRating = getVerifiedRating(product);
+
     return {
       productTitle: product.title,
       brand: Array.isArray(product.brands) ? product.brands[0]?.name : (product.brands as any)?.name,
       category: Array.isArray(product.categories) ? product.categories[0]?.name : (product.categories as any)?.name,
-      rating: product.rating,
-      reviewsCount: product.reviews_count,
+      // Kaynağı doğrulanmamış puan AI'a verilmez; aksi hâlde AI uydurma puanı kullanıcıya tekrarlar
+      rating: verifiedRating?.rating ?? null,
+      reviewsCount: verifiedRating?.reviewsCount ?? null,
       currentPrices: currentPrices,
       priceHistory: priceHistory,
       competitors: competitors

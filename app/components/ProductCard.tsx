@@ -7,12 +7,15 @@ import { generateProductSlug } from "@/lib/utils";
 import { routes } from "@/lib/routes";
 import { analyzePriceTrend } from "@/lib/analytics";
 import { isPriceStale } from "@/lib/price-utils";
+import { getVerifiedRating, formatRatingSource } from "@/lib/ratings";
 
 interface ProductCardProps {
   product: any;
 }
 
 export default function ProductCard({ product }: ProductCardProps) {
+  // Kaynağı doğrulanamayan puan gösterilmez (bkz. lib/ratings.ts); varsayılan puan yok.
+  const verifiedRating = getVerifiedRating(product);
   const rawPrices = product.product_prices || [];
   const allPrices = Array.isArray(rawPrices) ? rawPrices : [rawPrices];
 
@@ -93,10 +96,12 @@ export default function ProductCard({ product }: ProductCardProps) {
         <div className="p-6 flex flex-col flex-1">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[10px] font-black text-primary uppercase tracking-widest">{product.brands?.name || product.brand || 'Bilinmiyor'}</span>
-            <div className="flex items-center gap-1">
-              <Star className="w-3 h-3 text-yellow-500 fill-yellow-500" />
-              <span className="text-xs font-bold text-slate-700">{product.rating || '4.8'}</span>
-            </div>
+            {verifiedRating && (
+              <div className="flex items-center gap-1" title={formatRatingSource(verifiedRating)}>
+                <Star className="w-3 h-3 text-yellow-500 fill-yellow-500" />
+                <span className="text-xs font-bold text-slate-700">{verifiedRating.rating.toFixed(1)}</span>
+              </div>
+            )}
           </div>
           
           <h3 className="font-bold text-slate-800 mb-4 line-clamp-2 h-12 text-base leading-tight group-hover:text-primary transition-colors">
