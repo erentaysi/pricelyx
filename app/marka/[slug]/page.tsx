@@ -78,8 +78,8 @@ export default async function BrandPage({ params }: Props) {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.home() },
-      { '@type': 'ListItem', position: 2, name: 'Markalar', item: routes.listing() },
+      { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.homeCanonical() },
+      { '@type': 'ListItem', position: 2, name: 'Markalar', item: routes.listingCanonical() },
       { '@type': 'ListItem', position: 3, name: brand.name, item: routes.brandCanonical(brand.slug) }
     ]
   };

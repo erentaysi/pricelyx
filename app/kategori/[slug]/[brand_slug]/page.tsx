@@ -87,7 +87,7 @@ export default async function CategoryBrandPage({ params }: Props) {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.home() },
+      { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.homeCanonical() },
       { '@type': 'ListItem', position: 2, name: category.name, item: routes.categoryCanonical(category.slug) },
       { '@type': 'ListItem', position: 3, name: `${brand.name} ${category.name}`, item: routes.categoryBrandCanonical(category.slug, brand.slug) }
     ]

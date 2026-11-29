@@ -84,9 +84,10 @@ export default async function CategoryPage({ params }: Props) {
   // Fetch Related Categories
   const { data: relatedCategories } = await supabase
     .from('categories')
-    .select('name, slug')
+    .select('name, slug, products!inner(id)') // yalnızca ürünü olan kategoriler (boş kategori 404 döner)
     .eq('parent_id', category.parent_id || category.id)
     .neq('id', category.id)
+    .limit(1, { foreignTable: 'products' })
     .limit(5);
 
   // Extract Brands for Internal Linking
@@ -105,8 +106,8 @@ export default async function CategoryPage({ params }: Props) {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.home() },
-      { '@type': 'ListItem', position: 2, name: 'Tüm Kategoriler', item: routes.listing() },
+      { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.homeCanonical() },
+      { '@type': 'ListItem', position: 2, name: 'Tüm Kategoriler', item: routes.listingCanonical() },
       { '@type': 'ListItem', position: 3, name: category.name, item: routes.categoryCanonical(category.slug) }
     ]
   };
