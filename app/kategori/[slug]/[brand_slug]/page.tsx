@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   if (!catRes.data || !brandRes.data) return { title: 'Bulunamadı' };
 
-  const title = `En Ucuz ${brandRes.data.name} ${catRes.data.name} Fiyatları | Piinti`;
+  const title = `En Ucuz ${brandRes.data.name} ${catRes.data.name} Fiyatları`;
   const description = routes.seoContent.getCategoryBrandDescription(catRes.data.name, brandRes.data.name);
   const canonical = routes.categoryBrandCanonical(params.slug, params.brand_slug);
 

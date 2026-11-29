@@ -32,7 +32,7 @@ export async function generateMetadata({ searchParams }: { searchParams: { q?: s
   if (page && page !== '1') canonicalUrl.searchParams.set('page', page);
 
   return {
-    title: `${title} | Piinti`,
+    title: `${title}`,
     description,
     alternates: {
       canonical: canonicalUrl.toString(),

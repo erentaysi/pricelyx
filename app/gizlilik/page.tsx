@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Gizlilik ve Çerez Politikası | Piinti',
+  title: 'Gizlilik ve Çerez Politikası',
   description: 'Piinti Gizlilik ve Çerez Politikası metni.',
 };
 

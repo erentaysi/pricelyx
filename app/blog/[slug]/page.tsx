@@ -21,10 +21,10 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     .eq('slug', params.slug)
     .single();
 
-  if (!blog) return { title: 'Bulunamadı | Piinti' };
+  if (!blog) return { title: 'Bulunamadı' };
 
   return {
-    title: `${blog.title} | Piinti Blog`,
+    title: `${blog.title} | Blog`,
     description: blog.excerpt,
     openGraph: {
       title: blog.title,

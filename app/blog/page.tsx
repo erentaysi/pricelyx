@@ -11,7 +11,7 @@ const supabase = createClient(
 export const revalidate = 0; // Dinamik sayfa, anında yenilenir
 
 export const metadata = {
-  title: 'Blog & Rehber | En Ucuz Fiyatları Bulmadan Önce Okuyun - Piinti',
+  title: 'Blog & Rehber | En Ucuz Fiyatları Bulmadan Önce Okuyun',
   description: 'Telefon, bilgisayar, robot süpürge ve daha birçok teknolojik ürün için detaylı satın alma rehberleri ve incelemeler.',
 };
 

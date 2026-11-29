@@ -48,7 +48,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     .single();
 
   if (!product) {
-    return { title: 'Ürün Bulunamadı | Piinti' };
+    return { title: 'Ürün Bulunamadı' };
   }
 
   const categoryObj: any = Array.isArray(product.categories) ? product.categories[0] : product.categories;

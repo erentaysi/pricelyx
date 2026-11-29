@@ -1,7 +1,7 @@
 import { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Sıkça Sorulan Sorular | Piinti',
+  title: 'Sıkça Sorulan Sorular',
   description: 'Piinti hakkında en çok sorulan sorular ve cevapları.',
 };
 

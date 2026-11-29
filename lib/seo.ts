@@ -25,7 +25,7 @@ export function generateSeoMetadata({ title, description, path, imageUrl, noinde
   const defaultImage = `${SITE_URL}/og-image.jpg`;
 
   return {
-    title: `${title} | ${SITE_NAME}`,
+    title, // "| Piinti" eki layout title.template ile eklenir
     description,
     metadataBase: new URL(SITE_URL),
     alternates: {

@@ -4,7 +4,7 @@ import { Metadata } from 'next';
 import { ShieldAlert, Users, Activity, LogOut, Settings } from 'lucide-react';
 
 export const metadata: Metadata = {
-  title: 'Admin Panel | Piinti',
+  title: 'Admin Panel',
   robots: {
     index: false,
     follow: false,

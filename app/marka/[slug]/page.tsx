@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   if (!brand) return { title: 'Bulunamadı' };
 
-  const title = `${brand.name} Ürünleri, Fiyatları ve Kampanyaları | Piinti`;
+  const title = `${brand.name} Ürünleri, Fiyatları ve Kampanyaları`;
   const description = routes.seoContent.getBrandDescription(brand.name);
   const canonical = routes.brandCanonical(params.slug);
 

@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   if (!category) return { title: 'Bulunamadı' };
 
-  const title = `${category.name} Modelleri, Fiyatları ve İndirimleri | Piinti`;
+  const title = `${category.name} Modelleri, Fiyatları ve İndirimleri`;
   const description = routes.seoContent.getCategoryDescription(category.name);
   const canonical = routes.categoryCanonical(params.slug);
 
