@@ -39,6 +39,11 @@ import { Metadata } from 'next';
 import { generateSeoMetadata, generateProductSchema } from '@/lib/seo';
 
 export const revalidate = 3600;
+// generateStaticParams olmadan Next 14 bu dinamik rotayı her istekte render eder (revalidate yok sayılır).
+// Boş liste: sayfa ilk istekte üretilir, sonra ISR ile önbellekten servis edilir.
+export async function generateStaticParams() {
+  return [];
+}
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const { data: product } = await supabase

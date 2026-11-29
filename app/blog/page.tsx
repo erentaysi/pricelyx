@@ -8,7 +8,7 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
 
-export const revalidate = 0; // Dinamik sayfa, anında yenilenir
+export const revalidate = 3600; // ISR: yeni yazılar en geç 1 saatte görünür
 
 export const metadata = {
   title: 'Blog & Rehber | En Ucuz Fiyatları Bulmadan Önce Okuyun',

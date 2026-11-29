@@ -3,6 +3,11 @@ import { supabase } from '@/lib/supabase';
 import { extractIdFromSlug } from '@/lib/utils';
 
 export const revalidate = 3600;
+// generateStaticParams olmadan Next 14 bu dinamik rotayı her istekte render eder (revalidate yok sayılır).
+// Boş liste: sayfa ilk istekte üretilir, sonra ISR ile önbellekten servis edilir.
+export async function generateStaticParams() {
+  return [];
+}
 
 export default async function UrunRedirect({ params }: { params: { id: string } }) {
   const actualId = extractIdFromSlug(params.id);
