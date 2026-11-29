@@ -52,9 +52,8 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     .eq('slug', params.slug)
     .single();
 
-  if (!product) {
-    return { title: 'Ürün Bulunamadı' };
-  }
+  // Gövde akışa başlamadan 404 status'u verilsin (soft 404 önlemi, bkz. kategori/[slug]).
+  if (!product) notFound();
 
   const categoryObj: any = Array.isArray(product.categories) ? product.categories[0] : product.categories;
   const categoryName = categoryObj?.name || 'Kategori';
