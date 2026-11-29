@@ -3,7 +3,7 @@
 -- eski kodda misafir alarmı zaten çalışmıyor (is_triggered kolonu yoktu), satıcı paneli güncellemeleri çalışmaya devam eder.
 -- Bu migration'dan sonra anon key ile affiliate_campaigns'a yazan scriptler (scripts/seed_campaigns.js) reddedilir.
 -- Gövde, supabase/tests/security_hardening_rollback_test.sql ile canlıda geri alınan işlemde test edildi.
--- Geri alma: supabase/rollback/20261129000000_security_hardening_down.sql
+-- ACİL geri alma (açıkları GERİ AÇAR): supabase/rollback/ACIL-GERI-ALMA_20261129000000_security_hardening_down.sql
 -- Politika adları canlıda farklı olabileceği için ilgili tablolardaki politikalar komut tipine göre dinamik olarak kaldırılır.
 
 BEGIN;

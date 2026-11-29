@@ -1,3 +1,4 @@
+-- !!! ACİL GERİ ALMA: NORMAL KULLANIM İÇİN DEĞİL. ÇALIŞTIRMA, açıkları geri açar. !!!
 -- 20261129000000_security_hardening.sql'i GERİ ALIR: canlıda 29.11.2026'da okunan eski politikaları geri koyar.
 -- DİKKAT: Bu dosya P0-6 ve P0-7 açıklarını (misafir e-postalarının okunması, satıcının kendini onaylaması) GERİ AÇAR.
 -- Yalnızca migration sonrası kritik bir akış bozulursa ve hemen düzeltilemezse kullan.
