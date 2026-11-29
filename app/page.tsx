@@ -41,7 +41,7 @@ export default async function Home() {
       .select(`
         id, title, image_url, rating, reviews_count, is_trend, category_id,
         brands (name),
-        product_prices!inner (price, original_price, vendor_id, vendors(id, name))
+        product_prices!inner (price, original_price, vendor_id, last_updated_at, updated_at, vendors(id, name))
       `)
       .order('created_at', { ascending: false })
       .limit(500)

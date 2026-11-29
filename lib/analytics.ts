@@ -1,17 +1,38 @@
 export interface PricePoint {
   price: number;
-  date: string; // Veya recorded_at
+  date: string;
+  recorded_at?: string;
 }
 
 export function analyzePriceTrend(history: PricePoint[], currentPrice: number) {
-  if (!history || history.length < 3) {
+  const MIN_POINTS = 10;
+  const MIN_SPAN_DAYS = 30;
+
+  // Zaman aralığını hesapla (en eski ve en yeni kayıt arasındaki gün farkı)
+  let daysSpan = 0;
+  if (history && history.length > 0) {
+    const timestamps = history
+      .map(h => {
+        const rawDate = h.date || h.recorded_at;
+        return rawDate ? new Date(rawDate).getTime() : NaN;
+      })
+      .filter(t => !isNaN(t));
+
+    if (timestamps.length >= 2) {
+      const minTime = Math.min(...timestamps);
+      const maxTime = Math.max(...timestamps);
+      daysSpan = Math.floor((maxTime - minTime) / (1000 * 60 * 60 * 24));
+    }
+  }
+
+  if (!history || history.length < MIN_POINTS || daysSpan < MIN_SPAN_DAYS) {
     return { 
-      trend: 'neutral', 
-      title: 'Veri Toplanıyor', 
-      message: 'Bu ürün için henüz yeterli fiyat geçmişi oluşmadı. Fiyat alarmı kurabilirsiniz.', 
+      trend: 'insufficient_data', 
+      title: 'Yeterli Veri Yok', 
+      message: `Sağlıklı bir fiyat tahmini için en az ${MIN_POINTS} fiyat noktası ve ${MIN_SPAN_DAYS} günlük geçmiş gereklidir.`, 
       dropProbability: 0,
       color: 'slate',
-      actionText: 'Alarm Kur'
+      actionText: 'Takibe Al'
     };
   }
 

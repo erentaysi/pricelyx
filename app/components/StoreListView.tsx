@@ -12,21 +12,28 @@ function trPrice(price: number) {
 }
 
 export default function StoreListView({ productId, prices }: StoreListViewProps) {
+  // Sadece taze ve geçerli fiyatlı mağazalar
+  const activePrices = prices.filter((p: any) => !p.isStale && p.price > 0);
+  const activeStoreCount = activePrices.length;
+
+  // "En ucuz" vurgusu sadece taze satırlar arasından seçilsin
+  const lowestFreshPrice = activePrices.length > 0 ? Math.min(...activePrices.map((p: any) => p.price)) : null;
+
   return (
     <>
       <h2 className="text-xl font-black text-slate-900 mb-6 flex items-center gap-3 uppercase tracking-tight">
-        {prices.length > 0 ? (
+        {activeStoreCount > 0 ? (
           <>
-            {prices.length} Fiyatı İncele{' '}
+            {activeStoreCount} Fiyatı İncele{' '}
             <span className="bg-emerald-50 text-emerald-700 text-[10px] px-3 py-1 rounded-full font-black tracking-widest border border-emerald-100">
-              {prices.length} MAĞAZA
+              {activeStoreCount} MAĞAZA
             </span>
           </>
         ) : (
           <>
             Fiyat Karşılaştırması{' '}
             <span className="bg-slate-100 text-slate-500 text-[10px] px-3 py-1 rounded-full font-black tracking-widest">
-              MAĞAZA YOK
+              GÜNCEL MAĞAZA YOK
             </span>
           </>
         )}
@@ -35,7 +42,8 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
       <div className="bg-white shadow-2xl shadow-slate-200/50 border border-slate-100 rounded-[2rem] overflow-hidden">
         {prices.map((storeConfig: any, idx: number) => {
           const store = storeConfig.vendors;
-          const isCheapest = idx === 0;
+          const isStale = Boolean(storeConfig.isStale);
+          const isCheapest = !isStale && lowestFreshPrice !== null && storeConfig.price === lowestFreshPrice;
           
           // Nötr durumları kontrol et
           const shippingInfo = storeConfig.shipping_info || 'Kargo Bilgisi Yok';
@@ -56,8 +64,12 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
           return (
             <div
               key={idx}
-              className={`p-8 flex flex-col md:flex-row md:items-center justify-between gap-8 border-b border-slate-50 last:border-0 hover:bg-slate-50 transition-all duration-300 ${
-                isCheapest ? 'bg-emerald-50/20' : ''
+              className={`p-8 flex flex-col md:flex-row md:items-center justify-between gap-8 border-b border-slate-100 last:border-0 transition-all duration-300 ${
+                isStale
+                  ? 'opacity-60 bg-slate-50/80 grayscale-[35%]'
+                  : isCheapest
+                  ? 'bg-emerald-50/20 hover:bg-slate-50'
+                  : 'hover:bg-slate-50'
               }`}
             >
               <div className="flex items-center gap-6">
@@ -89,21 +101,21 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
                     <span className={`${stockColorClass} flex items-center gap-1.5`}>
                       • {stockInfo}
                     </span>
-                    {storeConfig.timeAgoText && (
-                      <span className={`px-2.5 py-1 rounded-md text-[10px] font-bold tracking-normal flex items-center gap-1 border ${
-                        storeConfig.isOlderThan7Days
-                          ? 'bg-amber-50 text-amber-700 border-amber-200'
-                          : 'bg-slate-100 text-slate-500 border-slate-200'
-                      }`}>
-                        {storeConfig.isOlderThan7Days && '⚠️ '}Son güncelleme: {storeConfig.timeAgoText}
+                    {isStale ? (
+                      <span className="px-2.5 py-1 rounded-md text-[10px] font-bold tracking-normal flex items-center gap-1 border bg-slate-200/80 text-slate-600 border-slate-300">
+                        güncel değil, son güncelleme: {storeConfig.formattedDate || 'Bilinmiyor'}
                       </span>
-                    )}
+                    ) : storeConfig.timeAgoText ? (
+                      <span className="px-2.5 py-1 rounded-md text-[10px] font-bold tracking-normal flex items-center gap-1 border bg-slate-100 text-slate-500 border-slate-200">
+                        Son güncelleme: {storeConfig.timeAgoText}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
               </div>
 
               <div className="flex flex-col items-end gap-3 text-right">
-                <span className="text-3xl font-black text-slate-900">
+                <span className={`text-3xl font-black ${isStale ? 'text-slate-500' : 'text-slate-900'}`}>
                   {trPrice(storeConfig.price)}
                 </span>
                 {storeConfig.product_url && storeConfig.product_url.startsWith('http') ? (
@@ -111,7 +123,11 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
                     href={`/git/${productId}?vendor=${storeConfig.vendor_id || storeConfig.vendors?.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-xs font-black bg-slate-900 hover:bg-primary text-white px-8 py-4 rounded-xl transition-all duration-300 shadow-xl shadow-slate-900/10 w-full md:w-auto text-center uppercase tracking-widest"
+                    className={`text-xs font-black px-8 py-4 rounded-xl transition-all duration-300 shadow-xl shadow-slate-900/10 w-full md:w-auto text-center uppercase tracking-widest ${
+                      isStale
+                        ? 'bg-slate-700 hover:bg-slate-900 text-white'
+                        : 'bg-slate-900 hover:bg-primary text-white'
+                    }`}
                   >
                     Mağazaya İlerle
                   </a>

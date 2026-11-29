@@ -27,6 +27,13 @@ import {
   Sparkles
 } from 'lucide-react';
 import { analyzePriceTrend } from '@/lib/analytics';
+import { 
+  priceDate, 
+  isPriceStale, 
+  formatPriceDate, 
+  getPriceTimeAgoText, 
+  STALE_PRICE_THRESHOLD_DAYS 
+} from '@/lib/price-utils';
 import Image from 'next/image';
 import { Metadata } from 'next';
 import { generateSeoMetadata, generateProductSchema } from '@/lib/seo';
@@ -133,53 +140,36 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   
   const rawPrices = familyPrices || [];
 
-  const now = new Date();
   const validPrices = rawPrices.map((p: any) => {
-    const dateStr = p.last_updated_at || p.updated_at;
-    let hoursDiff = 0;
-    let daysDiff = 0;
-    let timeAgoText = 'Bilinmiyor';
-    let isOlderThan7Days = false;
-
-    if (dateStr) {
-      const updatedTime = new Date(dateStr);
-      hoursDiff = Math.max(0, Math.floor((now.getTime() - updatedTime.getTime()) / (1000 * 60 * 60)));
-      daysDiff = Math.floor(hoursDiff / 24);
-      isOlderThan7Days = daysDiff >= 7;
-
-      if (hoursDiff < 1) {
-        timeAgoText = 'Az önce';
-      } else if (hoursDiff < 24) {
-        timeAgoText = `${hoursDiff} saat önce`;
-      } else {
-        timeAgoText = `${daysDiff} gün önce`;
-      }
-    }
+    const isStale = isPriceStale(p, STALE_PRICE_THRESHOLD_DAYS);
+    const date = priceDate(p);
+    const { timeAgoText, daysDiff, hoursDiff } = getPriceTimeAgoText(p);
+    const formattedDate = formatPriceDate(p);
 
     return { 
       ...p, 
       hoursDiff, 
       daysDiff, 
       timeAgoText, 
-      isOlderThan7Days, 
-      isStale: hoursDiff > 48 
+      formattedDate,
+      isStale,
+      priceDate: date
     };
-  }); // ⚠️ 72 saatlik gizleme filtresi kaldırıldı, tüm fiyatlar korunuyor
+  });
 
-  const allPricesOlderThan7Days = validPrices.length > 0 && validPrices.every((p: any) => p.isOlderThan7Days);
+  const allPricesStale = validPrices.length > 0 && validPrices.every((p: any) => p.isStale);
   const minDaysDiff = validPrices.length > 0 ? Math.min(...validPrices.map((p: any) => p.daysDiff)) : 0;
 
-  // Son 7 gün içinde güncellenmiş en az bir fiyat varsa sadece onlar arasından en düşüğü, hiç yoksa tüm fiyatlar arasından en düşüğü
-  const freshPrices = validPrices.filter((p: any) => !p.isOlderThan7Days && p.price > 0);
-  const pricePoolForLowest = freshPrices.length > 0 ? freshPrices : validPrices.filter((p: any) => p.price > 0);
-
-  const lowestPrice = pricePoolForLowest.length > 0 ? Math.min(...pricePoolForLowest.map((p: any) => p.price)) : 0;
-  const highestPrice = validPrices.length > 0 ? Math.max(...validPrices.map((p: any) => p.price)) : 0;
+  // 30 günden taze fiyatlar (fallback yok: taze yoksa lowestPrice = 0)
+  const freshPrices = validPrices.filter((p: any) => !p.isStale && p.price > 0);
+  const lowestPrice = freshPrices.length > 0 ? Math.min(...freshPrices.map((p: any) => p.price)) : 0;
+  const highestPrice = freshPrices.length > 0 ? Math.max(...freshPrices.map((p: any) => p.price)) : 0;
   const sortedPrices = [...validPrices].sort((a: any, b: any) => a.price - b.price);
 
-  const bestStorePrice = pricePoolForLowest.length > 0
-    ? [...pricePoolForLowest].sort((a: any, b: any) => a.price - b.price)[0]
-    : (sortedPrices.length > 0 ? sortedPrices[0] : null);
+  // En ucuz vurgusu ve ana mağaza linki sadece taze satırlar arasından seçilsin
+  const bestStorePrice = freshPrices.length > 0
+    ? [...freshPrices].sort((a: any, b: any) => a.price - b.price)[0]
+    : null;
 
   function trPrice(price: number) {
     return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(Math.round(price)) + ' ₺';
@@ -188,8 +178,30 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   const priceValidUntil = new Date();
   priceValidUntil.setDate(priceValidUntil.getDate() + 7); // 1 haftalık geçerlilik
   
-  // JSON-LD Structured Data for Google
-  const productLd = {
+  // JSON-LD Structured Data for Google (Sadece taze fiyat varsa ve lowestPrice > 0 ise offers ekle)
+  const offersSchema = lowestPrice > 0 && freshPrices.length > 0 ? {
+    '@type': 'AggregateOffer',
+    url: `https://www.piinti.com/urunler/${params.slug}`,
+    priceCurrency: 'TRY',
+    lowPrice: lowestPrice,
+    highPrice: highestPrice > 0 ? highestPrice : lowestPrice,
+    offerCount: freshPrices.length,
+    offers: freshPrices.map((sp: any) => ({
+      '@type': 'Offer',
+      price: sp.price,
+      priceCurrency: 'TRY',
+      priceValidUntil: priceValidUntil.toISOString().split('T')[0],
+      itemCondition: 'https://schema.org/NewCondition',
+      availability: sp.in_stock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      url: sp.product_url ? sp.product_url : `https://www.piinti.com/git/${product.id}?vendor=${sp.vendor_id || sp.vendors?.id}`,
+      seller: {
+        '@type': 'Organization',
+        name: sp.vendors?.name || 'Bilinmeyen Satıcı'
+      }
+    }))
+  } : undefined;
+
+  const productLd: any = {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: product.title || 'Ürün',
@@ -201,27 +213,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
       '@type': 'Brand',
       name: brandName || 'Diğer',
     },
-    offers: {
-      '@type': 'AggregateOffer',
-      url: `https://www.piinti.com/urunler/${params.slug}`,
-      priceCurrency: 'TRY',
-      lowPrice: lowestPrice > 0 ? lowestPrice : undefined,
-      highPrice: highestPrice > 0 ? highestPrice : undefined,
-      offerCount: sortedPrices.length > 0 ? sortedPrices.length : 1,
-      offers: sortedPrices.map((sp: any) => ({
-        '@type': 'Offer',
-        price: sp.price,
-        priceCurrency: 'TRY',
-        priceValidUntil: priceValidUntil.toISOString().split('T')[0],
-        itemCondition: 'https://schema.org/NewCondition',
-        availability: sp.in_stock ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-        url: sp.product_url ? sp.product_url : `https://www.piinti.com/git/${product.id}?vendor=${sp.vendor_id || sp.vendors?.id}`,
-        seller: {
-          '@type': 'Organization',
-          name: sp.vendors?.name || 'Bilinmeyen Satıcı'
-        }
-      }))
-    },
+    ...(offersSchema ? { offers: offersSchema } : {}),
     aggregateRating: product.rating && product.reviews_count > 0 ? {
       '@type': 'AggregateRating',
       ratingValue: product.rating,
@@ -371,8 +363,8 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
               </span>
             </div>
 
-            {/* Tüm Fiyatlar 7 Günden Eskiyse Uyarı Notu */}
-            {allPricesOlderThan7Days && (
+            {/* Tüm Fiyatlar 30 Günden Eskiyse Uyarı Notu */}
+            {allPricesStale && (
               <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-center gap-3 text-amber-800 text-sm font-semibold">
                 <span className="text-xl">⚠️</span>
                 <span>Bu fiyatlar {minDaysDiff} gün önce güncellendi, mağazadaki güncel fiyat farklı olabilir.</span>
@@ -423,6 +415,26 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
             {/* AI PREDICTOR / BEKLENTİ ANALİZİ */}
             {(() => {
               const analytics = analyzePriceTrend(recentHistory, lowestPrice);
+
+              if (analytics.trend === 'insufficient_data') {
+                return (
+                  <div className="bg-slate-900/5 border border-slate-200/80 p-6 rounded-[2rem] mb-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-slate-600">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-2xl bg-slate-200/60 text-slate-500 flex items-center justify-center shrink-0">
+                        <Sparkles className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-black text-slate-800 uppercase tracking-tight">Piinti AI Fiyat Tahmini: Yeterli Veri Yok</p>
+                        <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{analytics.message}</p>
+                      </div>
+                    </div>
+                    <span className="text-xs font-black uppercase tracking-widest bg-slate-200 text-slate-600 px-4 py-2 rounded-xl text-center shrink-0">
+                      Veri Toplanıyor
+                    </span>
+                  </div>
+                );
+              }
+
               return (
                 <div className="bg-slate-900 p-8 rounded-[2rem] mb-10 border border-slate-800 shadow-2xl relative overflow-hidden group">
                   <div className={`absolute top-0 right-0 w-64 h-64 bg-${analytics.color}-500/20 rounded-full blur-[100px] -mr-32 -mt-32 transition-colors duration-1000`}></div>
@@ -511,8 +523,8 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
          <div className="mt-16 bg-white p-8 rounded-[2rem] border border-slate-100 shadow-sm text-sm text-slate-600 leading-loose">
             <h3 className="text-lg font-black text-slate-900 mb-4">{product.title} Hakkında Fiyat Bilgisi</h3>
             <p>
-              Şu an Piinti veritabanında <strong>{product.title}</strong> için en ucuz fiyat {sortedPrices.length > 0 ? <>{sortedPrices[0].vendors?.name} üzerinde <strong>{trPrice(lowestPrice)}</strong></> : "henüz listelenmemiştir"} olarak görüntülenmektedir.
-              {highestPrice > lowestPrice && <> Piyasada bu ürün <strong>{trPrice(highestPrice)}</strong> seviyesine kadar çıkabilmektedir.</>} 
+              Şu an Piinti veritabanında <strong>{product.title}</strong> için en ucuz fiyat {lowestPrice > 0 && bestStorePrice ? <>{bestStorePrice.vendors?.name} üzerinde <strong>{trPrice(lowestPrice)}</strong></> : "güncel olarak listelenmemiştir"} olarak görüntülenmektedir.
+              {highestPrice > lowestPrice && lowestPrice > 0 && <> Piyasada bu ürün <strong>{trPrice(highestPrice)}</strong> seviyesine kadar çıkabilmektedir.</>} 
               {product.price_history && product.price_history.length > 0 && <> Ayrıca, ürünün son 90 günlük <strong>fiyat geçmişi grafiğine</strong> baktığımızda piyasadaki anlık fiyat değişimlerini ve en uygun alım fırsatlarını gözlemleyebilirsiniz.</>}
               Kullanıcı yorumları, teknik özellikleri ve mağaza güvenilirlik puanlarını inceleyerek <em>{brandName}</em> marka bu modeli en güvenli ve en uygun fiyata satın alabilirsiniz.
             </p>

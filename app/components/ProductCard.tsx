@@ -5,6 +5,7 @@ import Image from "next/image";
 import { Database, Star } from "lucide-react";
 import { generateProductSlug } from "@/lib/utils";
 import { analyzePriceTrend } from "@/lib/analytics";
+import { isPriceStale } from "@/lib/price-utils";
 
 interface ProductCardProps {
   product: any;
@@ -12,8 +13,12 @@ interface ProductCardProps {
 
 export default function ProductCard({ product }: ProductCardProps) {
   const rawPrices = product.product_prices || [];
-  const prices = Array.isArray(rawPrices) ? rawPrices : [rawPrices];
-  const validPrices = prices
+  const allPrices = Array.isArray(rawPrices) ? rawPrices : [rawPrices];
+
+  // Sadece 30 günden taze fiyatlar
+  const freshPrices = allPrices.filter((p: any) => !isPriceStale(p));
+
+  const validPrices = freshPrices
     .map((p: any) => {
       if (typeof p.price === 'number') return p.price;
       if (typeof p.price === 'string') {
@@ -35,7 +40,7 @@ export default function ProductCard({ product }: ProductCardProps) {
   const analytics = analyzePriceTrend(product.price_history || [], minPrice);
 
   const isLG = product.brands?.name?.toLowerCase() === 'lg' || product.brand?.toLowerCase() === 'lg';
-  const lgPrice = prices.find((p: any) => p.vendors?.name === 'LG Türkiye' || p.vendor?.name === 'LG Türkiye');
+  const lgPrice = allPrices.find((p: any) => p.vendors?.name === 'LG Türkiye' || p.vendor?.name === 'LG Türkiye');
   
   const handleLgClick = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -107,7 +112,7 @@ export default function ProductCard({ product }: ProductCardProps) {
 
             <div className="pt-4 border-t border-slate-50 flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                <Database className="w-3 h-3" /> {prices.length > 0 ? `${prices.length} Mağaza` : 'Mağaza Taranıyor'}
+                <Database className="w-3 h-3" /> {freshPrices.length > 0 ? `${freshPrices.length} Mağaza` : 'Mağaza Taranıyor'}
               </div>
               {isLG ? (
                 <button onClick={handleLgClick} className="bg-[#A50034] text-white px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-[#800028] transition-colors relative z-20 shadow-md flex items-center gap-1">

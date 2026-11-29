@@ -1,0 +1,89 @@
+/**
+ * Fiyat tazelik kuralları ve yardımcı fonksiyonlar.
+ * Tek sabit: STALE_PRICE_THRESHOLD_DAYS = 30.
+ */
+
+export const STALE_PRICE_THRESHOLD_DAYS = 30;
+
+export interface PriceRecordLike {
+  price?: number | string | null;
+  last_updated_at?: string | null;
+  updated_at?: string | null;
+  [key: string]: any;
+}
+
+/**
+ * Fiyatın en güncel tarihini döner.
+ * last_updated_at ile updated_at'ten DAHA YENİ olanı seçer (biri boşsa dolu olanı, ikisi de boşsa null).
+ */
+export function priceDate(p: PriceRecordLike | null | undefined): Date | null {
+  if (!p) return null;
+
+  const d1 = p.last_updated_at ? new Date(p.last_updated_at) : null;
+  const d2 = p.updated_at ? new Date(p.updated_at) : null;
+
+  const validD1 = d1 && !isNaN(d1.getTime()) ? d1 : null;
+  const validD2 = d2 && !isNaN(d2.getTime()) ? d2 : null;
+
+  if (validD1 && validD2) {
+    return validD1.getTime() >= validD2.getTime() ? validD1 : validD2;
+  }
+  return validD1 || validD2 || null;
+}
+
+/**
+ * Fiyatın 30 günden eski (veya tarihsiz) olup olmadığını kontrol eder.
+ * Tarih yoksa "eski" (stale = true) kabul edilir.
+ */
+export function isPriceStale(
+  p: PriceRecordLike | null | undefined,
+  thresholdDays: number = STALE_PRICE_THRESHOLD_DAYS
+): boolean {
+  const date = priceDate(p);
+  if (!date) return true; // ikisi de boşsa veya geçersizse eski say
+
+  const diffMs = Date.now() - date.getTime();
+  const diffDays = diffMs / (1000 * 60 * 60 * 24);
+  return diffDays >= thresholdDays;
+}
+
+/**
+ * Fiyatın güncelleme tarihini Türkçe okunabilir formata çevirir.
+ */
+export function formatPriceDate(p: PriceRecordLike | null | undefined): string {
+  const date = priceDate(p);
+  if (!date) return 'Bilinmiyor';
+  return date.toLocaleDateString('tr-TR', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  });
+}
+
+/**
+ * Kaç gün/saat önce güncellendiğine dair metin döner.
+ */
+export function getPriceTimeAgoText(p: PriceRecordLike | null | undefined): {
+  timeAgoText: string;
+  daysDiff: number;
+  hoursDiff: number;
+} {
+  const date = priceDate(p);
+  if (!date) {
+    return { timeAgoText: 'Bilinmiyor', daysDiff: 9999, hoursDiff: 99999 };
+  }
+  const now = Date.now();
+  const hoursDiff = Math.max(0, Math.floor((now - date.getTime()) / (1000 * 60 * 60)));
+  const daysDiff = Math.floor(hoursDiff / 24);
+
+  let timeAgoText = 'Bilinmiyor';
+  if (hoursDiff < 1) {
+    timeAgoText = 'Az önce';
+  } else if (hoursDiff < 24) {
+    timeAgoText = `${hoursDiff} saat önce`;
+  } else {
+    timeAgoText = `${daysDiff} gün önce`;
+  }
+
+  return { timeAgoText, daysDiff, hoursDiff };
+}

@@ -58,7 +58,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
     *,
     brands${brand ? '!inner' : ''}(name),
     categories!inner(name, slug),
-    product_prices!inner(price, vendor_id, vendors(id, name))
+    product_prices!inner(price, vendor_id, last_updated_at, updated_at, vendors(id, name))
   `, { count: 'exact' }).order('created_at', { ascending: false });
 
   if (q) {

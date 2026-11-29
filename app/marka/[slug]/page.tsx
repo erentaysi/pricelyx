@@ -56,7 +56,7 @@ export default async function BrandPage({ params }: Props) {
       id, title, slug, image_url, rating, reviews_count,
       brands (name, slug),
       categories (name, slug),
-      product_prices (price, vendors(name))
+      product_prices (price, last_updated_at, updated_at, vendors(name))
     `)
     .eq('brand_id', brand.id)
     .order('created_at', { ascending: false })
