@@ -3,7 +3,9 @@
  * Gelicekte URL yapısı (Örn: /urunler -> /kategori/marka/urun) değişirse sadece bu dosya düzenlenecek.
  */
 
-const BASE_URL = 'https://www.piinti.com';
+// Tek canonical adres: hosting'de diğer alan adı (www / www'suz) buna 301 yönlendirilmeli.
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.piinti.com').replace(/\/$/, '');
+const BASE_URL = SITE_URL;
 
 export const routes = {
   home: () => '/',

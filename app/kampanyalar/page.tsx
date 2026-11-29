@@ -57,7 +57,7 @@ export default async function Kampanyalar() {
     "@type": "Offer",
     "name": camp.title,
     "description": camp.description,
-    "url": "https://piinti.com/kampanyalar",
+    "url": "https://www.piinti.com/kampanyalar",
     "seller": {
       "@type": "Organization",
       "name": camp.campaign_name

@@ -1,18 +1,19 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
+import { SITE_URL } from '@/lib/routes';
 
 export const revalidate = 3600;
 
 export async function GET() {
-  const baseUrl = 'https://www.piinti.com';
+  const baseUrl = SITE_URL;
   
   const { data: blogs } = await supabase
     .from('blogs')
-    .select('slug, updated_at, published_at')
-    .eq('status', 'published');
+    .select('slug, published_at, created_at')
+    .not('slug', 'is', null);
 
   const blogUrls = (blogs || []).map((blog) => {
-    const lastMod = new Date(blog.updated_at || blog.published_at || new Date()).toISOString();
+    const lastMod = new Date(blog.published_at || blog.created_at || new Date()).toISOString();
     return `
   <url>
     <loc>${baseUrl}/blog/${blog.slug}</loc>

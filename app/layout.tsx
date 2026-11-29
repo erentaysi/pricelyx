@@ -23,9 +23,10 @@ import {
 import Navbar from './components/Navbar';
 import GoogleAnalytics from './components/GoogleAnalytics';
 import { Suspense } from 'react';
+import { SITE_URL } from '@/lib/routes';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://www.piinti.com'),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Piinti | Türkiye'nin En Şeffaf Fiyat Karşılaştırma Platformu",
     template: "%s | Piinti"

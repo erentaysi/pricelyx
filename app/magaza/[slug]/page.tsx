@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   return {
     title,
     description,
-    alternates: { canonical: `https://piinti.com/magaza/${generateSeoSlug(vendor.name)}` }
+    alternates: { canonical: `https://www.piinti.com/magaza/${generateSeoSlug(vendor.name)}` }
   };
 }
 
@@ -98,7 +98,7 @@ export default async function MagazaPage({ params, searchParams }: { params: { s
     "@type": "CollectionPage",
     name: vendor.name,
     description: `${vendor.name} mağazasında satılan ürünler`,
-    url: `https://piinti.com/magaza/${generateSeoSlug(vendor.name)}`
+    url: `https://www.piinti.com/magaza/${generateSeoSlug(vendor.name)}`
   };
 
   return (
