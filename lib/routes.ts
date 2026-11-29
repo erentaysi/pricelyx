@@ -9,6 +9,7 @@ const BASE_URL = SITE_URL;
 
 export const routes = {
   home: () => '/',
+  homeCanonical: () => `${BASE_URL}/`,
   
   // Ürün Detay
   product: (slug: string) => `/urunler/${slug}`,
@@ -32,6 +33,7 @@ export const routes = {
 
   // Arama / Liste Ana Sayfası
   listing: () => `/urunler`,
+  listingCanonical: () => `${BASE_URL}/urunler`,
   
   // Yardımcı SEO Metinleri (İleride DB veya AI'a bağlanacak)
   seoContent: {
