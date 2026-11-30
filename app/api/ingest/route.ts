@@ -7,14 +7,41 @@ import { matchOrCreateProduct, type BrandRow } from '@/lib/matching/product-matc
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-// Kaynağın (ör. Apify Amazon) verdiği gerçek puan ve yorum sayısı; yoksa alan hiç yazılmaz (DB varsayılanı 0).
-function realRating(item: any): { rating?: number; reviews_count?: number } {
-  const out: { rating?: number; reviews_count?: number } = {};
+type SourcedRating = { rating: number; reviews_count: number; rating_source: string };
+
+// Mağazanın (ör. Apify Amazon) verdiği gerçek puan ve yorum sayısı, kaynağıyla birlikte.
+// Puan ve yorum sayısı ikisi birden yoksa hiçbir alan yazılmaz (lib/ratings.ts kaynaksız puanı göstermez).
+function realRating(item: any, source: string): SourcedRating | null {
   const rating = Number(item.rating ?? item.stars);
   const reviews = Number(item.reviewsCount ?? item.ratingsTotal);
-  if (Number.isFinite(rating) && rating > 0 && rating <= 5) out.rating = Math.round(rating * 10) / 10;
-  if (Number.isInteger(reviews) && reviews > 0) out.reviews_count = reviews;
-  return out;
+  if (!source || source === 'Bilinmiyor') return null;
+  if (!(Number.isFinite(rating) && rating > 0 && rating <= 5)) return null;
+  if (!(Number.isInteger(reviews) && reviews > 0)) return null;
+  return { rating: Math.round(rating * 10) / 10, reviews_count: reviews, rating_source: source };
+}
+
+// Satıcı adı: item.vendor, yoksa URL'deki alan adından ("www.trendyol.com" → "Trendyol").
+function detectVendorName(item: any, url: string): string {
+  let vendorName = item.vendor || 'Bilinmiyor';
+  if (vendorName === 'Bilinmiyor' && url && url !== '#') {
+    try {
+      const urlString = url.startsWith('http') ? url : `https://${url}`;
+      let domain = new URL(urlString).hostname.replace('www.', '');
+      const tlds = ['.com.tr', '.co.uk', '.net.tr', '.org.tr', '.edu.tr', '.com', '.net', '.org', '.io', '.co'];
+      for (const tld of tlds) {
+        if (domain.endsWith(tld)) {
+          domain = domain.substring(0, domain.length - tld.length);
+          break;
+        }
+      }
+      const parts = domain.split('.');
+      vendorName = parts[parts.length - 1];
+      vendorName = vendorName.charAt(0).toUpperCase() + vendorName.slice(1);
+    } catch (e) {
+      // URL parse edilemezse fallback
+    }
+  }
+  return vendorName;
 }
 
 export async function POST(request: Request) {
@@ -103,6 +130,9 @@ export async function POST(request: Request) {
         const catObj = categories?.find(c => c.slug === guessCategory(title));
         const cleanTitle = title.trim();
 
+        const vendorName = detectVendorName(item, url);
+        const sourcedRating = realRating(item, vendorName);
+
         // Ortak eşleştirme: barkod → marka + model kodu → normalize başlık. Eşleşme her zaman canonical ANA ürün.
         const matchRes = await matchOrCreateProduct(supabase, {
           title: cleanTitle,
@@ -112,37 +142,24 @@ export async function POST(request: Request) {
           imageUrl: imgUrl,
           isTrend: item.isTrend === true,
           // Puan/yorum yalnızca kaynak gerçekten veriyorsa yazılır; uydurma varsayılan YOK (tüketici mevzuatı).
-          extra: realRating(item),
+          extra: sourcedRating ?? {},
         }, { brandsCache });
         const finalProductId: string = matchRes.productId;
         const finalSlug: string | null = matchRes.slug;
         if (matchRes.created) createdCount++;
         else matchedBy[matchRes.method || 'title'] = (matchedBy[matchRes.method || 'title'] || 0) + 1;
 
-        // 3. Satıcıyı Belirle (URL üzerinden otomatik tahmin)
-        let vendorName = item.vendor || 'Bilinmiyor';
-        if (vendorName === 'Bilinmiyor' && url && url !== '#') {
-          try {
-            const urlString = url.startsWith('http') ? url : `https://${url}`;
-            const urlObj = new URL(urlString);
-            let domain = urlObj.hostname.replace('www.', '');
-            
-            const tlds = ['.com.tr', '.co.uk', '.net.tr', '.org.tr', '.edu.tr', '.com', '.net', '.org', '.io', '.co'];
-            for (const tld of tlds) {
-              if (domain.endsWith(tld)) {
-                domain = domain.substring(0, domain.length - tld.length);
-                break;
-              }
-            }
-            
-            const parts = domain.split('.');
-            vendorName = parts[parts.length - 1];
-            // İlk harfi büyüt
-            vendorName = vendorName.charAt(0).toUpperCase() + vendorName.slice(1);
-          } catch (e) {
-            // URL parse edilemezse fallback
-          }
+        // Mevcut ürün: mağazanın puanı yazılır. Başka mağazanın daha çok yorumlu puanı varsa o korunur.
+        if (!matchRes.created && sourcedRating) {
+          const src = '"' + sourcedRating.rating_source.replace(/"/g, '') + '"';
+          await supabase
+            .from('products')
+            .update(sourcedRating)
+            .eq('id', finalProductId)
+            .or(`rating_source.is.null,rating_source.eq.${src},reviews_count.lt.${sourcedRating.reviews_count}`);
         }
+
+        // 3. Satıcı (adı yukarıda URL'den tahmin edildi)
 
         let vendorObj = vendors?.find(v => v.name.toLowerCase() === vendorName.toLowerCase());
         if (!vendorObj) {

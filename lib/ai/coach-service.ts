@@ -67,17 +67,14 @@ export class AiCoachService {
    * Supabase'den ürünle ilgili tüm özellikleri, fiyatları, geçmişi ve benzer ürünleri toplar.
    */
   private async gatherProductContext(productId: string) {
-    const { data: product, error } = await supabase
-      .from('products')
-      .select(`
-        id, title, rating, reviews_count,
-        brands (name),
-        categories (id, name),
-        product_prices (price, vendors(name)),
-        price_history (price, date:recorded_at)
-      `)
-      .eq('id', productId)
-      .single();
+    // rating_source olmadan getVerifiedRating hiçbir puanı kabul etmez: AI'a kaynağı belli puan gider.
+    const REST = 'brands (name), categories (id, name), product_prices (price, vendors(name)), price_history (price, date:recorded_at)';
+    const select = (cols: string) => supabase.from('products').select(cols).eq('id', productId).single<any>();
+    let { data: product, error } = await select('id, title, rating, reviews_count, rating_source, ' + REST);
+    if (error?.code === '42703') {
+      // rating_source kolonu henüz yoksa (migration çalıştırılmadıysa) koç yine çalışsın; puan gösterilmez.
+      ({ data: product, error } = await select('id, title, rating, reviews_count, ' + REST));
+    }
 
     if (error || !product) {
       throw new Error('Product not found for AI analysis');
