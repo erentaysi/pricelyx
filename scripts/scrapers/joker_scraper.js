@@ -24,7 +24,9 @@ async function scrapeJoker() {
 
   // Joker vendor id'sini bul
   const { data: vData } = await supabase.from('vendors').select('id').eq('name', 'Joker').single();
-  const vendorId = vData ? vData.id : VENDOR_ID;
+  // Eskiden Joker yoksa VENDOR_ID=15'e (Toyzz Shop!) düşüyor, fiyatları yanlış mağazaya yazıyordu.
+  if (!vData) { console.error('Joker mağazası vendors tablosunda yok; önce admin panelinden ekleyin.'); return; }
+  const vendorId = vData.id;
   console.log(`✅ Vendor ID: ${vendorId} (Joker)`);
 
   const browser = await puppeteer.launch({

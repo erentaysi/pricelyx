@@ -14,7 +14,8 @@
     "scrape:n11": "node scripts/scraper-n11.js",
     "scrape:all": "node scripts/scraper-trendyol.js && node scripts/scraper-hepsiburada.js && node scripts/scraper-amazontr.js && node scripts/scraper-n11.js",
     "test:matching": "node --test lib/matching/product-matching.test.js lib/matching/price-writer.test.js",
-    "test:affiliate": "node --test lib/affiliate.test.js"
+    "test:affiliate": "node --test lib/affiliate.test.js",
+    "test:scrapers": "node --test scripts/scrapers/targets.test.js"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.2",
