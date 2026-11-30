@@ -438,7 +438,6 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                     </h3>
                     <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">PIINTI SMART ANALYTICS</p>
                   </div>
-                  <div className="bg-indigo-50 text-primary px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border border-indigo-100">Son 90 Gün</div>
                 </div>
                 
 

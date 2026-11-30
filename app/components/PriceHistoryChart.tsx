@@ -4,7 +4,7 @@
  * PriceHistoryChart — Gelişmiş fiyat geçmişi grafiği.
  *
  * Özellikler:
- *  - Son 6 aylık veri penceresi (varsayılan; prop ile değiştirilebilir)
+ *  - 30 / 90 gün seçici; başlıktaki gün sayısı her zaman gösterilen pencereyle aynıdır
  *  - "Son 30 günün en düşüğü" referans çizgisi (kırmızı noktalı)
  *  - Gradient area dolgusu
  *  - Gelişmiş tooltip: tarih + fiyat + satıcı adı
@@ -22,7 +22,10 @@ import {
   ReferenceLine,
 } from 'recharts';
 import { TrendingUp } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+
+export const WINDOW_OPTIONS = [30, 90] as const;
+type WindowDays = (typeof WINDOW_OPTIONS)[number];
 
 // ─── Tipler ───────────────────────────────────────────────────────────────────
 
@@ -31,6 +34,7 @@ interface HistoryItem {
   price: number;
   recorded_at: string;
   vendors?: { name: string; color?: string };
+  vendor?: string; // ürün sayfası mağaza adını bu alanla gönderiyor
 }
 
 interface ChartDataPoint {
@@ -44,8 +48,8 @@ interface ChartDataPoint {
 interface Props {
   historyData: HistoryItem[];
   productName?: string;
-  /** Kaç günlük pencere gösterilsin? Varsayılan: 180 (6 ay) */
-  windowDays?: number;
+  /** Açılıştaki pencere (30 ya da 90 gün). Varsayılan: 90 */
+  defaultWindowDays?: WindowDays;
   /** Son 30 günlük referans çizgisi gösterilsin mi? Varsayılan: true */
   showReferenceMin?: boolean;
 }
@@ -111,13 +115,36 @@ function CustomTooltip({ active, payload }: CustomTooltipProps) {
 
 // ─── Boş Durum ────────────────────────────────────────────────────────────────
 
-function EmptyChart() {
+function EmptyChart({ windowDays }: { windowDays: number }) {
   return (
-    <div className="w-full h-48 bg-slate-50 border border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center text-slate-400 p-8">
+    <div className="w-full h-48 mt-4 bg-slate-50 border border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center text-slate-400 p-8">
       <TrendingUp className="w-10 h-10 mb-4 opacity-20" />
       <p className="text-sm font-bold px-4 text-center max-w-xs leading-relaxed uppercase tracking-widest opacity-40">
-        Fiyat geçmişi toplanıyor. Fiyat değiştikçe bu grafik canlanacak.
+        Son {windowDays} günde grafik için yeterli fiyat kaydı yok. Fiyat değiştikçe bu grafik canlanacak.
       </p>
+    </div>
+  );
+}
+
+// ─── Pencere Seçici ───────────────────────────────────────────────────────────
+
+function WindowSelector({ value, onChange }: { value: WindowDays; onChange: (v: WindowDays) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Grafik dönemi" className="inline-flex bg-indigo-50 border border-indigo-100 rounded-xl p-1 gap-1">
+      {WINDOW_OPTIONS.map((d) => (
+        <button
+          key={d}
+          type="button"
+          role="radio"
+          aria-checked={value === d}
+          onClick={() => onChange(d)}
+          className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-colors ${
+            value === d ? 'bg-primary text-white' : 'text-primary hover:bg-indigo-100'
+          }`}
+        >
+          Son {d} Gün
+        </button>
+      ))}
     </div>
   );
 }
@@ -127,9 +154,10 @@ function EmptyChart() {
 export default function PriceHistoryChart({
   historyData,
   productName,
-  windowDays = 180,
+  defaultWindowDays = 90,
   showReferenceMin = true,
 }: Props) {
+  const [windowDays, setWindowDays] = useState<WindowDays>(defaultWindowDays);
   const { chartData, refMin30 } = useMemo(() => {
     if (!historyData || historyData.length === 0) {
       return { chartData: [], refMin30: null };
@@ -146,11 +174,8 @@ export default function PriceHistoryChart({
           new Date(a.recorded_at).getTime() - new Date(b.recorded_at).getTime()
       );
 
-    // Eğer pencerede yeterli veri yoksa tüm geçmişi kullan
-    const source = filtered.length >= 2 ? filtered : [...historyData].sort(
-      (a, b) =>
-        new Date(a.recorded_at).getTime() - new Date(b.recorded_at).getTime()
-    );
+    // Pencere dışına taşmaz: başlıkta "Son N gün" yazıyorsa grafik de yalnızca o günleri gösterir.
+    const source = filtered;
 
     const mapped: ChartDataPoint[] = source.map((item) => {
       const d = new Date(item.recorded_at);
@@ -158,7 +183,7 @@ export default function PriceHistoryChart({
         date: formatLabel(d),
         rawDate: d,
         fiyat: item.price,
-        satici: item.vendors?.name || 'Sistem',
+        satici: item.vendors?.name || item.vendor || 'Sistem',
         fullDate: formatFullDate(d),
       };
     });
@@ -176,7 +201,20 @@ export default function PriceHistoryChart({
     return { chartData: mapped, refMin30: refMin };
   }, [historyData, windowDays, showReferenceMin]);
 
-  if (chartData.length < 2) return <EmptyChart />;
+  const selector = (
+    <div className="flex justify-end">
+      <WindowSelector value={windowDays} onChange={setWindowDays} />
+    </div>
+  );
+
+  if (chartData.length < 2) {
+    return (
+      <>
+        {selector}
+        <EmptyChart windowDays={windowDays} />
+      </>
+    );
+  }
 
   const prices = chartData.map((d) => d.fiyat);
   const minPrice = Math.min(...prices);
@@ -184,6 +222,8 @@ export default function PriceHistoryChart({
   const padding = Math.max((maxPrice - minPrice) * 0.15, minPrice * 0.05, 50);
 
   return (
+    <>
+    {selector}
     <div
       className="w-full h-72 mt-4"
       role="img"
@@ -265,5 +305,6 @@ export default function PriceHistoryChart({
         </AreaChart>
       </ResponsiveContainer>
     </div>
+    </>
   );
 }
