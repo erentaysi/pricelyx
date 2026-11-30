@@ -1,159 +1,136 @@
 import { NextResponse } from 'next/server';
 // RLS sonrası product_prices/price_history'ye yalnız service role yazabilir.
 import { supabaseAdmin as supabase } from '@/lib/supabase';
-import { parsePrice, upsertPriceAndHistory } from '@/lib/matching/price-writer';
-import { matchOrCreateProduct, type BrandRow } from '@/lib/matching/product-matching';
-import { fetchSecureXml, parseSecureXml, sanitizeText } from '@/lib/xml-security';
+import { syncVendor, type VendorRow } from '@/lib/feeds/sync-vendor';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 300;
 
-// Discord Webhook Bildirim Yardımcısı
+// Bir mağaza için iş süresi: maxDuration'dan pay bırakılır (log + offset yazımı).
+const VENDOR_BUDGET_MS = 250_000;
+
 async function notifyDiscord(message: string) {
   const webhookUrl = process.env.DISCORD_WEBHOOK_URL;
-  if (!webhookUrl) return; // Webhook ayarlanmamışsa sessizce atla
-  
+  if (!webhookUrl) return;
   try {
     await fetch(webhookUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        content: `🚨 **Piinti B2B Sistem Uyarısı** 🚨\n${message}`
-      })
+      body: JSON.stringify({ content: `🚨 **Piinti B2B Sistem Uyarısı** 🚨\n${message}` }),
     });
   } catch (err) {
     console.error('Discord webhook gönderilemedi:', err);
   }
 }
 
+const VENDOR_COLS = 'id, name, source_type, xml_feed_url, store_url, sync_offset';
+
+/**
+ * GET /api/cron/sync-xml                    → dağıtıcı. Her mağaza ayrı bir istekte (kendi süre sınırıyla) işlenir:
+ *   - XML mağazaları paralel,
+ *   - Shopify mağazaları SIRAYLA: her biri bitince bir sonrakini başlatır (?chain=1), Shopify'a aynı anda tek istek gider.
+ * GET /api/cron/sync-xml?vendor=12          → yalnızca o mağazayı işler.
+ */
 export async function GET(request: Request) {
-  // Cron güvenliği
-  const authHeader = request.headers.get('authorization');
   const secretKey = process.env.CRON_SECRET;
-  
+  const authHeader = request.headers.get('authorization');
   if (!secretKey || authHeader !== `Bearer ${secretKey}`) {
     return NextResponse.json({ error: 'Yetkisiz erişim.' }, { status: 401 });
   }
 
-  // Sadece approved satıcıları çek
-  const { data: vendors, error: vendorError } = await supabase
-    .from('vendors')
-    .select('id, name, xml_feed_url')
-    .eq('status', 'approved')
-    .not('xml_feed_url', 'is', null);
+  const params = new URL(request.url).searchParams;
+  const vendorParam = params.get('vendor');
+  if (!vendorParam) return dispatch(request, authHeader);
 
-  if (vendorError || !vendors) {
-    return NextResponse.json({ error: 'Satıcılar çekilemedi.' }, { status: 500 });
-  }
+  const res = await syncOne(Number(vendorParam));
+  if (params.get('chain') === '1') await startNextShopify(request, authHeader, Number(vendorParam));
+  return res;
+}
+
+// Sıradaki Shopify mağazasını başlatır; cevabını beklemez (o istek kendi süre sınırıyla ayrı çalışır).
+async function startNextShopify(request: Request, authHeader: string, afterId: number) {
+  const { data } = await supabase
+    .from('vendors')
+    .select('id')
+    .eq('status', 'approved')
+    .eq('source_type', 'shopify')
+    .not('store_url', 'is', null)
+    .gt('id', afterId)
+    .order('id')
+    .limit(1);
+  if (!data?.[0]) return null;
+  const origin = new URL(request.url).origin;
+  await fetch(`${origin}/api/cron/sync-xml?vendor=${data[0].id}&chain=1`, {
+    headers: { authorization: authHeader },
+    signal: AbortSignal.timeout(3_000),
+  }).catch(() => {}); // 3 sn sonra bırakılır; zincirdeki istek kendi başına sürer
+  return data[0].id;
+}
+
+async function dispatch(request: Request, authHeader: string) {
+  const { data: vendors, error } = await supabase
+    .from('vendors')
+    .select('id, name')
+    .eq('status', 'approved')
+    .eq('source_type', 'xml')
+    .not('xml_feed_url', 'is', null);
+  if (error || !vendors) return NextResponse.json({ error: 'Satıcılar çekilemedi.' }, { status: 500 });
+
+  const shopifyStarted = await startNextShopify(request, authHeader, 0);
+  const origin = new URL(request.url).origin;
+  const settled = await Promise.allSettled(
+    vendors.map(async (v) => {
+      const res = await fetch(`${origin}/api/cron/sync-xml?vendor=${v.id}`, {
+        headers: { authorization: authHeader },
+        signal: AbortSignal.timeout(290_000),
+      });
+      return res.json();
+    })
+  );
+  const results = settled.map((s, i) =>
+    s.status === 'fulfilled' ? s.value : { vendor: vendors[i].name, status: 'error', error: String(s.reason) }
+  );
+  return NextResponse.json({ success: true, results, shopifyChainStartedWith: shopifyStarted });
+}
+
+async function syncOne(vendorId: number) {
+  if (!Number.isInteger(vendorId)) return NextResponse.json({ error: 'Geçersiz mağaza.' }, { status: 400 });
+
+  const { data: vendor } = await supabase
+    .from('vendors')
+    .select(VENDOR_COLS)
+    .eq('id', vendorId)
+    .eq('status', 'approved')
+    .maybeSingle<VendorRow>();
+  if (!vendor) return NextResponse.json({ error: 'Onaylı mağaza bulunamadı.' }, { status: 404 });
 
   const { data: brandRows } = await supabase.from('brands').select('id, name');
-  const brandsCache: BrandRow[] = brandRows || [];
-  const results = [];
+  const result = await syncVendor(supabase, vendor, {
+    deadline: Date.now() + VENDOR_BUDGET_MS,
+    brandsCache: brandRows || [],
+  });
 
-  for (const vendor of vendors) {
-    let itemsProcessed = 0;
-    let itemsRejected = 0;
-    let syncStatus = 'success';
-    let errorMessage = '';
+  await supabase
+    .from('vendors')
+    .update({
+      sync_offset: result.nextOffset,
+      ...(result.status === 'success' || result.status === 'partial_error' ? { last_synced_at: new Date().toISOString() } : {}),
+    })
+    .eq('id', vendor.id);
 
-    try {
-      console.log(`[SYNC] ${vendor.name} feed indiriliyor...`);
-      const xmlString = await fetchSecureXml(vendor.xml_feed_url);
-      const parsedData = parseSecureXml(xmlString);
-
-      // XML yapısı satıcıya göre değişebilir, örnek standart bir yapı:
-      // <products><product><title>...</title><price>...</price><url>...</url><in_stock>...</in_stock></product></products>
-      const products = parsedData?.products?.product;
-      const productList = Array.isArray(products) ? products : (products ? [products] : []);
-
-      if (productList.length === 0) {
-         throw new Error('Feed içinde ürün bulunamadı veya geçersiz yapı.');
-      }
-
-      for (const item of productList) {
-        try {
-          const rawTitle = sanitizeText(item.title);
-          const rawPrice = parsePrice(item.price);
-          const rawUrl = sanitizeText(item.url);
-          
-          // Veri Kalite Kontrolü
-          if (!rawTitle || rawPrice === null || !rawUrl) {
-            itemsRejected++;
-            continue; // Hatalı veriyi atla
-          }
-
-          // Stok durumu: boolean olarak çözümle
-          let inStock = true;
-          if (item.in_stock !== undefined) {
-             const stockStr = sanitizeText(item.in_stock.toString()).toLowerCase();
-             inStock = !(stockStr === 'false' || stockStr === '0' || stockStr === 'no');
-          }
-
-          // 1. Ortak eşleştirme: barkod/EAN → marka + model kodu → normalize başlık; eşleşme canonical ANA ürün.
-          const matchRes = await matchOrCreateProduct(supabase, {
-            title: rawTitle,
-            brand: item.brand ? sanitizeText(String(item.brand)) : null,
-            barcode: item.barcode ?? item.ean ?? item.gtin ?? null,
-            imageUrl: item.image ? sanitizeText(String(item.image)) : null,
-          }, { brandsCache });
-          const productId = matchRes.productId;
-
-          if (productId) {
-            // Tek yazma noktası: canonical ana ürün + price_history (değişim / 7 gün heartbeat)
-            const res = await upsertPriceAndHistory(supabase, productId, vendor.id, rawPrice, rawUrl, inStock, {
-              originalPrice: item.original_price ?? item.list_price,
-              canonicalResolved: true,
-            });
-            if (!res.success) {
-              itemsRejected++;
-              continue;
-            }
-            itemsProcessed++;
-          } else {
-            itemsRejected++;
-          }
-        } catch (itemErr) {
-          itemsRejected++;
-        }
-      }
-
-      if (itemsRejected > 0 && itemsProcessed > 0) {
-         syncStatus = 'partial_error';
-         errorMessage = `${itemsRejected} adet ürün doğrulama veya eşleşme hatasından dolayı reddedildi.`;
-      } else if (itemsProcessed === 0) {
-         syncStatus = 'error';
-         errorMessage = 'Tüm ürünler reddedildi veya işlenemedi.';
-      }
-
-      // Satıcı tablosundaki son senkronizasyon zamanını güncelle
-      await supabase.from('vendors').update({ last_synced_at: new Date().toISOString() }).eq('id', vendor.id);
-
-    } catch (error: any) {
-      console.error(`[SYNC ERROR] ${vendor.name}:`, error.message);
-      syncStatus = 'error';
-      errorMessage = error.message;
-    }
-
-    // Kritik hatalarda anında bildirim gönder (Monitoring / Alerts)
-    if (syncStatus === 'error') {
-      await notifyDiscord(`**Mağaza:** ${vendor.name}\n**Hata:** \`${errorMessage}\`\n**Zaman:** \`${new Date().toISOString()}\`\nLütfen ilgili satıcının feed'ini kontrol edin veya hesabı \`suspended\` durumuna çekin.`);
-    }
-
-    // Kalıcı log kaydı
-    await supabase.from('feed_sync_logs').insert({
-      vendor_id: vendor.id,
-      status: syncStatus,
-      error_details: errorMessage,
-      items_processed: itemsProcessed,
-      items_rejected: itemsRejected
-    });
-
-    results.push({
-       vendor: vendor.name,
-       status: syncStatus,
-       processed: itemsProcessed,
-       rejected: itemsRejected
-    });
+  if (result.status === 'error') {
+    await notifyDiscord(
+      `**Mağaza:** ${vendor.name}\n**Hata:** \`${result.error}\`\n**Zaman:** \`${new Date().toISOString()}\`\nLütfen ilgili satıcının feed'ini kontrol edin veya hesabı \`suspended\` durumuna çekin.`
+    );
   }
 
-  return NextResponse.json({ success: true, results });
+  await supabase.from('feed_sync_logs').insert({
+    vendor_id: vendor.id,
+    status: result.status,
+    error_details: result.error ?? '',
+    items_processed: result.processed,
+    items_rejected: result.rejected,
+  });
+
+  return NextResponse.json(result);
 }

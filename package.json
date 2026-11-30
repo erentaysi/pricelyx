@@ -13,7 +13,8 @@
     "scrape:amazon": "node scripts/scraper-amazontr.js",
     "scrape:n11": "node scripts/scraper-n11.js",
     "scrape:all": "node scripts/scraper-trendyol.js && node scripts/scraper-hepsiburada.js && node scripts/scraper-amazontr.js && node scripts/scraper-n11.js",
-    "test:matching": "node --test lib/matching/product-matching.test.js lib/matching/price-writer.test.js"
+    "test:matching": "node --test lib/matching/product-matching.test.js lib/matching/price-writer.test.js",
+    "test:feeds": "node --test lib/feeds/feed-formats.test.js"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.2",

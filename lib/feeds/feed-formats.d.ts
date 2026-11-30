@@ -1,0 +1,23 @@
+export interface FeedItem {
+  id: string | null;
+  title: string | null;
+  price: string | null;
+  originalPrice: string | null;
+  url: string | null;
+  barcode: string | null;
+  brand: string | null;
+  inStock: boolean;
+  image: string | null;
+  handle?: string;
+}
+export interface FeedFormat {
+  name: string;
+  items: string[];
+  fields: Partial<Record<'id' | 'title' | 'price' | 'originalPrice' | 'url' | 'barcode' | 'brand' | 'availability' | 'image', string[]>>;
+}
+export const FEED_FORMATS: FeedFormat[];
+export function parseFeedXml(xml: string): any;
+export function extractFeedItems(doc: any): { format: string | null; items: FeedItem[] };
+export function parseInStock(raw: unknown): boolean;
+export function normalizeShopifyUrl(input: string): string;
+export function shopifyProductToItem(storeUrl: string, p: any): FeedItem;
