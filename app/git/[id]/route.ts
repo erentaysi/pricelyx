@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin as supabase } from '@/lib/supabase';
-import { generateAffiliateLink, isAffiliateLink } from '@/lib/affiliate';
+import { buildOutboundLink } from '@/lib/affiliate';
 import { v4 as uuidv4 } from 'uuid';
 
 export const dynamic = 'force-dynamic';
@@ -32,11 +32,10 @@ export async function GET(
   }
 
   // ── Fiyat + Satıcı Kaydını Çek ───────────────────────────────────────────
-  // NOT: affiliate_url kolonu vendors tablosunda olmayabilir.
-  // Önce product_prices'taki product_url'i çekiyoruz, vendors join'ini ayrı yapıyoruz.
+  // product_prices.affiliate_url: ürüne özel ortaklık linki (varsa öncelikli).
   const { data: priceData, error: priceError } = await supabase
     .from('product_prices')
-    .select('vendor_id, product_url')
+    .select('vendor_id, product_url, affiliate_url')
     .eq('product_id', productId)
     .eq('vendor_id', vendorIdInt)
     .limit(1)
@@ -65,19 +64,19 @@ export async function GET(
     );
   }
 
-  // ── Satıcı Bilgisini Çek (affiliate_url opsiyonel) ───────────────────────
+  // ── Satıcı Bilgisi ───────────────────────────────────────────────────────
+  // vendors tablosunda affiliate_url kolonu yok: eskiden onu da seçtiği için sorgu hata veriyor,
+  // mağaza adı "Bilinmiyor" kalıyor ve LG affiliate linki hiç uygulanmıyordu.
   const { data: vendorData } = await supabase
     .from('vendors')
-    .select('name, affiliate_url')
+    .select('name')
     .eq('id', vendorIdInt)
     .maybeSingle();
 
   const vendorName = vendorData?.name || 'Bilinmiyor';
-  const vendorRecord = vendorData as { name?: string; affiliate_url?: string } | null;
-  const affiliateUrl = vendorRecord?.affiliate_url ?? null;
-
-  const finalUrl = generateAffiliateLink(vendorName, productUrl, affiliateUrl);
-  const isAff = isAffiliateLink(vendorName, affiliateUrl);
+  const { url: finalUrl, isAffiliate: isAff } = buildOutboundLink(vendorName, productUrl, {
+    productAffiliateUrl: priceData.affiliate_url,
+  });
 
   // ── Click Tracking ────────────────────────────────────────────────────────
   let sessionId = request.cookies.get('piinti_session')?.value;
