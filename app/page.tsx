@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import ProductCard from '@/app/components/ProductCard';
 import AnimatedCounter from '@/app/components/AnimatedCounter';
+import { FeatureFlags } from '@/lib/feature-flags';
 
 export const revalidate = 3600; // 1 saatlik ISR caching
 
@@ -313,7 +314,7 @@ export default async function Home() {
       {/* Features Section */}
       <section className="py-24 bg-white border-t border-slate-100">
         <div className="container mx-auto px-4">
-            <div className="grid md:grid-cols-3 gap-12">
+            <div className={`grid gap-12 ${FeatureFlags.ENABLE_PRICE_ALERTS ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
                 <div className="text-center group">
                     <div className="w-20 h-20 bg-blue-50 text-primary rounded-3xl flex items-center justify-center mx-auto mb-8 group-hover:rotate-6 transition-transform duration-500 shadow-sm border border-blue-100/50">
                         <ShieldCheck className="w-10 h-10" />
@@ -328,6 +329,7 @@ export default async function Home() {
                     <h3 className="text-xl font-bold mb-4 text-gray-900 tracking-tight">Anında Sonuç</h3>
                     <p className="text-gray-500 leading-relaxed max-w-xs mx-auto">Yüz binlerce ürün arasından milisaniyeler içinde sana en uygununu buluruz.</p>
                 </div>
+                {FeatureFlags.ENABLE_PRICE_ALERTS && (
                 <div className="text-center group">
                     <div className="w-20 h-20 bg-amber-50 text-amber-600 rounded-3xl flex items-center justify-center mx-auto mb-8 group-hover:rotate-6 transition-transform duration-500 shadow-sm border border-amber-100/50">
                         <Zap className="w-10 h-10" />
@@ -335,6 +337,7 @@ export default async function Home() {
                     <h3 className="text-xl font-bold mb-4 text-gray-900 tracking-tight">Fiyat Alarmları</h3>
                     <p className="text-gray-500 leading-relaxed max-w-xs mx-auto">Takip ettiğin ürün için hedef fiyatını kaydet, fiyat değişimlerini takip et.</p>
                 </div>
+                )}
             </div>
         </div>
       </section>

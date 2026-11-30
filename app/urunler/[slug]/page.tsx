@@ -37,6 +37,7 @@ import {
 import Image from 'next/image';
 import { Metadata } from 'next';
 import { generateSeoMetadata, generateProductSchema } from '@/lib/seo';
+import { FeatureFlags } from '@/lib/feature-flags';
 import { getVerifiedRating, formatRatingSource } from '@/lib/ratings';
 
 export const revalidate = 3600;
@@ -295,14 +296,15 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
           text: `Son 90 günlük fiyat geçmişini grafiklerimizden inceleyebilir, ${product.title} fiyatının düşüp düşmediğini öğrenebilirsiniz.`
         }
       },
-      {
+      // E-posta gönderimi kurulana kadar "e-posta ile haber veririz" denmez.
+      ...(FeatureFlags.ENABLE_PRICE_ALERTS ? [{
         '@type': 'Question',
         name: `${product.title} için fiyat alarmı nasıl kurulur?`,
         acceptedAnswer: {
           '@type': 'Answer',
           text: `Fiyat alarmı butonuna tıklayarak ${product.title} ürününün belirlediğiniz fiyata düştüğünde size e-posta ile haber vermesini sağlayabilirsiniz.`
         }
-      }
+      }] : []),
     ]
   };
 
@@ -412,7 +414,9 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                 <p className="text-5xl font-black text-white tracking-tighter">{lowestPrice > 0 ? trPrice(lowestPrice) : 'Fiyat Yok'}</p>
               </div>
               <div className="flex flex-col items-center gap-4 w-full sm:w-auto">
-                <PriceAlertModal productId={product.id} productTitle={product.title} currentPrice={lowestPrice} />
+                {FeatureFlags.ENABLE_PRICE_ALERTS && (
+                  <PriceAlertModal productId={product.id} productTitle={product.title} currentPrice={lowestPrice} />
+                )}
                 {bestStorePrice && bestStorePrice.product_url && bestStorePrice.product_url.startsWith('http') && (
                   <a href={`/git/${product.id}?vendor=${bestStorePrice.vendor_id || bestStorePrice.vendors?.id}`} target="_blank" rel="noopener noreferrer" className="bg-white hover:bg-slate-100 text-slate-900 font-black h-14 px-10 rounded-2xl shadow-xl transition-all duration-300 hover:-translate-y-1 w-full sm:w-auto flex items-center justify-center gap-3 group">
                     Mağazaya İlerle <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />

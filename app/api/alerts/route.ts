@@ -4,6 +4,7 @@ import { AlertService } from '@/lib/alerts/alert-service';
 import { AlertType } from '@/lib/alerts/types';
 import { calculateAiPriceTarget } from '@/lib/alerts/ai-price-target';
 import { supabase } from '@/lib/supabase';
+import { FeatureFlags } from '@/lib/feature-flags';
 
 // ─── Rate Limiting (Basit IP/Email bazlı, In-Memory) ──────
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
@@ -23,6 +24,10 @@ function isRateLimited(key: string): boolean {
 
 // ─── POST: Alarm Oluştur/Güncelle ─────────────────────────
 export async function POST(request: Request) {
+  // E-posta gönderilemiyorken yeni alarm kabul edilmez (kullanıcı haber bekleyip hiç alamazdı).
+  if (!FeatureFlags.ENABLE_PRICE_ALERTS) {
+    return NextResponse.json({ error: 'Fiyat alarmı şu an kapalı.' }, { status: 503 });
+  }
   try {
     const body = await request.json();
     const { productId, email, targetPrice, alertType, percentageThreshold } = body;

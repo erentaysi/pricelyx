@@ -9,8 +9,10 @@ export const FeatureFlags = {
   // AI özellikleri (.env'de ENABLE_AI_COACH=true olarak tanımlanmalı)
   ENABLE_AI_COACH: process.env.NEXT_PUBLIC_ENABLE_AI_COACH !== 'false',
   
-  // Smart Price Alert (.env'de ENABLE_SMART_ALERTS=false ise gizlenir)
-  ENABLE_SMART_ALERTS: process.env.NEXT_PUBLIC_ENABLE_SMART_ALERTS !== 'false',
+  // Fiyat alarmı: e-posta servisi henüz kurulu değil (lib/alerts/notification-providers.ts yalnızca log yazıyor).
+  // Kapalıyken alarm butonu, "e-posta ile haber veririz" SSS metni, ana sayfa kartı ve alarm kurma API'si kapalıdır.
+  // Açmak için tek ayar: NEXT_PUBLIC_ENABLE_PRICE_ALERTS=true (build sırasında okunur, sonra yeniden deploy).
+  ENABLE_PRICE_ALERTS: process.env.NEXT_PUBLIC_ENABLE_PRICE_ALERTS === 'true',
 
   // UI/UX Testleri
   ENABLE_NEW_PRODUCT_LAYOUT: process.env.NEXT_PUBLIC_ENABLE_NEW_PRODUCT_LAYOUT === 'true',
