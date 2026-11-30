@@ -24,6 +24,7 @@ export default async function Kampanyalar() {
       categories (slug),
       product_prices!inner (price, original_price)
     `)
+    .is('canonical_id', null) // kopya (birleştirilmiş) ürünler listelenmez
     .limit(12);
 
   let realDeals = [];

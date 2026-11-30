@@ -32,6 +32,7 @@ const getBrandPageData = cache(async (slug: string) => {
       product_prices (price, last_updated_at, updated_at, vendors(name))
     `)
     .eq('brand_id', brand.id)
+    .is('canonical_id', null) // kopya (birleştirilmiş) ürünler listelenmez
     .order('created_at', { ascending: false })
     .limit(40);
 

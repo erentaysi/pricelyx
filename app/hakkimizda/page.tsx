@@ -10,7 +10,7 @@ import { supabase } from '@/lib/supabase';
 export const revalidate = 3600;
 
 export default async function Hakkimizda() {
-  const { count: productCount } = await supabase.from('products').select('*', { count: 'exact', head: true });
+  const { count: productCount } = await supabase.from('products').select('*', { count: 'exact', head: true }).is('canonical_id', null);
   const { count: vendorCount } = await supabase.from('vendors').select('*', { count: 'exact', head: true });
   const { count: priceCount } = await supabase.from('product_prices').select('*', { count: 'exact', head: true });
 

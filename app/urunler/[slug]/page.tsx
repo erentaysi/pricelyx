@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { extractIdFromSlug, appendAffiliateTag, generateSeoSlug } from '@/lib/utils';
 import { routes } from '@/lib/routes';
@@ -46,15 +46,25 @@ export async function generateStaticParams() {
   return [];
 }
 
+// Kopya (birleştirilmiş) ürün: kalıcı olarak ana ürünün sayfasına gönder.
+// Next permanentRedirect 308 döner; arama motorları 308'i 301 ile aynı şekilde işler.
+async function redirectToCanonical(canonicalId: string | null | undefined) {
+  if (!canonicalId) return;
+  const { data: parent } = await supabase.from('products').select('slug').eq('id', canonicalId).maybeSingle();
+  if (parent?.slug) permanentRedirect(routes.product(parent.slug));
+}
+
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const { data: product } = await supabase
     .from('products')
-    .select('title, categories(name), brands(name), image_url, product_prices(price)')
+    .select('title, canonical_id, categories(name), brands(name), image_url, product_prices(price)')
     .eq('slug', params.slug)
     .single();
 
   // Gövde akışa başlamadan 404 status'u verilsin (soft 404 önlemi, bkz. kategori/[slug]).
   if (!product) notFound();
+  // Yönlendirme de gövde akmadan, metadata aşamasında yapılır ki gerçek 308 status'u dönsün.
+  await redirectToCanonical(product.canonical_id);
 
   const categoryObj: any = Array.isArray(product.categories) ? product.categories[0] : product.categories;
   const categoryName = categoryObj?.name || 'Kategori';
@@ -88,6 +98,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   if (!product) {
     notFound();
   }
+  await redirectToCanonical(product.canonical_id);
 
   // AŞAMA 2: Canonical Aile Tespiti (Parent-Child birleştirmesi)
   let familyIds = [product.id];
@@ -579,6 +590,8 @@ async function InternalLinks({ categoryId, brandId, currentProductId }: { catego
     .select('title, slug')
     .eq('category_id', categoryId)
     .neq('id', currentProductId)
+    .is('canonical_id', null)
+    .not('slug', 'is', null)
     .limit(10);
 
   const { data: brandRelated } = await supabase
@@ -586,6 +599,8 @@ async function InternalLinks({ categoryId, brandId, currentProductId }: { catego
     .select('title, slug')
     .eq('brand_id', brandId)
     .neq('id', currentProductId)
+    .is('canonical_id', null)
+    .not('slug', 'is', null)
     .limit(5);
 
   const allLinks = [...(related || []), ...(brandRelated || [])].filter((v,i,a)=>a.findIndex(t=>(t.slug === v.slug))===i);

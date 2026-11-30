@@ -69,7 +69,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
     brands${brand ? '!inner' : ''}(name),
     categories!inner(name, slug),
     product_prices!inner(price, vendor_id, last_updated_at, updated_at, vendors(id, name))
-  `, { count: 'exact' }).order('created_at', { ascending: false });
+  `, { count: 'exact' }).is('canonical_id', null).order('created_at', { ascending: false }); // kopya ürünler listelenmez
 
   if (q) {
     query = query.ilike('title', `%${q}%`);
@@ -170,7 +170,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
 
   // Get all categories to build hierarchy
   const { data: allCategories } = await supabase.from('categories').select('*');
-  const { data: productsForFilters } = await supabase.from('products').select('category_id, brands(name)');
+  const { data: productsForFilters } = await supabase.from('products').select('category_id, brands(name)').is('canonical_id', null);
 
   const brandsData = Array.from(new Map((productsForFilters || [])
     .filter((p: any) => p.brands)

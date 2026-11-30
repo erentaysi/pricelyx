@@ -15,6 +15,7 @@ export async function GET() {
       .from('products')
       .select('slug, updated_at, created_at, product_prices!inner(id)')
       .not('slug', 'is', null)
+      .is('canonical_id', null) // kopya ürünler ana ürüne yönlenir, sitemap'e girmez
       .order('created_at', { ascending: false })
       .range(from, from + PAGE_SIZE - 1);
 

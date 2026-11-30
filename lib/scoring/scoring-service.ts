@@ -275,6 +275,7 @@ export class ScoringService {
         .select('product_prices(price)')
         .eq('category_id', product.category_id)
         .neq('id', productId)
+        .is('canonical_id', null)
         .limit(20);
 
       if (competitors) {

@@ -93,6 +93,7 @@ export class AiCoachService {
         .select('title, product_prices(price)')
         .eq('category_id', catId)
         .neq('id', productId)
+        .is('canonical_id', null)
         .limit(5);
 
       competitors = (similarProducts || []).map(sp => {

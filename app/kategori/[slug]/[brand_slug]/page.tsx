@@ -36,6 +36,7 @@ const getCategoryBrandPageData = cache(async (catSlug: string, brandSlugParam: s
     `)
     .eq('category_id', category.id)
     .eq('brand_id', brand.id)
+    .is('canonical_id', null) // kopya (birleştirilmiş) ürünler listelenmez
     .order('created_at', { ascending: false })
     .limit(40);
 
@@ -73,6 +74,7 @@ export default async function CategoryBrandPage({ params }: Props) {
     .select('brands(name)')
     .eq('category_id', category.id)
     .neq('brand_id', brand.id)
+    .is('canonical_id', null)
     .limit(100);
 
   const relatedBrandsMap = new Map();

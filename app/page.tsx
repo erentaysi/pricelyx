@@ -33,7 +33,7 @@ export default async function Home() {
     { data: dbCategories },
     { data: allProducts }
   ] = await Promise.all([
-    supabase.from('products').select('*', { count: 'exact', head: true }),
+    supabase.from('products').select('*', { count: 'exact', head: true }).is('canonical_id', null),
     supabase.from('vendors').select('*', { count: 'exact', head: true }),
     supabase.from('product_prices').select('*', { count: 'exact', head: true }),
     supabase.from('categories').select('id, name, slug'),
@@ -44,6 +44,7 @@ export default async function Home() {
         brands (name),
         product_prices!inner (price, original_price, vendor_id, last_updated_at, updated_at, vendors(id, name))
       `)
+      .is('canonical_id', null) // kopya (birleştirilmiş) ürünler listelenmez
       .order('created_at', { ascending: false })
       .limit(500)
   ]);
