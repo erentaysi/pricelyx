@@ -63,10 +63,14 @@ async function main() {
   const [products, brands, prices, vendors] = await Promise.all([
     fetchAll('products', 'id, title, brand_id, barcode, canonical_id'),
     fetchAll('brands', 'id, name'),
-    fetchAll('product_prices', 'id, product_id, vendor_id, price, updated_at'),
+    fetchAll('product_prices', 'id, product_id, vendor_id, price, updated_at, product_url'),
     fetchAll('vendors', 'id, name'),
   ]);
-  console.log(`products=${products.length} brands=${brands.length} product_prices=${prices.length} vendors=${vendors.length}`);
+  // Mağaza linki olmayan fiyatlar sayılmaz ve taşınmaz: scripts/mock-prices.js'in uydurma satırları ve test feed'i
+  // (sitede de gösterilmiyorlar). Böylece oranlar gerçek karşılaştırmayı ölçer.
+  const linkless = prices.filter((p) => !p.product_url);
+  for (let i = prices.length - 1; i >= 0; i--) if (!prices[i].product_url) prices.splice(i, 1);
+  console.log(`products=${products.length} brands=${brands.length} product_prices=${prices.length} (linksiz ${linkless.length} hariç) vendors=${vendors.length}`);
 
   const brandName = new Map(brands.map((b) => [b.id, b.name]));
   const byId = new Map(products.map((p) => [p.id, p]));
