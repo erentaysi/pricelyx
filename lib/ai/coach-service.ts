@@ -1,65 +1,67 @@
-import { supabase } from '@/lib/supabase';
-import { AiCoachAnalysis } from './provider';
+import { supabase, supabaseAdmin } from '@/lib/supabase';
+import { AiCoachAnalysis, IAICoachProvider } from './provider';
 import { OpenAIProvider } from './openai';
+import { GeminiProvider } from './gemini';
 import { AI_COACH_SYSTEM_PROMPT } from './prompts';
 import { getVerifiedRating } from '@/lib/ratings';
 
-// ─── Promise Deduplication & In-Memory Cache ────────────────────────
-// Aynı ürüne aynı anda gelen yüzlerce isteği TEK bir OpenAI çağrısında birleştirir.
-// Cache TTL: 24 Saat. Prodüksiyonda Redis'e çevrilebilir.
-const analysisCache = new Map<string, { promise: Promise<AiCoachAnalysis>; timestamp: number }>();
-const CACHE_TTL_MS = 1000 * 60 * 60 * 24; 
+// Analiz 24 saat Supabase'de (ai_coach_cache) saklanır. Eskiden önbellek sunucu belleğindeydi;
+// Vercel'de her istek ayrı çalışabildiği için işe yaramıyordu. Kalıcı önbellek maliyeti düşürür,
+// mobil uygulama da aynı sonucu kullanır. Bellekteki Map yalnızca aynı anda gelen istekleri birleştirir.
+const CACHE_TTL_MS = 1000 * 60 * 60 * 24;
+const inFlight = new Map<string, Promise<AiCoachAnalysis>>();
+
+/** Yeterli veri yoksa AI çağrılmaz (maliyet + dürüstlük): en az 2 mağaza ve 2 fiyat geçmişi kaydı. */
+export class InsufficientDataError extends Error {
+  constructor() {
+    super('Bu ürün için yeterli veri yok: en az 2 mağaza fiyatı ve fiyat geçmişi gerekiyor.');
+  }
+}
+
+// Sağlayıcı: GEMINI_API_KEY varsa Gemini, yoksa OpenAI (AI_PROVIDER=openai|gemini ile zorlanabilir).
+function pickProvider(): IAICoachProvider {
+  const forced = process.env.AI_PROVIDER;
+  if (forced === 'openai') return new OpenAIProvider();
+  if (forced === 'gemini' || process.env.GEMINI_API_KEY) return new GeminiProvider();
+  return new OpenAIProvider();
+}
 
 export class AiCoachService {
-  private provider: OpenAIProvider;
+  private provider: IAICoachProvider = pickProvider();
 
-  constructor() {
-    this.provider = new OpenAIProvider();
-  }
-
-  /**
-   * Main entry point for the API route.
-   */
   async getProductAnalysis(productId: string): Promise<AiCoachAnalysis> {
-    const now = Date.now();
-    const cached = analysisCache.get(productId);
+    const cached = await this.readCache(productId);
+    if (cached) return cached;
 
-    // 1. Cache veya devam eden istek (Promise) kontrolü
-    if (cached && (now - cached.timestamp < CACHE_TTL_MS)) {
-      return cached.promise;
+    let promise = inFlight.get(productId);
+    if (!promise) {
+      promise = this._generateAnalysis(productId).finally(() => inFlight.delete(productId));
+      inFlight.set(productId, promise);
     }
-
-    // 2. Yeni İstek - Promise Deduplication Başlangıcı
-    const promise = this._generateAnalysisAndCost(productId);
-    analysisCache.set(productId, { promise, timestamp: now });
-
-    try {
-      return await promise;
-    } catch (err) {
-      // Hata durumunda cache'den sil ki sonraki istekler tekrar deneyebilsin
-      analysisCache.delete(productId);
-      throw err;
-    }
+    return promise;
   }
 
-  private async _generateAnalysisAndCost(productId: string): Promise<AiCoachAnalysis> {
-    // 1. Ham Verileri Topla (Supabase)
+  private async readCache(productId: string): Promise<AiCoachAnalysis | null> {
+    const { data } = await supabaseAdmin
+      .from('ai_coach_cache')
+      .select('analysis, created_at')
+      .eq('product_id', productId)
+      .maybeSingle();
+    if (!data || Date.now() - new Date(data.created_at).getTime() > CACHE_TTL_MS) return null;
+    return data.analysis as AiCoachAnalysis;
+  }
+
+  private async _generateAnalysis(productId: string): Promise<AiCoachAnalysis> {
     const contextData = await this.gatherProductContext(productId);
+    const vendorCount = new Set(contextData.currentPrices.map((p: { vendor?: string }) => p.vendor).filter(Boolean)).size;
+    if (vendorCount < 2 || contextData.priceHistory.length < 2) throw new InsufficientDataError();
 
-    // 2. Güvenlik: Input Sanitization (Eğer kullanıcıdan serbest metin gelseydi burada temizlenecekti)
-    // Şimdilik sadece ürün ID bazlı context çektiğimiz için Prompt Injection riski minimal.
+    const analysis = await this.provider.generateAnalysis(AI_COACH_SYSTEM_PROMPT, JSON.stringify(contextData));
 
-    // 3. AI Sağlayıcısına Gönder
-    const startTime = Date.now();
-    const analysis = await this.provider.generateAnalysis(
-      AI_COACH_SYSTEM_PROMPT,
-      JSON.stringify(contextData)
-    );
-    const duration = Date.now() - startTime;
-
-    // TODO (Monitoring): Maliyet ve latency takibi için log bas:
-    // console.log(`[AI Cost Audit] Product: ${productId} | Duration: ${duration}ms | Engine: OpenAI`);
-
+    const { error } = await supabaseAdmin
+      .from('ai_coach_cache')
+      .upsert({ product_id: productId, analysis, created_at: new Date().toISOString() });
+    if (error) console.error('[AiCoach] Önbelleğe yazılamadı:', error.message);
     return analysis;
   }
 

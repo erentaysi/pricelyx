@@ -26,7 +26,9 @@ export default function AiCoachWidget({ productId }: AiCoachWidgetProps) {
         });
 
         if (!res.ok) {
-          throw new Error('AI Coach verisi alınamadı.');
+          // 422: yeterli veri yok, 429: çok istek. Sunucunun açıklaması gösterilir.
+          const body = await res.json().catch(() => ({}));
+          throw new Error(body.error || 'AI Coach verisi alınamadı.');
         }
 
         const data = await res.json();

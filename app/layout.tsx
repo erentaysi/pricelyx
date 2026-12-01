@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import "./globals.css";
 import Link from 'next/link';
 import Image from 'next/image';
-import AICoach from "./components/AICoach";
 import { 
   Info, 
   Phone, 
@@ -74,7 +73,6 @@ export default function RootLayout({
           {children}
         </main>
         <Footer />
-        <AICoach />
       </body>
     </html>
   );

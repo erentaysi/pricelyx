@@ -266,6 +266,9 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
       vendor: h.vendors?.name || 'Bilinmeyen Mağaza'
     }));
 
+  // AI Coach yalnızca karşılaştırılacak veri varken çağrılır (en az 2 mağaza + 2 geçmiş kaydı); boş analizden dürüst.
+  const aiCoachReady = new Set(rawPrices.map((p: any) => p.vendor_id)).size >= 2 && recentHistory.length >= 2;
+
   const breadcrumbLd = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
@@ -568,7 +571,13 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
         {/* AI Coach + Score Widget (Side by Side on Desktop) */}
         <div className="mt-12 max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-3 gap-8">
            <div className="lg:col-span-2">
-             <AiCoachWidget productId={product.id} />
+             {aiCoachReady ? (
+               <AiCoachWidget productId={product.id} />
+             ) : (
+               <div className="bg-slate-50 rounded-3xl p-6 mb-8 border border-slate-100 text-sm font-medium text-slate-500">
+                 AI Coach analizi için bu üründe henüz yeterli veri yok: en az 2 mağaza fiyatı ve fiyat geçmişi gerekiyor.
+               </div>
+             )}
            </div>
            <div>
              <ScoreWidget productId={product.id} />

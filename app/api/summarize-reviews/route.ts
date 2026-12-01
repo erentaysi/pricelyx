@@ -4,8 +4,8 @@ import { supabase } from '@/lib/supabase';
 // Her anahtar yalnızca kendi sağlayıcısına gider. Eskiden GEMINI_API_KEY OpenRouter'a gönderiliyordu:
 // istek hep başarısız oluyor ve Google anahtarı üçüncü bir tarafa sızıyordu.
 // Öncelik: OPENROUTER_API_KEY → OpenRouter, yoksa GEMINI_API_KEY → Google Gemini API.
-// gemini-2.5-flash bu hesapta kapalı (404); 2026-12-01'de gemini-3.5-flash çalışıyor. Değiştirmek için GEMINI_MODEL.
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
+// Varsayılan gemini-3.5-flash-lite (~1 sn); gemini-3.5-flash yoğunlukta 70+ sn sürebiliyor, 2.5-flash bu hesapta 404. Değiştirmek için GEMINI_MODEL.
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
 async function summarizeWithOpenRouter(apiKey: string, systemPrompt: string, userText: string): Promise<string | null> {
   const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
