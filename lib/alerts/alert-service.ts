@@ -7,14 +7,19 @@
 import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { PriceAlert, AlertType, AlertEvaluation, INotificationProvider, AlertNotification } from './types';
 import { calculateAiPriceTarget } from './ai-price-target';
-import { EmailNotificationProvider } from './notification-providers';
+import { ResendEmailProvider, NoopNotificationProvider } from './notification-providers';
+
+// Alarm yalnızca taze ve stokta olan fiyatla tetiklenir: veri hattı durduğunda bayat bir fiyat yüzünden
+// "fiyat düştü" e-postası gitmesin.
+const FRESH_PRICE_HOURS = 48;
 
 export class AlertService {
   private notificationProvider: INotificationProvider;
 
   constructor(provider?: INotificationProvider) {
     // Default: E-posta sağlayıcısı. İleride Telegram, Push vb. ile değiştirilebilir.
-    this.notificationProvider = provider || new EmailNotificationProvider();
+    this.notificationProvider =
+      provider || (ResendEmailProvider.isConfigured() ? new ResendEmailProvider() : new NoopNotificationProvider());
   }
 
   // ─── ALARM OLUŞTURMA ─────────────────────────────────────
@@ -115,6 +120,8 @@ export class AlertService {
         product_id: productId,
         email,
         target_price: computedTargetPrice,
+        alert_type: alertType,
+        percentage_threshold: percentageThreshold ?? null,
         is_active: true,
         is_triggered: false,
         user_id: userId || null
@@ -140,10 +147,13 @@ export class AlertService {
     const productIds = Array.from(new Set(activeAlerts.map(a => a.product_id)));
     
     // Not: Çok fazla ürün varsa chunk'lara bölmek gerekebilir (şimdilik limit koymuyoruz veya IN operatörü 1000'e kadar destekler)
+    const freshSince = new Date(Date.now() - FRESH_PRICE_HOURS * 3600 * 1000).toISOString();
     const { data: allPrices } = await supabase
       .from('product_prices')
       .select('product_id, price')
-      .in('product_id', productIds);
+      .in('product_id', productIds)
+      .eq('in_stock', true)
+      .gte('last_updated_at', freshSince);
 
     // Ürün bazında en düşük fiyatı bul
     const lowestPrices = new Map<string, number>();
