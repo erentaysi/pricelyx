@@ -29,13 +29,14 @@ export default async function Home() {
   // Tüm sorguları aynı anda başlat (Promise.all) ile TTFB süresini kısaltıyoruz
   const [
     { count: productCount },
-    { count: vendorCount },
+    { data: vendorsWithPrices },
     { count: priceCount },
     { data: dbCategories },
     { data: allProducts }
   ] = await Promise.all([
     supabase.from('products').select('*', { count: 'exact', head: true }).is('canonical_id', null),
-    supabase.from('vendors').select('*', { count: 'exact', head: true }),
+    // Mağaza sayısı: sitede en az bir (linkli) fiyatı gösterilen mağazalar. Test ve fiyatsız kayıtlar sayılmaz.
+    supabase.from('vendors').select('id, product_prices!inner(id)').neq('product_prices.product_url', '').limit(1, { referencedTable: 'product_prices' }),
     supabase.from('product_prices').select('*', { count: 'exact', head: true }).neq('product_url', ''),
     supabase.from('categories').select('id, name, slug'),
     supabase
@@ -50,6 +51,7 @@ export default async function Home() {
       .order('created_at', { ascending: false })
       .limit(500)
   ]);
+  const vendorCount = (vendorsWithPrices || []).length;
 
   // Sadece en az 1 fiyatı olan (fiyatı toplanmış) ürünleri listele
   const productsList = (allProducts || []).filter(p => p.product_prices && p.product_prices.length > 0);
