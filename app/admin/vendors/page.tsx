@@ -30,15 +30,18 @@ export default function AdminVendorsPage() {
   async function updateVendorStatus(id: number, newStatus: string) {
     if (!confirm(`Satıcı statüsünü '${newStatus}' olarak değiştirmek istediğinize emin misiniz?`)) return;
     
-    const { error } = await supabase
-      .from('vendors')
-      .update({ status: newStatus })
-      .eq('id', id);
+    // Sunucudan güncellenir: RLS sonrası tarayıcıdaki anon istemci vendors.status yazamıyor.
+    const res = await fetch('/api/admin/vendors', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, status: newStatus }),
+    });
+    const json = await res.json().catch(() => ({}));
 
-    if (!error) {
+    if (res.ok) {
       setVendors(vendors.map(v => v.id === id ? { ...v, status: newStatus } : v));
     } else {
-      alert('Hata oluştu: ' + error.message);
+      alert('Hata oluştu: ' + (json.error || res.status));
     }
   }
 

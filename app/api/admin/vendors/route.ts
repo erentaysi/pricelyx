@@ -10,10 +10,34 @@ export const maxDuration = 60;
 // middleware.ts ile aynı kural: /api yolları middleware'den geçmediği için burada tekrar kontrol edilir.
 const ADMIN_EMAIL = 'admin@piinti.com';
 
+async function isAdmin(): Promise<boolean> {
+  const { data: { user } } = await createClient().auth.getUser();
+  return Boolean(user && user.email === ADMIN_EMAIL);
+}
+
+const STATUSES = ['approved', 'suspended', 'pending'] as const;
+
+/**
+ * Admin mağaza durumunu değiştirir (Onayla / Askıya Al). RLS sonrası tarayıcıdan vendors.status
+ * güncellenemiyor (yalnızca service role yazabilir), bu yüzden işlem sunucudan yapılır.
+ */
+export async function PATCH(request: Request) {
+  if (!(await isAdmin())) return NextResponse.json({ error: 'Yetkisiz erişim.' }, { status: 403 });
+  const body = await request.json().catch(() => ({}));
+  const id = Number(body.id);
+  const status = String(body.status ?? '');
+  if (!Number.isInteger(id) || !(STATUSES as readonly string[]).includes(status)) {
+    return NextResponse.json({ error: 'Geçersiz mağaza ya da durum.' }, { status: 400 });
+  }
+  const { data, error } = await supabaseAdmin.from('vendors').update({ status }).eq('id', id).select('id, status').maybeSingle();
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (!data) return NextResponse.json({ error: 'Mağaza bulunamadı.' }, { status: 404 });
+  return NextResponse.json({ vendor: data });
+}
+
 /** Admin "Mağaza ekle": ad + (XML linki | Shopify adresi). Kaynak önce okunup doğrulanır, mağaza onaylı açılır. */
 export async function POST(request: Request) {
-  const { data: { user } } = await createClient().auth.getUser();
-  if (!user || user.email !== ADMIN_EMAIL) {
+  if (!(await isAdmin())) {
     return NextResponse.json({ error: 'Yetkisiz erişim.' }, { status: 403 });
   }
 
