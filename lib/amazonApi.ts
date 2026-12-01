@@ -37,15 +37,11 @@ function signV4(method: string, uri: string, headers: Record<string, string>, pa
 }
 
 export async function getAmazonProductsByAsins(asins: string[]) {
-  // If we don't have real keys, return mock data!
-  if (AMAZON_ACCESS_KEY === 'mock') {
-    console.log('[Mock PA API] Returning mock data for ASINs:', asins);
-    return asins.map(asin => ({
-      asin,
-      price: Math.floor(Math.random() * 5000) + 500, // Random price 500 - 5500
-      url: `https://www.amazon.com.tr/dp/${asin}?tag=${AMAZON_ASSOCIATE_TAG}`,
-      inStock: Math.random() > 0.2 // 80% chance in stock
-    }));
+  // Gerçek PA-API anahtarı yoksa hiçbir şey döndürülmez. Eskiden burada rastgele fiyat (500-5500 TL) ve rastgele
+  // stok uyduruluyordu; update-amazon cron'u çalışsaydı Amazon ürünlerine uydurma fiyat yazılacaktı.
+  if (AMAZON_ACCESS_KEY === 'mock' || AMAZON_SECRET_KEY === 'mock' || !/^[A-Z0-9]{16,}$/.test(AMAZON_ACCESS_KEY)) {
+    console.warn('[PA API] AMAZON_ACCESS_KEY / AMAZON_SECRET_KEY tanımlı değil; Amazon fiyatı çekilmedi.');
+    return [];
   }
 
   // REAL API CALL LOGIC
