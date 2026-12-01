@@ -47,8 +47,9 @@ export async function GET(request: Request) {
   return res;
 }
 
-// Sıradaki Shopify mağazasını başlatır; cevabını beklemez (o istek kendi süre sınırıyla ayrı çalışır).
-async function startNextShopify(request: Request, authHeader: string, afterId: number) {
+// Sıradaki Shopify mağazasını başlatır. wait=false: cevabı beklenmez (o istek kendi süre sınırıyla ayrı çalışır).
+// wait=true: dağıtıcı ilk mağazayı sonuna kadar bekler; böylece bağlantı kesilince iptal edilse bile en az bir mağaza işlenir.
+async function startNextShopify(request: Request, authHeader: string, afterId: number, wait = false) {
   const { data } = await supabase
     .from('vendors')
     .select('id')
@@ -60,11 +61,11 @@ async function startNextShopify(request: Request, authHeader: string, afterId: n
     .limit(1);
   if (!data?.[0]) return null;
   const origin = new URL(request.url).origin;
-  await fetch(`${origin}/api/cron/sync-xml?vendor=${data[0].id}&chain=1`, {
+  const res = await fetch(`${origin}/api/cron/sync-xml?vendor=${data[0].id}&chain=1`, {
     headers: { authorization: authHeader },
-    signal: AbortSignal.timeout(3_000),
-  }).catch(() => {}); // 3 sn sonra bırakılır; zincirdeki istek kendi başına sürer
-  return data[0].id;
+    signal: AbortSignal.timeout(wait ? 290_000 : 3_000),
+  }).catch(() => null); // wait=false: 3 sn sonra bırakılır; zincirdeki istek kendi başına sürer
+  return wait && res ? await res.json().catch(() => ({ vendorId: data[0].id })) : data[0].id;
 }
 
 async function dispatch(request: Request, authHeader: string) {
@@ -76,8 +77,9 @@ async function dispatch(request: Request, authHeader: string) {
     .not('xml_feed_url', 'is', null);
   if (error || !vendors) return NextResponse.json({ error: 'Satıcılar çekilemedi.' }, { status: 500 });
 
-  const shopifyStarted = await startNextShopify(request, authHeader, 0);
   const origin = new URL(request.url).origin;
+  // İlk Shopify mağazası XML mağazalarıyla paralel ve sonuna kadar beklenir; o da sıradakini başlatır.
+  const shopifyFirst = startNextShopify(request, authHeader, 0, true);
   const settled = await Promise.allSettled(
     vendors.map(async (v) => {
       const res = await fetch(`${origin}/api/cron/sync-xml?vendor=${v.id}`, {
@@ -90,7 +92,7 @@ async function dispatch(request: Request, authHeader: string) {
   const results = settled.map((s, i) =>
     s.status === 'fulfilled' ? s.value : { vendor: vendors[i].name, status: 'error', error: String(s.reason) }
   );
-  return NextResponse.json({ success: true, results, shopifyChainStartedWith: shopifyStarted });
+  return NextResponse.json({ success: true, results, shopifyFirst: await shopifyFirst });
 }
 
 async function syncOne(vendorId: number) {
