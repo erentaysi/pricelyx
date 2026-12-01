@@ -587,26 +587,26 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
 }
 
 
-async function InternalLinks({ categoryId, brandId, currentProductId }: { categoryId: number, brandId: number, currentProductId: string }) {
-  const { data: related } = await supabase
-    .from('products')
-    .select('title, slug')
-    .eq('category_id', categoryId)
-    .neq('id', currentProductId)
-    .is('canonical_id', null)
-    .not('slug', 'is', null)
-    .limit(10);
+async function InternalLinks({ categoryId, brandId, currentProductId }: { categoryId: number | null, brandId: number | null, currentProductId: string }) {
+  // Kategorisi ya da markası olmayan üründe o sorgu hiç atılmaz: eq(..., null) PostgREST'e "eq.null" gider ve 400 döner.
+  const related = (column: 'category_id' | 'brand_id', value: number | null, limit: number) =>
+    value == null
+      ? Promise.resolve({ data: [] as { title: string; slug: string }[] })
+      : supabase
+          .from('products')
+          .select('title, slug')
+          .eq(column, value)
+          .neq('id', currentProductId)
+          .is('canonical_id', null)
+          .not('slug', 'is', null)
+          .limit(limit);
 
-  const { data: brandRelated } = await supabase
-    .from('products')
-    .select('title, slug')
-    .eq('brand_id', brandId)
-    .neq('id', currentProductId)
-    .is('canonical_id', null)
-    .not('slug', 'is', null)
-    .limit(5);
+  const [{ data: related10 }, { data: brandRelated }] = await Promise.all([
+    related('category_id', categoryId, 10),
+    related('brand_id', brandId, 5),
+  ]);
 
-  const allLinks = [...(related || []), ...(brandRelated || [])].filter((v,i,a)=>a.findIndex(t=>(t.slug === v.slug))===i);
+  const allLinks = [...(related10 || []), ...(brandRelated || [])].filter((v,i,a)=>a.findIndex(t=>(t.slug === v.slug))===i);
 
   if (allLinks.length === 0) return <span className="text-sm text-slate-400 italic">Şu an benzer ürün bulunmamaktadır.</span>;
 
