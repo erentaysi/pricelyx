@@ -72,7 +72,7 @@ export async function fetchSecureXml(urlStr: string, redirectCount = 0): Promise
   }
 
   // Yönlendirmeleri manuel kontrol et ki her adımda IP testi yapılabilsin
-  const response = await fetch(urlStr, { redirect: 'manual' });
+  const response = await fetch(urlStr, { redirect: 'manual', signal: AbortSignal.timeout(60_000), headers: { 'User-Agent': 'PiintiBot/1.0 (+https://piinti.com)' } });
 
   // Yönlendirme (301, 302, 303, 307, 308) yakalama
   if (response.status >= 300 && response.status < 400) {
@@ -84,7 +84,9 @@ export async function fetchSecureXml(urlStr: string, redirectCount = 0): Promise
   }
 
   if (!response.ok) {
-    throw new Error(`HTTP Hatası: ${response.status} ${response.statusText}`);
+    // 429'da çağıran Retry-After kadar bekleyip yeniden deneyebilsin
+    const retryAfter = Number(response.headers.get('retry-after')) || null;
+    throw Object.assign(new Error(`HTTP Hatası: ${response.status} ${response.statusText}`), { status: response.status, retryAfter });
   }
 
   // Dosya Boyutu Koruması (Streaming limit)
@@ -142,3 +144,6 @@ export function sanitizeText(input: string | null | undefined): string {
     ALLOWED_ATTR: []
   }).trim();
 }
+
+// Aynı SSRF/boyut korumasıyla JSON gibi XML dışı yanıtlar için de kullanılır (Shopify /products.json).
+export const fetchSecureText = fetchSecureXml;
