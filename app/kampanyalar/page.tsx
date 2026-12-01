@@ -187,7 +187,7 @@ export default async function Kampanyalar() {
 
               {realDeals.length === 0 ? (
                 <div className="text-center py-20 bg-white rounded-3xl border border-slate-100 shadow-sm">
-                  <p className="text-gray-500 font-medium text-lg">Şu an için büyük bir fırsat radara takılmadı. Sistem taramaya devam ediyor...</p>
+                  <p className="text-gray-500 font-medium text-lg">Son 7 günde güncellenmiş fiyatlar arasında indirimde görünen ürün yok.</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

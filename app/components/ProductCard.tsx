@@ -112,13 +112,13 @@ export default function ProductCard({ product }: ProductCardProps) {
             <div className="flex flex-col mb-4">
               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tighter mb-1">En Düşük Fiyat</span>
               <div className={`text-2xl font-black ${minPrice > 0 ? (analytics.trend === 'best' || analytics.trend === 'good' ? 'text-emerald-600' : analytics.trend === 'bad' ? 'text-rose-600' : 'text-slate-900') : 'text-slate-400 text-lg'}`}>
-                {minPrice > 0 ? trPrice(minPrice) : 'Fiyat Güncelleniyor'}
+                {minPrice > 0 ? trPrice(minPrice) : 'Güncel fiyat yok'}
               </div>
             </div>
 
             <div className="pt-4 border-t border-slate-50 flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                <Database className="w-3 h-3" /> {freshPrices.length > 0 ? `${freshPrices.length} Mağaza` : 'Mağaza Taranıyor'}
+                <Database className="w-3 h-3" /> {freshPrices.length > 0 ? `${freshPrices.length} Mağaza` : 'Fiyatı eski'}
               </div>
               {isLG ? (
                 <button onClick={handleLgClick} className="bg-[#A50034] text-white px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-[#800028] transition-colors relative z-20 shadow-md flex items-center gap-1">
