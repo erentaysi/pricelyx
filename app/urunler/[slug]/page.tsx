@@ -428,7 +428,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                   <PriceAlertModal productId={product.id} productTitle={product.title} currentPrice={lowestPrice} />
                 )}
                 {bestStorePrice && bestStorePrice.product_url && bestStorePrice.product_url.startsWith('http') && (
-                  <a href={`/git/${product.id}?vendor=${bestStorePrice.vendor_id || bestStorePrice.vendors?.id}`} target="_blank" rel="noopener noreferrer" className="bg-white hover:bg-slate-100 text-slate-900 font-black h-14 px-10 rounded-2xl shadow-xl transition-all duration-300 hover:-translate-y-1 w-full sm:w-auto flex items-center justify-center gap-3 group">
+                  <a href={`/git/${product.id}?vendor=${bestStorePrice.vendor_id || bestStorePrice.vendors?.id}`} target="_blank" rel="sponsored nofollow noopener noreferrer" className="bg-white hover:bg-slate-100 text-slate-900 font-black h-14 px-10 rounded-2xl shadow-xl transition-all duration-300 hover:-translate-y-1 w-full sm:w-auto flex items-center justify-center gap-3 group">
                     Mağazaya İlerle <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                   </a>
                 )}

@@ -122,7 +122,8 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
                   <a
                     href={`/git/${productId}?vendor=${storeConfig.vendor_id || storeConfig.vendors?.id}`}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    // Mağaza (affiliate) linki: Google kuralı gereği sponsored + nofollow
+                    rel="sponsored nofollow noopener noreferrer"
                     className={`text-xs font-black px-8 py-4 rounded-xl transition-all duration-300 shadow-xl shadow-slate-900/10 w-full md:w-auto text-center uppercase tracking-widest ${
                       isStale
                         ? 'bg-slate-700 hover:bg-slate-900 text-white'

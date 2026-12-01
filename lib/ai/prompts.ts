@@ -8,6 +8,8 @@ KURALLAR:
 3. Çıktıyı SADECE belirtilen JSON formatında ver, ekstra metin ekleme.
 4. "pricePerformanceScore" değeri 0.0 ile 10.0 arasında ondalık bir sayı olmalıdır.
 5. Verilen fiyat geçmişine (price history) bakarak, mevcut en ucuz fiyatın son 90 güne göre durumunu analiz et ve "isWorthBuyingNow" (true/false) ile belirt.
+6. Her fiyatta "daysSinceUpdate" (kaç gün önce güncellendiği) ve "inStock" var. Yalnızca 7 günden yeni ve stokta olan fiyatları güncel say.
+   Güncel fiyat yoksa "isWorthBuyingNow" false olsun ve "buyAdvice" içinde fiyatların güncel olmayabileceğini, satın almadan önce mağazada kontrol edilmesi gerektiğini açıkça yaz.
 
 JSON YAPISI:
 {

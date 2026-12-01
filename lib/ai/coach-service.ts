@@ -70,7 +70,7 @@ export class AiCoachService {
    */
   private async gatherProductContext(productId: string) {
     // rating_source olmadan getVerifiedRating hiçbir puanı kabul etmez: AI'a kaynağı belli puan gider.
-    const REST = 'brands (name), categories (id, name), product_prices (price, vendors(name)), price_history (price, date:recorded_at)';
+    const REST = 'brands (name), categories (id, name), product_prices (price, in_stock, last_updated_at, updated_at, vendors(name)), price_history (price, date:recorded_at)';
     const select = (cols: string) => supabase.from('products').select(cols).eq('id', productId).single<any>();
     let { data: product, error } = await select('id, title, rating, reviews_count, rating_source, ' + REST);
     if (error?.code === '42703') {
@@ -103,9 +103,13 @@ export class AiCoachService {
     }
 
     // Fiyatları düzelt
+    // Fiyatın kaç gün önce güncellendiği AI'a verilir: veri hattı durduğunda eski fiyatla "şimdi al" denmesin.
+    const now = Date.now();
     const currentPrices = (product.product_prices || []).map((p: any) => ({
       vendor: p.vendors?.name,
-      price: p.price
+      price: p.price,
+      inStock: p.in_stock !== false,
+      daysSinceUpdate: Math.floor((now - new Date(p.last_updated_at || p.updated_at || 0).getTime()) / 86400000)
     }));
     
     // Fiyat geçmişi (Sadece son 90 gün gibi sıralayabiliriz)
