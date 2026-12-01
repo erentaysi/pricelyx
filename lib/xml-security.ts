@@ -1,7 +1,6 @@
 import dns from 'dns';
 import { promisify } from 'util';
 import { XMLParser } from 'fast-xml-parser';
-import DOMPurify from 'isomorphic-dompurify';
 
 const lookupAsync = promisify(dns.lookup);
 
@@ -136,13 +135,23 @@ export function parseSecureXml(xmlContent: string): any {
   }
 }
 
-// XSS Sanitizasyon Yardımcısı
-export function sanitizeText(input: string | null | undefined): string {
-  if (!input) return '';
-  return DOMPurify.sanitize(input.toString(), {
-    ALLOWED_TAGS: [], // Tüm HTML etiketlerini tamamen kaldır
-    ALLOWED_ATTR: []
-  }).trim();
+// Feed metnini düz metne çevirir: tüm HTML etiketleri atılır, temel entity'ler çözülür, < > kalmaz.
+// Eskiden isomorphic-dompurify (jsdom) kullanıyordu; jsdom Vercel'de modül yüklenirken çöküp
+// bu dosyayı içe aktaran rotaları (cron, admin mağaza ekleme) 500'e düşürüyordu.
+// Çıktı yalnızca düz metin olarak saklanır ve React tarafından kaçışlanarak gösterilir.
+const ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'" };
+
+export function sanitizeText(input: string | number | null | undefined): string {
+  if (input === null || input === undefined) return '';
+  return String(input)
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&(nbsp|amp|lt|gt|quot|apos|#39);/gi, (_, e: string) => ENTITIES[e.toLowerCase()])
+    .replace(/&#(\d+);/g, (_, n: string) => (Number(n) <= 0x10ffff ? String.fromCodePoint(Number(n)) : ''))
+    .replace(/[<>]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 // Aynı SSRF/boyut korumasıyla JSON gibi XML dışı yanıtlar için de kullanılır (Shopify /products.json).

@@ -16,7 +16,8 @@
     "test:matching": "node --test lib/matching/product-matching.test.js lib/matching/price-writer.test.js",
     "test:affiliate": "node --test lib/affiliate.test.js",
     "test:scrapers": "node --test scripts/scrapers/targets.test.js",
-    "test:feeds": "node --test lib/feeds/feed-formats.test.js"
+    "test:feeds": "node --test lib/feeds/feed-formats.test.js",
+    "test:security": "node --test lib/xml-security.test.js"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.2",
