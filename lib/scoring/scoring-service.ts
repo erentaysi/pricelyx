@@ -238,10 +238,11 @@ export class ScoringService {
       .from('products')
       .select(`
         id, rating, reviews_count, category_id,
-        product_prices (price),
-        price_history (price, date:recorded_at)
+        product_prices (price, vendor_id),
+        price_history (price, vendor_id, date:recorded_at)
       `)
       .eq('id', productId)
+      .neq('product_prices.product_url', '') // Mağaza linki olmayan fiyat gösterilmez (uydurma veri; bkz. 20261202030000_archive_mock_prices.sql)
       .single();
 
     if (error || !product) throw new Error(`Product ${productId} not found for scoring`);
@@ -249,7 +250,10 @@ export class ScoringService {
     const prices = ((product.product_prices || []) as any[]).map(p => p.price).filter((p: number) => p > 0);
     const currentPrice = prices.length > 0 ? Math.min(...prices) : 0;
 
+    // Yalnızca linkli fiyatı olan mağazaların geçmişi (uydurma fiyatların geçmişi skora girmez)
+    const linkedVendorIds = new Set(((product.product_prices || []) as any[]).map((p) => p.vendor_id));
     const history = ((product.price_history || []) as any[])
+      .filter((h: any) => linkedVendorIds.has(h.vendor_id))
       .sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
     const historyPrices = history.map((h: any) => h.price);
@@ -274,6 +278,7 @@ export class ScoringService {
         .from('products')
         .select('product_prices(price)')
         .eq('category_id', product.category_id)
+        .neq('product_prices.product_url', '')
         .neq('id', productId)
         .is('canonical_id', null)
         .limit(20);

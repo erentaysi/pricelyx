@@ -60,6 +60,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     .from('products')
     .select('title, canonical_id, categories(name), brands(name), image_url, product_prices(price)')
     .eq('slug', params.slug)
+    .neq('product_prices.product_url', '')
     .single();
 
   // Gövde akışa başlamadan 404 status'u verilsin (soft 404 önlemi, bkz. kategori/[slug]).
@@ -122,17 +123,23 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
       price, original_price, shipping_info, product_url, in_stock, vendor_id, last_updated_at, updated_at,
       vendors (id, name, logo, color)
     `)
-    .in('product_id', familyIds);
+    .in('product_id', familyIds)
+    // Mağaza linki olmayan fiyat doğrulanamaz ve satın alınamaz: gösterilmez, en ucuz/teklif hesabına girmez.
+    // (scripts/mock-prices.js bu biçimde 772 uydurma fiyat üretmişti; bkz. supabase/migrations/20261202030000_archive_mock_prices.sql)
+    .neq('product_url', '');
 
   if (familyPricesError) {
     console.error(`[UrunDetay] Fiyat sorgusu hatası (familyIds: ${JSON.stringify(familyIds)}):`, familyPricesError);
   }
 
   // Tüm ailenin geçmiş fiyatlarını çek
-  const { data: familyHistory, error: familyHistoryError } = await supabase
+  const { data: familyHistoryRaw, error: familyHistoryError } = await supabase
     .from('price_history')
-    .select('id, price, recorded_at, vendors(name)')
+    .select('id, price, recorded_at, vendor_id, vendors(name)')
     .in('product_id', familyIds);
+  // Geçmiş yalnızca bu ailede linkli fiyatı olan mağazalardan: uydurma fiyatların geçmiş kayıtları grafiğe girmez.
+  const linkedVendorIds = new Set((familyPrices || []).map((p: any) => p.vendor_id));
+  const familyHistory = (familyHistoryRaw || []).filter((h: any) => linkedVendorIds.has(h.vendor_id));
 
   if (familyHistoryError) {
     console.error(`[UrunDetay] Fiyat geçmişi hatası (familyIds: ${JSON.stringify(familyIds)}):`, familyHistoryError);

@@ -25,6 +25,7 @@ export default async function Kampanyalar() {
       product_prices!inner (price, original_price)
     `)
     .is('canonical_id', null) // kopya (birleştirilmiş) ürünler listelenmez
+    .neq('product_prices.product_url', '') // Mağaza linki olmayan fiyat gösterilmez (uydurma veri; bkz. 20261202030000_archive_mock_prices.sql)
     .limit(12);
 
   let realDeals = [];

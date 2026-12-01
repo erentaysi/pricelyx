@@ -36,7 +36,7 @@ export default async function Home() {
   ] = await Promise.all([
     supabase.from('products').select('*', { count: 'exact', head: true }).is('canonical_id', null),
     supabase.from('vendors').select('*', { count: 'exact', head: true }),
-    supabase.from('product_prices').select('*', { count: 'exact', head: true }),
+    supabase.from('product_prices').select('*', { count: 'exact', head: true }).neq('product_url', ''),
     supabase.from('categories').select('id, name, slug'),
     supabase
       .from('products')
@@ -46,6 +46,7 @@ export default async function Home() {
         product_prices!inner (price, original_price, vendor_id, last_updated_at, updated_at, vendors(id, name))
       `)
       .is('canonical_id', null) // kopya (birleştirilmiş) ürünler listelenmez
+      .neq('product_prices.product_url', '') // Mağaza linki olmayan fiyat gösterilmez (uydurma veri; bkz. 20261202030000_archive_mock_prices.sql)
       .order('created_at', { ascending: false })
       .limit(500)
   ]);

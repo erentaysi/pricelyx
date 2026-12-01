@@ -70,8 +70,9 @@ export class AiCoachService {
    */
   private async gatherProductContext(productId: string) {
     // rating_source olmadan getVerifiedRating hiçbir puanı kabul etmez: AI'a kaynağı belli puan gider.
-    const REST = 'brands (name), categories (id, name), product_prices (price, in_stock, last_updated_at, updated_at, vendors(name)), price_history (price, date:recorded_at)';
-    const select = (cols: string) => supabase.from('products').select(cols).eq('id', productId).single<any>();
+    const REST = 'brands (name), categories (id, name), product_prices (price, vendor_id, in_stock, last_updated_at, updated_at, vendors(name)), price_history (price, vendor_id, date:recorded_at)';
+    const select = (cols: string) =>
+      supabase.from('products').select(cols).eq('id', productId).neq('product_prices.product_url', '').single<any>(); // Mağaza linki olmayan fiyat gösterilmez (uydurma veri; bkz. 20261202030000_archive_mock_prices.sql)
     let { data: product, error } = await select('id, title, rating, reviews_count, rating_source, ' + REST);
     if (error?.code === '42703') {
       // rating_source kolonu henüz yoksa (migration çalıştırılmadıysa) koç yine çalışsın; puan gösterilmez.
@@ -91,6 +92,7 @@ export class AiCoachService {
         .from('products')
         .select('title, product_prices(price)')
         .eq('category_id', catId)
+        .neq('product_prices.product_url', '')
         .neq('id', productId)
         .is('canonical_id', null)
         .limit(5);
@@ -113,7 +115,10 @@ export class AiCoachService {
     }));
     
     // Fiyat geçmişi (Sadece son 90 gün gibi sıralayabiliriz)
+    // Yalnızca linkli fiyatı olan mağazaların geçmişi (uydurma fiyatların geçmişi AI'a gitmez)
+    const linkedVendorIds = new Set((product.product_prices || []).map((p: any) => p.vendor_id));
     const priceHistory = (product.price_history || [])
+      .filter((h: any) => linkedVendorIds.has(h.vendor_id))
       .sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime())
       .slice(0, 30); // Son 30 hareket
 

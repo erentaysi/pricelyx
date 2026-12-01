@@ -69,7 +69,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
     brands${brand ? '!inner' : ''}(name),
     categories!inner(name, slug),
     product_prices!inner(price, vendor_id, last_updated_at, updated_at, vendors(id, name))
-  `, { count: 'exact' }).is('canonical_id', null).order('created_at', { ascending: false }); // kopya ürünler listelenmez
+  `, { count: 'exact' }).is('canonical_id', null).neq('product_prices.product_url', '').order('created_at', { ascending: false }); // kopya ürünler ve linksiz fiyatlar listelenmez
 
   if (q) {
     query = query.ilike('title', `%${q}%`);

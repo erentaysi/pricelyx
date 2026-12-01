@@ -109,7 +109,7 @@ export async function getBlogLinks(title: string, content: string): Promise<Blog
     queries.push(
       supabase.from('products').select(productSelect)
         .in('brand_id', matchedBrands.map((b) => b.id))
-        .not('slug', 'is', null).is('canonical_id', null)
+        .not('slug', 'is', null).is('canonical_id', null).neq('product_prices.product_url', '')
         .order('reviews_count', { ascending: false, nullsFirst: false })
         .limit(30)
     );
@@ -118,7 +118,7 @@ export async function getBlogLinks(title: string, content: string): Promise<Blog
     queries.push(
       supabase.from('products').select(productSelect)
         .ilike('title', `%${topic.productTerm}%`)
-        .not('slug', 'is', null).is('canonical_id', null)
+        .not('slug', 'is', null).is('canonical_id', null).neq('product_prices.product_url', '')
         .order('reviews_count', { ascending: false, nullsFirst: false })
         .limit(30)
     );
