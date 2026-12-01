@@ -328,7 +328,7 @@ export default async function Home() {
                         <Database className="w-10 h-10" />
                     </div>
                     <h3 className="text-xl font-bold mb-4 text-gray-900 tracking-tight">Anında Sonuç</h3>
-                    <p className="text-gray-500 leading-relaxed max-w-xs mx-auto">Yüz binlerce ürün arasından milisaniyeler içinde sana en uygununu buluruz.</p>
+                    <p className="text-gray-500 leading-relaxed max-w-xs mx-auto">Binlerce ürünü mağaza mağaza karşılaştırır, en uygun fiyatı tek sayfada gösteririz.</p>
                 </div>
                 {FeatureFlags.ENABLE_PRICE_ALERTS && (
                 <div className="text-center group">

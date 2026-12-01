@@ -16,7 +16,7 @@ const faqs = [
   },
   {
     q: "Piinti'yi kullanmak ücretli mi?",
-    a: "Kesinlikle hayır. Piinti'nin tüm özellikleri, fiyat karşılaştırmaları ve indirim bildirimleri kullanıcılar için %100 ücretsizdir."
+    a: "Kesinlikle hayır. Piinti'nin fiyat karşılaştırma dahil tüm özellikleri kullanıcılar için ücretsizdir."
   },
   {
     q: "Fiyatlar ne sıklıkla güncellenir?",

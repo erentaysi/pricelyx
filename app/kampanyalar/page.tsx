@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import ProductCard from '@/app/components/ProductCard';
-import CountdownTimer from '@/app/components/CountdownTimer';
 import { Tag, ExternalLink, CheckCircle2 } from 'lucide-react';
 import CopyButton from './CopyButton';
 import { generateSeoMetadata } from '@/lib/seo';
@@ -14,6 +13,19 @@ export const metadata = generateSeoMetadata({
 
 export const revalidate = 3600;
 
+// Kampanya yalnızca gerçek bir takip/kampanya linkiyle gösterilir. Yalnızca mağaza ana sayfasına giden kayıtlar
+// (scripts/seed_campaigns.js'in yazdığı 20 örnek kampanya: PRIME50, FEST25... gibi doğrulanmamış kupon kodları) gösterilmez.
+const DEAL_FRESH_DAYS = 7;
+
+function hasRealTrackingLink(link: unknown): boolean {
+  try {
+    const u = new URL(String(link));
+    return (u.protocol === 'https:' || u.protocol === 'http:') && (u.pathname.replace(/\/+$/, '') !== '' || u.search !== '');
+  } catch {
+    return false;
+  }
+}
+
 export default async function Kampanyalar() {
   // 1. İndirimli Ürünleri Çek
   const { data: discountedProducts } = await supabase
@@ -22,11 +34,14 @@ export default async function Kampanyalar() {
       id, title, slug, image_url, rating, reviews_count, is_trend,
       brands (name),
       categories (slug),
-      product_prices!inner (price, original_price)
+      product_prices!inner (price, original_price, last_updated_at)
     `)
     .is('canonical_id', null) // kopya (birleştirilmiş) ürünler listelenmez
     .neq('product_prices.product_url', '') // Mağaza linki olmayan fiyat gösterilmez (uydurma veri; bkz. 20261202030000_archive_mock_prices.sql)
-    .limit(12);
+    // İndirim yalnızca son 7 günde güncellenmiş fiyattan hesaplanır: bayat fiyatla "%39 indirim" gösterilmez.
+    .gte('product_prices.last_updated_at', new Date(Date.now() - DEAL_FRESH_DAYS * 86400000).toISOString())
+    .not('product_prices.original_price', 'is', null)
+    .limit(200);
 
   let realDeals = [];
   if (discountedProducts) {
@@ -57,6 +72,7 @@ export default async function Kampanyalar() {
 
   const now = new Date();
   const activeCampaigns = (affiliateCampaigns || []).filter((c: any) => {
+    if (!hasRealTrackingLink(c.tracking_link)) return false;
     if (!c.date_end) return true;
     return new Date(c.date_end) > now;
   });
@@ -90,8 +106,10 @@ export default async function Kampanyalar() {
       <section className="py-8 bg-white border-b border-slate-100 shadow-sm sticky top-0 z-40">
           <div className="container mx-auto px-4">
               <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
-                  <Link href="#kuponlar" className="px-6 py-3 bg-purple-50 hover:bg-purple-100 text-purple-600 rounded-xl font-bold whitespace-nowrap transition-all flex items-center gap-2"><Tag className="w-4 h-4"/> Aktif Kuponlar</Link>
-                  <Link href="#urunler" className="px-6 py-3 bg-red-500 hover:bg-red-600 text-white rounded-xl font-bold whitespace-nowrap shadow-md shadow-red-500/20 transition-all flex items-center gap-2">🔥 Flaş İndirimler</Link>
+                  {activeCampaigns.length > 0 && (
+                    <Link href="#kuponlar" className="px-6 py-3 bg-purple-50 hover:bg-purple-100 text-purple-600 rounded-xl font-bold whitespace-nowrap transition-all flex items-center gap-2"><Tag className="w-4 h-4"/> Aktif Kuponlar</Link>
+                  )}
+                  <Link href="#urunler" className="px-6 py-3 bg-red-500 hover:bg-red-600 text-white rounded-xl font-bold whitespace-nowrap shadow-md shadow-red-500/20 transition-all flex items-center gap-2">İndirimdeki Ürünler</Link>
                   <Link href="/kategori/cep-telefonu-aksesuar" className="px-6 py-3 bg-blue-50 text-blue-600 rounded-xl font-bold whitespace-nowrap hover:bg-blue-100 transition-colors flex items-center gap-2">📱 Telefonlar</Link>
                   <Link href="/kategori/bilgisayar-laptop" className="px-6 py-3 bg-indigo-50 text-indigo-600 rounded-xl font-bold whitespace-nowrap hover:bg-indigo-100 transition-colors flex items-center gap-2">💻 Laptop & PC</Link>
               </div>
@@ -160,12 +178,9 @@ export default async function Kampanyalar() {
                   <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-700"></div>
                   <div className="flex flex-col md:flex-row items-center justify-between mb-2 gap-8 relative z-10">
                       <div>
-                          <h2 className="text-3xl md:text-5xl font-black tracking-tight mb-4 flex items-center gap-4">⚡ Flaş İndirimler</h2>
-                          <p className="text-white/90 text-lg font-medium">Bu fiyatlar gece yarısında son bulacak! Acele et.</p>
-                      </div>
-                      <div className="bg-white/10 backdrop-blur-md border border-white/20 px-8 py-4 rounded-2xl text-center min-w-[200px]">
-                          <div className="text-3xl font-black tracking-widest"><CountdownTimer /></div>
-                          <div className="text-xs font-bold uppercase tracking-[0.2em] mt-1 text-white/80">Kalan Süre</div>
+                          {/* Eskiden "gece yarısında son bulacak" + geri sayım vardı: fiyatların bittiği bir an yok, sahte aciliyetti. */}
+                          <h2 className="text-3xl md:text-5xl font-black tracking-tight mb-4 flex items-center gap-4">İndirimdeki Ürünler</h2>
+                          <p className="text-white/90 text-lg font-medium">Mağazanın kendi liste fiyatına göre indirimde görünen ürünler. Fiyatlar mağazada değişebilir.</p>
                       </div>
                   </div>
               </div>
@@ -189,17 +204,8 @@ export default async function Kampanyalar() {
           </div>
       </section>
       
-      <section className="py-24 bg-slate-900 text-center text-white relative overflow-hidden">
-          <div className="absolute inset-0 bg-primary opacity-5 mix-blend-overlay"></div>
-          <div className="container mx-auto px-4 relative z-10">
-              <h2 className="text-3xl md:text-5xl font-black tracking-tight mb-4">📧 Dev İndirimleri Kaçırma!</h2>
-              <p className="text-xl text-white/70 mb-10 max-w-2xl mx-auto font-medium">Günde 1 kez en iyi fiyat düşüşlerini radarımızdan geçirip direkt e-postana gönderiyoruz. Spam yok, sadece fırsat var.</p>
-              <form className="max-w-xl mx-auto flex flex-col sm:flex-row gap-3" action="#">
-                  <input type="email" placeholder="E-posta adresini yaz..." className="flex-1 px-8 py-4 rounded-2xl text-gray-900 outline-none focus:ring-4 focus:ring-primary/50 font-medium text-lg" />
-                  <button type="button" className="bg-primary hover:bg-primary/90 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-widest text-sm transition-all shadow-xl hover:shadow-primary/30 hover:-translate-y-1">Patlat Gelsin 🚀</button>
-              </form>
-          </div>
-      </section>
+      {/* "Günde 1 kez e-postana gönderiyoruz" bülten formu kaldırıldı: form hiçbir yere göndermiyordu ve e-posta
+          servisi yok. Fiyat alarmı e-postası açıldığında (NEXT_PUBLIC_ENABLE_PRICE_ALERTS) gerçek bir bülten eklenebilir. */}
     </>
   );
 }

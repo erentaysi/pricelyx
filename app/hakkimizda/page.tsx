@@ -32,8 +32,8 @@ export default async function Hakkimizda() {
               <div className="bg-white rounded-xl shadow-sm p-8 mb-8 border border-slate-100">
                   <h2 className="text-3xl font-bold text-gray-800 mb-4">Misyonumuz</h2>
                   <p className="text-gray-600 text-lg leading-relaxed mb-4">
-                      Piinti olarak, Türkiye'deki online alışveriş yapan milyonlarca kişiye en iyi fiyatı bulma imkanı sunuyoruz. 
-                      Tüm e-ticaret sitelerini tarayıp, aynı ürünün en uygun fiyatını tek bir platformda karşılaştırmanızı sağlıyoruz.
+                      Piinti olarak, Türkiye'de online alışveriş yapan herkesin en iyi fiyatı kolayca bulmasını istiyoruz.
+                      Farklı mağazalardaki fiyatları tarayıp aynı ürünün fiyatlarını tek bir sayfada karşılaştırmanızı sağlıyoruz.
                   </p>
                   <p className="text-gray-600 text-lg leading-relaxed">
                       Amacımız basit: Zamanınızı ve paranızı tasarruf etmenize yardımcı olmak. Artık onlarca siteyi tek tek dolaşmanıza gerek yok!
