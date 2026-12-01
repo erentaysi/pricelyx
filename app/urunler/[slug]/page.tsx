@@ -269,6 +269,13 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   // AI Coach yalnızca karşılaştırılacak veri varken çağrılır (en az 2 mağaza + 2 geçmiş kaydı); boş analizden dürüst.
   const aiCoachReady = new Set(rawPrices.map((p: any) => p.vendor_id)).size >= 2 && recentHistory.length >= 2;
 
+  // Grafik için tüm geçmiş: pencereden önceki son kayıt, pencerenin başındaki fiyatı belirler (grafik kendisi keser).
+  const chartHistory = (familyHistory || []).map((h: any) => ({
+    recorded_at: h.recorded_at,
+    price: h.price,
+    vendor: h.vendors?.name || null,
+  }));
+
   const breadcrumbLd = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
@@ -449,7 +456,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                 
 
                 
-                <PriceHistoryChart historyData={recentHistory} productName={product.title} />
+                <PriceHistoryChart historyData={chartHistory} productName={product.title} />
             </div>
 
             {/* AI PREDICTOR / BEKLENTİ ANALİZİ */}
