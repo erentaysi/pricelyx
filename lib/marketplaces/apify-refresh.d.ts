@@ -1,0 +1,18 @@
+export const MARKETPLACES: Record<number, { name: string; actor: string; costPerItemUsd: number }>;
+export const MAX_URLS_PER_VENDOR: number;
+export function urlKey(u: string | null | undefined): string;
+export type MappedItem = {
+  key: string;
+  price: number;
+  originalPrice: number | null;
+  inStock: boolean;
+  rating: { rating: number; reviews_count: number; rating_source: string } | null;
+};
+export function mapItem(vendorId: number, item: any): MappedItem | null;
+export function selectTargets(
+  rows: Array<{ product_id: string; vendor_id: number; product_url: string; last_updated_at: string | null }>,
+  maxPerVendor?: number
+): Record<number, string[]>;
+export function estimateCostUsd(targets: Record<number, string[]>): number;
+export function fitsBudget(currentUsd: number, maxUsd: number, estimateUsd: number): boolean;
+export function webhookSecret(cronSecret: string | undefined | null): string | null;
