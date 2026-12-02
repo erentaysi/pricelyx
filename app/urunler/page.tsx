@@ -55,8 +55,10 @@ export async function generateMetadata({ searchParams }: { searchParams: { [key:
 }
 
 export default async function UrunlerPage({ searchParams }: { searchParams: { q?: string, cat?: string, brand?: string, min_price?: string, max_price?: string, sort?: string, page?: string } }) {
-  // Not: min_price, max_price ve sort parametreleri DB seviyesine taşınana kadar şimdilik yok sayılıyor
+  // Not: min_price ve max_price henüz yok sayılıyor. Sıralama products.store_count / best_price kolonlarıyla
+  // veritabanında yapılır (bkz. supabase/migrations/20261202060000_product_offer_stats.sql).
   const { q, cat, brand, page } = searchParams;
+  const sort = searchParams.sort === 'price_asc' || searchParams.sort === 'price_desc' ? searchParams.sort : 'recommended';
 
   const currentPage = Math.max(1, parseInt(page || '1', 10) || 1);
   const pageSize = 24;
@@ -69,7 +71,17 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
     brands${brand ? '!inner' : ''}(name),
     categories!inner(name, slug),
     product_prices!inner(price, vendor_id, last_updated_at, updated_at, vendors(id, name))
-  `, { count: 'exact' }).is('canonical_id', null).neq('product_prices.product_url', '').order('created_at', { ascending: false }); // kopya ürünler ve linksiz fiyatlar listelenmez
+  `, { count: 'exact' }).is('canonical_id', null).neq('product_prices.product_url', ''); // kopya ürünler ve linksiz fiyatlar listelenmez
+
+  // Önerilen: önce daha çok mağazada güncel fiyatı olanlar, sonra ucuz olan; fiyata göre sıralamada fiyatsızlar dışarıda.
+  if (sort === 'price_asc' || sort === 'price_desc') {
+    query = query.not('best_price', 'is', null).order('best_price', { ascending: sort === 'price_asc' });
+  } else {
+    query = query
+      .order('store_count', { ascending: false })
+      .order('best_price', { ascending: true, nullsFirst: false })
+      .order('created_at', { ascending: false });
+  }
 
   if (q) {
     query = query.ilike('title', `%${q}%`);
@@ -136,8 +148,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
   }
   */
 
-  // Sıralama: Şimdilik sadece 'En Yeniler' aktif (Supabase created_at DESC)
-  const currentSort = 'newest';
+  const currentSort = sort;
 
   /* Şimdilik devre dışı: Fiyata göre sıralama DB seviyesine taşınana kadar gizlendi
   const getPrice = (p: any) => {
@@ -162,7 +173,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
     if (brand) params.set('brand', brand);
     // if (min_price) params.set('min_price', min_price);
     // if (max_price) params.set('max_price', max_price);
-    // if (sort) params.set('sort', sort);
+    if (sort !== 'recommended') params.set('sort', sort);
     if (targetPage > 1) params.set('page', targetPage.toString());
     const qs = params.toString();
     return qs ? `/urunler?${qs}` : '/urunler';

@@ -41,6 +41,8 @@ const getCategoryPageData = cache(async (slug: string) => {
     .eq('category_id', category.id)
     .is('canonical_id', null) // kopya (birleştirilmiş) ürünler listelenmez
     .neq('product_prices.product_url', '') // Mağaza linki olmayan fiyat gösterilmez (uydurma veri; bkz. 20261202030000_archive_mock_prices.sql)
+    .order('store_count', { ascending: false }) // önce çok mağazada güncel fiyatı olanlar
+    .order('best_price', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: false })
     .limit(40);
 

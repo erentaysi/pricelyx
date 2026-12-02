@@ -287,23 +287,22 @@ export default function FilterSidebar({
           <div className="pt-6 mt-6 border-t border-slate-100">
             <h3 className="font-bold mb-4 text-slate-800">Sıralama</h3>
             <div className="flex flex-col gap-2">
-              <label className={`flex items-center gap-3 cursor-pointer p-2 rounded-lg transition-colors ${(!currentSort || currentSort === 'newest') ? 'bg-slate-100 text-slate-900' : 'hover:bg-slate-50 text-slate-500'}`}>
+              <label className={`flex items-center gap-3 cursor-pointer p-2 rounded-lg transition-colors ${(!currentSort || currentSort === 'recommended') ? 'bg-slate-100 text-slate-900' : 'hover:bg-slate-50 text-slate-500'}`}>
                 <input 
                   type="radio" 
                   name="sort" 
                   className="hidden"
                   onChange={() => {
-                    updateFilters('sort', 'newest');
+                    updateFilters('sort', 'recommended');
                     if (isMobileOpen) setIsMobileOpen(false);
                   }}
-                  checked={!currentSort || currentSort === 'newest'}
+                  checked={!currentSort || currentSort === 'recommended'}
                 />
-                <div className={`w-3 h-3 rounded-full flex items-center justify-center ${(!currentSort || currentSort === 'newest') ? 'border-4 border-primary' : 'border-2 border-slate-300'}`}></div>
-                <span className={`text-sm ${(!currentSort || currentSort === 'newest') ? 'font-bold' : 'font-medium'}`}>En Yeniler</span>
+                <div className={`w-3 h-3 rounded-full flex items-center justify-center ${(!currentSort || currentSort === 'recommended') ? 'border-4 border-primary' : 'border-2 border-slate-300'}`}></div>
+                <span className={`text-sm ${(!currentSort || currentSort === 'recommended') ? 'font-bold' : 'font-medium'}`}>Önerilen (çok mağazalı önce)</span>
               </label>
               
-              {/* Fiyata göre sıralama (Artan / Azalan) DB seviyesine taşınana kadar şimdilik gizlendi */}
-              {/*
+              {/* Fiyata göre sıralama: products.best_price (veritabanında) */}
               <label className={`flex items-center gap-3 cursor-pointer p-2 rounded-lg transition-colors ${currentSort === 'price_asc' ? 'bg-slate-100 text-slate-900' : 'hover:bg-slate-50 text-slate-500'}`}>
                 <input 
                   type="radio" 
@@ -333,7 +332,6 @@ export default function FilterSidebar({
                 <div className={`w-3 h-3 rounded-full flex items-center justify-center ${currentSort === 'price_desc' ? 'border-4 border-primary' : 'border-2 border-slate-300'}`}></div>
                 <span className={`text-sm ${currentSort === 'price_desc' ? 'font-bold' : 'font-medium'}`}>Azalan Fiyat (En Pahalı)</span>
               </label>
-              */}
             </div>
           </div>
 

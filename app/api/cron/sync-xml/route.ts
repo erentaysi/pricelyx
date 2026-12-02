@@ -111,7 +111,10 @@ async function dispatch(request: Request, authHeader: string) {
   const results = settled.map((s, i) =>
     s.status === 'fulfilled' ? s.value : { vendor: vendors[i].name, status: 'error', error: String(s.reason) }
   );
-  return NextResponse.json({ success: true, results, shopifyFirst: await shopifyFirst });
+  const shopifyResult = await shopifyFirst;
+  // Ürün kartlarındaki "N mağazada / en ucuz" özetleri: 30 günü geçip bayatlayan fiyatlar da düşsün.
+  const { data: offersUpdated } = await supabase.rpc('refresh_all_product_offers');
+  return NextResponse.json({ success: true, results, shopifyFirst: shopifyResult, offersUpdated });
 }
 
 async function syncOne(vendorId: number) {
