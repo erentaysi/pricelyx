@@ -14,6 +14,14 @@ export const maxDuration = 60;
 
 const APIFY = 'https://api.apify.com/v2';
 
+/** Her sonucu (atlandı, bütçe, hata, başlatıldı) kayda yazar: sessiz kalan tur olmasın. */
+async function logOutcome(status: 'success' | 'error' | 'skipped', details: unknown) {
+  await supabase.from('feed_sync_logs').insert({
+    vendor_id: null, status, items_processed: 0, items_rejected: 0,
+    error_details: `[apify-refresh] ${typeof details === 'string' ? details : JSON.stringify(details)}`.slice(0, 2000),
+  });
+}
+
 /**
  * GET /api/cron/refresh-marketplaces   (Vercel cron, ayda 2 kez)
  * Karşılaştırılan ürünlerin Trendyol/Hepsiburada linklerini Apify'a verir. Apify bitince sonuçları
@@ -26,7 +34,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Yetkisiz erişim.' }, { status: 401 });
   }
   const token = process.env.APIFY_API_TOKEN;
-  if (!token) return NextResponse.json({ skipped: 'APIFY_API_TOKEN tanımlı değil.' });
+  if (!token) {
+    await logOutcome('skipped', 'APIFY_API_TOKEN tanımlı değil.');
+    return NextResponse.json({ skipped: 'APIFY_API_TOKEN tanımlı değil.' });
+  }
 
   // Linkli fiyatlar (kopya ürünler hariç)
   const rows: Array<{ product_id: string; vendor_id: number; product_url: string; last_updated_at: string | null }> = [];
@@ -38,7 +49,10 @@ export async function GET(request: Request) {
       .is('products.canonical_id', null)
       .order('id')
       .range(from, from + 999);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (error) {
+      await logOutcome('error', error.message);
+      return NextResponse.json({ error: error.message }, { status: 500 });
+    }
     if (!data?.length) break;
     for (const r of data as any[]) rows.push({ product_id: r.product_id, vendor_id: r.vendor_id, product_url: r.product_url, last_updated_at: r.last_updated_at });
     if (data.length < 1000) break;
@@ -49,15 +63,18 @@ export async function GET(request: Request) {
   const counts = Object.fromEntries(Object.entries(targets).map(([v, u]) => [MARKETPLACES[Number(v)].name, u.length]));
 
   const auth = { Authorization: `Bearer ${token}` };
-  const limits = await fetch(`${APIFY}/users/me/limits`, { headers: auth }).then((r) => r.json()).catch(() => null);
+  const limitsRes = await fetch(`${APIFY}/users/me/limits`, { headers: auth }).catch(() => null);
+  const limits = limitsRes ? await limitsRes.json().catch(() => null) : null;
   const used = Number(limits?.data?.current?.monthlyUsageUsd ?? NaN);
   const max = Number(limits?.data?.limits?.maxMonthlyUsageUsd ?? NaN);
   if (!Number.isFinite(used) || !Number.isFinite(max)) {
+    await logOutcome('error', { msg: 'Apify harcama bilgisi okunamadı', http: limitsRes?.status ?? null, apify: limits?.error?.type ?? null, counts, estimate });
     return NextResponse.json({ error: 'Apify harcama bilgisi okunamadı; başlatılmadı.', counts, estimate }, { status: 502 });
   }
   const budget = { usedUsd: Math.round(used * 100) / 100, maxUsd: max, estimateUsd: estimate };
   if (new URL(request.url).searchParams.get('dry') === '1') return NextResponse.json({ dry: true, counts, budget });
   if (!fitsBudget(used, max, estimate)) {
+    await logOutcome('skipped', { msg: 'Aylık Apify bütçesi yetmiyor', counts, budget });
     return NextResponse.json({ skipped: 'Aylık Apify bütçesi yetmiyor; bu tur atlandı.', counts, budget });
   }
 
@@ -87,5 +104,6 @@ export async function GET(request: Request) {
       await supabase.from('apify_runs').insert({ run_id: j.data.id, vendor_id: Number(vid), kind: 'refresh', urls: urls.length });
     }
   }
+  await logOutcome(Object.values(started).some((v) => !v || String(v).startsWith('hata')) ? 'error' : 'success', { started, counts, budget });
   return NextResponse.json({ started, counts, budget });
 }
