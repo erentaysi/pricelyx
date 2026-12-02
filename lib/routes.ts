@@ -7,6 +7,14 @@
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.piinti.com').replace(/\/$/, '');
 const BASE_URL = SITE_URL;
 
+/**
+ * Sunucunun kendini (ya da Apify'ın bizi) çağıracağı adres. Vercel production'da isteğin geldiği adres
+ * korumalı bir *.vercel.app deployment linki olabilir (dışarıdan 401); bu yüzden orada herkese açık alan adı kullanılır.
+ */
+export function selfOrigin(request: Request): string {
+  return process.env.VERCEL_ENV === 'production' ? SITE_URL : new URL(request.url).origin;
+}
+
 export const routes = {
   home: () => '/',
   homeCanonical: () => `${BASE_URL}/`,

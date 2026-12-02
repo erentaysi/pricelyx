@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { selfOrigin } from '@/lib/routes';
 import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { webhookSecret } from '@/lib/marketplaces/apify-refresh';
 
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
     .order('started_at');
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
-  const origin = new URL(request.url).origin;
+  const origin = selfOrigin(request);
   const hook = webhookSecret(cronSecret);
   const results: Record<string, unknown> = {};
   for (const r of open || []) {

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { selfOrigin } from '@/lib/routes';
 import { supabaseAdmin as supabase } from '@/lib/supabase';
 import {
   MARKETPLACES,
@@ -78,7 +79,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ skipped: 'Aylık Apify bütçesi yetmiyor; bu tur atlandı.', counts, budget });
   }
 
-  const origin = new URL(request.url).origin;
+  const origin = selfOrigin(request);
   const hookSecret = webhookSecret(cronSecret);
   const started: Record<string, string> = {};
   for (const [vid, urls] of Object.entries(targets)) {

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { selfOrigin } from '@/lib/routes';
 import { timingSafeEqual } from 'crypto';
 import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { upsertPriceAndHistory } from '@/lib/matching/price-writer';
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
   if (!MARKETPLACES[vendorId] || !runId || !/^[A-Za-z0-9]+$/.test(runId)) {
     return NextResponse.json({ error: 'Geçersiz mağaza ya da run.' }, { status: 400 });
   }
-  await fetch(`${url.origin}/api/apify/webhook?vendor=${vendorId}&run=${runId}`, {
+  await fetch(`${selfOrigin(request)}/api/apify/webhook?vendor=${vendorId}&run=${runId}`, {
     headers: { authorization: request.headers.get('authorization') || '' },
     signal: AbortSignal.timeout(3_000),
   }).catch(() => null); // cevabı beklenmez; o istek kendi başına sürer
@@ -140,7 +141,7 @@ export async function GET(request: Request) {
   if (!finished) {
     if (!readError) {
       // Devamı için kendini yeniden çağır (cevabı beklenmez); olmazsa günlük kurtarma cron'u devam eder.
-      await fetch(`${reqUrl.origin}/api/apify/webhook?vendor=${vendorId}&run=${runId}`, {
+      await fetch(`${selfOrigin(request)}/api/apify/webhook?vendor=${vendorId}&run=${runId}`, {
         headers: { authorization: request.headers.get('authorization') || '' },
         signal: AbortSignal.timeout(3_000),
       }).catch(() => null);

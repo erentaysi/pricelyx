@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { selfOrigin } from '@/lib/routes';
 // RLS sonrası product_prices/price_history'ye yalnız service role yazabilir.
 import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { syncVendor, type VendorRow } from '@/lib/feeds/sync-vendor';
@@ -74,7 +75,7 @@ async function startNextShopify(request: Request, authHeader: string, afterId: n
     .order('id');
   const data = (all || []).filter((v) => v.id % LANES === lane).slice(0, 1);
   if (!data[0]) return null;
-  const origin = new URL(request.url).origin;
+  const origin = selfOrigin(request);
   const res = await fetch(`${origin}/api/cron/sync-xml?vendor=${data[0].id}&chain=1`, {
     headers: { authorization: authHeader },
     signal: AbortSignal.timeout(wait ? 290_000 : 3_000),
@@ -84,7 +85,7 @@ async function startNextShopify(request: Request, authHeader: string, afterId: n
 
 // Aynı Shopify mağazasının bir sonraki turunu başlatır (cevabı beklenmez; o istek kendi süre sınırıyla çalışır).
 async function continueShopify(request: Request, authHeader: string, vendorId: number, round: number) {
-  const origin = new URL(request.url).origin;
+  const origin = selfOrigin(request);
   await fetch(`${origin}/api/cron/sync-xml?vendor=${vendorId}&chain=1&round=${round}`, {
     headers: { authorization: authHeader },
     signal: AbortSignal.timeout(3_000),
@@ -100,7 +101,7 @@ async function dispatch(request: Request, authHeader: string) {
     .not('xml_feed_url', 'is', null);
   if (error || !vendors) return NextResponse.json({ error: 'Satıcılar çekilemedi.' }, { status: 500 });
 
-  const origin = new URL(request.url).origin;
+  const origin = selfOrigin(request);
   // İlk Shopify mağazası XML mağazalarıyla paralel ve sonuna kadar beklenir; o da sıradakini başlatır.
   // Her şeridin ilk mağazası; 0. şerit sonuna kadar beklenir (bağlantı kesilse de en az bir mağaza işlenir).
   const shopifyFirst = startNextShopify(request, authHeader, 0, 0, true);
