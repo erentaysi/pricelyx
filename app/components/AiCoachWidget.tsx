@@ -20,6 +20,7 @@ export default function AiCoachWidget({ productId }: AiCoachWidgetProps) {
         setError(null);
         
         const res = await fetch('/api/ai-coach', {
+          signal: AbortSignal.timeout(45_000),
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ productId })
@@ -47,10 +48,11 @@ export default function AiCoachWidget({ productId }: AiCoachWidgetProps) {
 
   if (loading) {
     return (
-      <div className="bg-gradient-to-r from-indigo-50 to-blue-50 rounded-3xl p-6 mb-8 border border-indigo-100 animate-pulse flex items-center justify-center h-48">
+      <div role="status" className="bg-gradient-to-r from-indigo-50 to-blue-50 rounded-3xl p-6 mb-8 border border-indigo-100 animate-pulse flex items-center justify-center h-48">
         <div className="flex flex-col items-center gap-3">
-          <Sparkles className="w-8 h-8 text-indigo-400 animate-spin" />
-          <span className="text-sm font-bold text-indigo-400 uppercase tracking-widest">AI Coach Analiz Ediyor...</span>
+          <Sparkles className="w-8 h-8 text-indigo-400" aria-hidden="true" />
+          <span className="text-sm font-bold text-indigo-500">Mağaza fiyatları ve fiyat geçmişi inceleniyor…</span>
+          <span className="text-xs text-indigo-400">İlk analiz 10-20 saniye sürebilir</span>
         </div>
       </div>
     );
@@ -60,7 +62,7 @@ export default function AiCoachWidget({ productId }: AiCoachWidgetProps) {
     return (
       <div className="bg-slate-50 rounded-3xl p-6 mb-8 border border-slate-100 flex items-center gap-3">
         <AlertTriangle className="w-5 h-5 text-slate-400" />
-        <span className="text-sm font-medium text-slate-500">AI Analizi şu an kullanılamıyor.</span>
+        <span className="text-sm font-medium text-slate-500">Fiyat analizi şu an hazırlanamadı. Mağaza fiyatlarını yukarıdaki listeden karşılaştırabilirsin.</span>
       </div>
     );
   }

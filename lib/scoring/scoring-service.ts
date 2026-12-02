@@ -83,6 +83,7 @@ export class ScoringService {
       generatedAt: new Date().toISOString(),
       confidence,
       dataPointsUsed: input.dataPointCount,
+      hasVerifiedRating: !!(input.rating && input.rating > 0),
     };
   }
 
@@ -206,16 +207,16 @@ export class ScoringService {
       parts.push(`Ürünün fiyatı segment ortalamasının üzerinde seyrediyor (Fiyat Skoru: ${scores.priceScore}/100).`);
     }
 
-    // Değer
-    if (scores.valueScore >= 75) {
-      parts.push(`Son 90 günlük en düşük seviyelerine yakın; alım fırsatı olabilir.`);
-    }
-
-    // Trend
-    if (scores.trendScore >= 75) {
-      parts.push(`Fiyatı son dönemde düşüş trendinde.`);
+    // Değer ve trend birlikte yorumlanır: "dibe yakın" ile "beklemek mantıklı" aynı anda söylenmez
+    const nearLow = scores.valueScore >= 75;
+    if (nearLow && scores.trendScore <= 30) {
+      parts.push(`Fiyat son günlerde biraz yükseldi ama hâlâ 90 günlük aralığının alt kısmında.`);
+    } else if (nearLow) {
+      parts.push(`Fiyat son 90 günün en düşük seviyelerine yakın.`);
+    } else if (scores.trendScore >= 75) {
+      parts.push(`Fiyatı son dönemde düşüş eğiliminde.`);
     } else if (scores.trendScore <= 30) {
-      parts.push(`Fiyat son dönemde yükseliş trendinde; beklemek mantıklı olabilir.`);
+      parts.push(`Fiyat son dönemde yükseliş eğiliminde; acil değilse beklemek mantıklı olabilir.`);
     }
 
     // Özellikler
@@ -223,12 +224,7 @@ export class ScoringService {
       parts.push(`${input.rating}/5 puan ve ${input.reviewsCount} yorumla kullanıcı memnuniyeti yüksek.`);
     }
 
-    // Rozetler
-    if (badges.length > 0) {
-      parts.push(`Rozetler: ${badges.map(b => `${b.emoji} ${b.label}`).join(', ')}.`);
-    }
-
-    return parts.join(' ') || 'Bu ürün için yeterli veri ile genel bir değerlendirme yapıldı.';
+    return parts.join(' ') || 'Bu ürün için belirgin bir fiyat sinyali yok.';
   }
 
   // ─── VERİ TOPLAMA ───────────────────────────────────────

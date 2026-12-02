@@ -30,7 +30,7 @@ export function assignBadges(scores: ScoreSet, input: ScoringInput): ProductBadg
   if (scores.overallScore >= 80 && input.reviewsCount >= 10 && (input.rating || 0) >= 4) {
     badges.push({
       ...BADGE_DEFINITIONS.editor_pick,
-      reason: `${input.rating}/5 puan ve ${input.reviewsCount} yorum ile üstün genel değerlendirme.`
+      reason: `${input.rating}/5 puan, ${input.reviewsCount} değerlendirme.`
     });
   }
 
@@ -38,7 +38,7 @@ export function assignBadges(scores: ScoreSet, input: ScoringInput): ProductBadg
   if (input.reviewsCount >= 50 && (input.rating || 0) >= 3.5) {
     badges.push({
       ...BADGE_DEFINITIONS.most_popular,
-      reason: `${input.reviewsCount} kullanıcı yorumuyla kategorisinin en popüler ürünü.`
+      reason: `${input.reviewsCount} kullanıcı değerlendirmesi var.`
     });
   }
 
@@ -54,7 +54,7 @@ export function assignBadges(scores: ScoreSet, input: ScoringInput): ProductBadg
   if (scores.trendScore >= 80) {
     badges.push({
       ...BADGE_DEFINITIONS.rising_star,
-      reason: `Fiyatı son dönemde belirgin şekilde düşüşte; alım fırsatı oluşuyor.`
+      reason: `Fiyatı son dönemde belirgin şekilde düştü.`
     });
   }
 

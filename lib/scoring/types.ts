@@ -26,6 +26,7 @@ export interface ProductScore {
   generatedAt: string;
   confidence: 'high' | 'medium' | 'low';
   dataPointsUsed: number;
+  hasVerifiedRating: boolean;     // Kalite skoru gerçek (kaynağı doğrulanmış) puandan mı geldi
 }
 
 // ─── Rozet Tanımları ──────────────────────────────────────
@@ -55,13 +56,13 @@ export const BADGE_DEFINITIONS: Record<BadgeType, Omit<ProductBadge, 'reason'>> 
   },
   editor_pick: {
     type: 'editor_pick',
-    label: 'Editör Önerisi',
+    label: 'Yüksek Puanlı',
     emoji: '⭐',
     color: 'bg-indigo-500',
   },
   most_popular: {
     type: 'most_popular',
-    label: 'En Çok Tercih Edilen',
+    label: 'Çok Değerlendirilen',
     emoji: '🔥',
     color: 'bg-rose-500',
   },
@@ -73,7 +74,7 @@ export const BADGE_DEFINITIONS: Record<BadgeType, Omit<ProductBadge, 'reason'>> 
   },
   rising_star: {
     type: 'rising_star',
-    label: 'Yükselen Ürün',
+    label: 'Fiyatı Düşüyor',
     emoji: '🚀',
     color: 'bg-sky-500',
   },

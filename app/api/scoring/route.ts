@@ -1,31 +1,21 @@
 import { NextResponse } from 'next/server';
 import { ScoringService } from '@/lib/scoring/scoring-service';
+import { isRateLimited } from '@/lib/rate-limit';
 
-// Rate Limiting
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function isRateLimited(key: string): boolean {
-  const now = Date.now();
-  const entry = rateLimitMap.get(key);
-  if (!entry || now > entry.resetAt) {
-    rateLimitMap.set(key, { count: 1, resetAt: now + 60000 });
-    return false;
-  }
-  entry.count++;
-  return entry.count > 30; // Dakikada 30 istek
-}
 
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const productId = searchParams.get('productId');
 
-    if (!productId) {
+    if (!productId || !UUID_RE.test(productId)) {
       return NextResponse.json({ error: 'productId parametresi zorunludur.' }, { status: 400 });
     }
 
-    if (isRateLimited(productId)) {
-      return NextResponse.json({ error: 'Rate limit exceeded.' }, { status: 429 });
+    if (await isRateLimited('scoring', request, 60, 60)) {
+      return NextResponse.json({ error: 'Çok fazla istek gönderdiniz. Lütfen biraz bekleyin.' }, { status: 429 });
     }
 
     const service = new ScoringService();

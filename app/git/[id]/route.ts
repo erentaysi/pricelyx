@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { buildOutboundLink } from '@/lib/affiliate';
 import { v4 as uuidv4 } from 'uuid';
+import { isRateLimited, isBotUserAgent } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -89,8 +90,11 @@ export async function GET(
   const userAgent = request.headers.get('user-agent') || '';
   const referrer = request.headers.get('referer') || '';
 
-  // Fire-and-forget click kaydı (await: Vercel context kapanmasın diye zorunlu)
-  await supabase.from('clicks').insert({
+  // Botlar ve aynı IP'den dakikada 30'u aşan tıklamalar istatistiğe yazılmaz; kullanıcı yine mağazaya gider.
+  const countClick = !isBotUserAgent(userAgent) && !(await isRateLimited('git', request, 30, 60));
+
+  // Tıklama kaydı (await: Vercel context kapanmasın diye zorunlu)
+  if (countClick) await supabase.from('clicks').insert({
     product_id: productId,
     vendor_id: priceData.vendor_id,
     user_agent: userAgent,

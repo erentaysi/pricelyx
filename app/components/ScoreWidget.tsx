@@ -1,7 +1,17 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Award, TrendingUp, Zap, BarChart3 } from 'lucide-react';
+import { Award, TrendingUp, TrendingDown, Zap, BarChart3, Star, Users, BadgePercent, Medal } from 'lucide-react';
+
+// Rozetlerde emoji yerine ikon
+const BADGE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
+  price_performance_champion: Medal,
+  editor_pick: Star,
+  most_popular: Users,
+  best_price: BadgePercent,
+  rising_star: TrendingDown,
+  premium_choice: Award,
+};
 
 interface ProductScoreData {
   pricePerformanceScore: number;
@@ -10,7 +20,8 @@ interface ProductScoreData {
   priceScore: number;
   featureScore: number;
   trendScore: number;
-  badges: { type: string; label: string; emoji: string; color: string; reason: string }[];
+  badges: { type: string; label: string; color: string; reason: string }[];
+  hasVerifiedRating?: boolean;
   reasoning: string;
   confidence: string;
 }
@@ -56,7 +67,7 @@ export default function ScoreWidget({ productId }: Props) {
       <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm animate-pulse h-48 flex items-center justify-center">
         <div className="flex flex-col items-center gap-2">
           <Award className="w-6 h-6 text-slate-300" />
-          <span className="text-xs text-slate-400 font-bold uppercase tracking-widest">Skor Hesaplanıyor...</span>
+          <span className="text-xs text-slate-400 font-bold">Skor hazırlanıyor…</span>
         </div>
       </div>
     );
@@ -90,15 +101,17 @@ export default function ScoreWidget({ productId }: Props) {
       {/* Rozetler */}
       {data.badges.length > 0 && (
         <div className="px-6 pt-4 pb-2 flex flex-wrap gap-2">
-          {data.badges.map((badge, idx) => (
+          {data.badges.map((badge, idx) => {
+            const BadgeIcon = BADGE_ICONS[badge.type] || Award;
+            return (
             <span
               key={idx}
               title={badge.reason}
               className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-white text-[10px] font-bold uppercase tracking-wider ${badge.color} shadow-sm cursor-help`}
             >
-              {badge.emoji} {badge.label}
+              <BadgeIcon className="w-3 h-3" aria-hidden="true" /> {badge.label}
             </span>
-          ))}
+          );})}
         </div>
       )}
 
@@ -106,7 +119,7 @@ export default function ScoreWidget({ productId }: Props) {
       <div className="p-6 pt-3 space-y-3">
         <ScoreBar label="Fiyat" score={data.priceScore} icon={<Zap className="w-3 h-3" />} />
         <ScoreBar label="Değer" score={data.valueScore} icon={<TrendingUp className="w-3 h-3" />} />
-        <ScoreBar label="Kalite" score={data.featureScore} icon={<Award className="w-3 h-3" />} />
+        {data.hasVerifiedRating && <ScoreBar label="Kullanıcı puanı" score={data.featureScore} icon={<Award className="w-3 h-3" />} />}
         <ScoreBar label="Trend" score={data.trendScore} icon={<BarChart3 className="w-3 h-3" />} />
       </div>
 

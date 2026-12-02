@@ -13,6 +13,8 @@ import StoreListView from '@/app/components/StoreListView';
 import FavoriteButton from '@/app/components/FavoriteButton';
 import AiCoachWidget from '@/app/components/AiCoachWidget';
 import ScoreWidget from '@/app/components/ScoreWidget';
+import ShareButton from '@/app/components/ShareButton';
+import { isAccessoryTitle } from '@/lib/matching/product-matching';
 import { 
   Star, 
   Truck, 
@@ -160,6 +162,10 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   const categoryName = categoryObj?.name;
   const brandObj: any = Array.isArray(product.brands) ? product.brands[0] : product.brands;
   const brandName = brandObj?.name;
+  // Mağaza başlığında marka yoksa ("V8 Cyclone kablosuz süpürge") sayfa başlığında markayla gösterilir
+  const displayTitle = brandName && !product.title.toLocaleLowerCase('tr').includes(brandName.toLocaleLowerCase('tr'))
+    ? `${brandName} ${product.title}`
+    : product.title;
   // Kaynağı doğrulanmış puan yoksa (bugün hiçbir üründe yok) puan hiçbir yerde gösterilmez
   const verifiedRating = getVerifiedRating(product);
   
@@ -377,7 +383,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                
                <div className="absolute top-6 right-6 flex flex-col gap-3 z-10">
                  <FavoriteButton productId={product.id} />
-                 <button className="w-12 h-12 bg-white/80 backdrop-blur border border-slate-100 text-slate-400 hover:text-primary hover:border-primary/20 rounded-2xl flex items-center justify-center shadow-xl transition-all duration-300 hover:scale-110">Share</button>
+                 <ShareButton title={product.title} />
                </div>
             </div>
             
@@ -387,15 +393,14 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
 
           {/* Details Column */}
           <div className="w-full lg:w-2/3">
-            <div className="mb-4 flex items-center gap-2">
-                <span className="bg-primary/10 text-primary text-[11px] font-black px-3 py-1 rounded-full uppercase tracking-tighter border border-primary/20">{brandName || 'PREMIUM BRAND'}</span>
-                <span className="text-slate-300">•</span>
-                <span className="text-slate-400">&gt;</span>
-            <span className="text-slate-600 truncate">{product.title}</span>
-          </div>
+            {brandName && (
+              <div className="mb-4 flex items-center gap-2">
+                <span className="bg-primary/10 text-primary text-[11px] font-black px-3 py-1 rounded-full uppercase tracking-tighter border border-primary/20">{brandName}</span>
+              </div>
+            )}
 
           <h1 className="text-4xl md:text-5xl font-black text-slate-900 mb-6 leading-tight tracking-tighter">
-            {product.title} <span className="text-slate-400 font-medium">Fiyatları</span>
+            {displayTitle} <span className="text-slate-400 font-medium">Fiyatları</span>
           </h1>
             
             {/* Puan yalnızca kaynağıyla gösterilir (bkz. lib/ratings.ts). Kaynağı doğrulanamayan puan,
@@ -597,7 +602,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
         <div className="mt-12 mb-8 pt-8 border-t border-slate-200 max-w-7xl mx-auto px-6">
            <h3 className="text-xl font-black text-slate-900 mb-6 uppercase tracking-tight">Benzer {categoryName} Modelleri</h3>
            <div className="flex flex-wrap gap-3">
-             <InternalLinks categoryId={product.category_id} brandId={product.brand_id} currentProductId={product.id} />
+             <InternalLinks categoryId={product.category_id} brandId={product.brand_id} currentProductId={product.id} currentTitle={product.title} />
            </div>
         </div>
       </main>
@@ -605,7 +610,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
 }
 
 
-async function InternalLinks({ categoryId, brandId, currentProductId }: { categoryId: number | null, brandId: number | null, currentProductId: string }) {
+async function InternalLinks({ categoryId, brandId, currentProductId, currentTitle }: { categoryId: number | null, brandId: number | null, currentProductId: string, currentTitle: string }) {
   // Kategorisi ya da markası olmayan üründe o sorgu hiç atılmaz: eq(..., null) PostgREST'e "eq.null" gider ve 400 döner.
   const related = (column: 'category_id' | 'brand_id', value: number | null, limit: number) =>
     value == null
@@ -614,17 +619,22 @@ async function InternalLinks({ categoryId, brandId, currentProductId }: { catego
           .from('products')
           .select('title, slug')
           .eq(column, value)
+          .order('store_count', { ascending: false })
           .neq('id', currentProductId)
           .is('canonical_id', null)
           .not('slug', 'is', null)
           .limit(limit);
 
   const [{ data: related10 }, { data: brandRelated }] = await Promise.all([
-    related('category_id', categoryId, 10),
-    related('brand_id', brandId, 5),
+    related('category_id', categoryId, 25),
+    related('brand_id', brandId, 10),
   ]);
 
-  const allLinks = [...(related10 || []), ...(brandRelated || [])].filter((v,i,a)=>a.findIndex(t=>(t.slug === v.slug))===i);
+  // Ana ürün sayfasında kılıf, yedek filtre gibi aksesuarlar "benzer model" sayılmaz
+  const allLinks = [...(related10 || []), ...(brandRelated || [])]
+    .filter((v,i,a)=>a.findIndex(t=>(t.slug === v.slug))===i)
+    .filter((v) => isAccessoryTitle(currentTitle) || !isAccessoryTitle(v.title))
+    .slice(0, 15);
 
   if (allLinks.length === 0) return <span className="text-sm text-slate-400 italic">Şu an benzer ürün bulunmamaktadır.</span>;
 

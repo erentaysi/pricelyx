@@ -51,3 +51,4 @@ export function matchOrCreateProduct(
   item: MatchInput & { categoryId?: number | null; imageUrl?: string | null; isTrend?: boolean; extra?: Record<string, unknown> },
   ctx: { brandsCache: BrandRow[] }
 ): Promise<{ productId: string; slug: string | null; created: boolean; method: string | null; brandId: number | null }>;
+export function isAccessoryTitle(title: string | null | undefined): boolean;
