@@ -9,8 +9,12 @@ export const fetchCache = 'force-no-store';
 
 // Bir mağaza için iş süresi: maxDuration'dan pay bırakılır (log + offset yazımı).
 const VENDOR_BUDGET_MS = 250_000;
-// Büyük Shopify kataloğu tek turda bitmez: aynı gece aynı mağaza en fazla bu kadar tur kaldığı yerden devam eder.
+// Büyük Shopify/sitemap kataloğu tek turda bitmez: aynı gece aynı mağaza en fazla bu kadar tur kaldığı yerden devam eder
+// (mağazanın max_rounds değeri varsa o).
 const MAX_SHOPIFY_ROUNDS = 8;
+// Tek tek okunan mağazalar (Shopify, sitemap) bu kadar paralel şeritte sırayla işlenir: şerit = mağaza id % LANES.
+// Aynı mağazaya aynı anda tek şerit gider; farklı mağazalar paralel ilerler.
+const LANES = 4;
 
 async function notifyDiscord(message: string) {
   const webhookUrl = process.env.DISCORD_WEBHOOK_URL;
@@ -26,7 +30,7 @@ async function notifyDiscord(message: string) {
   }
 }
 
-const VENDOR_COLS = 'id, name, source_type, xml_feed_url, store_url, sync_offset, sitemap_filter, default_category_id';
+const VENDOR_COLS = 'id, name, source_type, xml_feed_url, store_url, sync_offset, sitemap_filter, default_category_id, max_rounds';
 
 /**
  * GET /api/cron/sync-xml                    → dağıtıcı. Her mağaza ayrı bir istekte (kendi süre sınırıyla) işlenir:
@@ -45,13 +49,13 @@ export async function GET(request: Request) {
   const vendorParam = params.get('vendor');
   if (!vendorParam) return dispatch(request, authHeader);
 
-  const { response, result } = await syncOne(Number(vendorParam));
+  const { response, result, maxRounds } = await syncOne(Number(vendorParam));
   if (params.get('chain') === '1') {
     const round = Number(params.get('round') || '1');
-    if (result && result.nextOffset > 0 && result.status !== 'skipped' && round < MAX_SHOPIFY_ROUNDS) {
+    if (result && result.nextOffset > 0 && result.status !== 'skipped' && round < maxRounds) {
       await continueShopify(request, authHeader, Number(vendorParam), round + 1);
     } else {
-      await startNextShopify(request, authHeader, Number(vendorParam));
+      await startNextShopify(request, authHeader, Number(vendorParam), Number(vendorParam) % LANES);
     }
   }
   return response;
@@ -59,17 +63,17 @@ export async function GET(request: Request) {
 
 // Sıradaki Shopify mağazasını başlatır. wait=false: cevabı beklenmez (o istek kendi süre sınırıyla ayrı çalışır).
 // wait=true: dağıtıcı ilk mağazayı sonuna kadar bekler; böylece bağlantı kesilince iptal edilse bile en az bir mağaza işlenir.
-async function startNextShopify(request: Request, authHeader: string, afterId: number, wait = false) {
-  const { data } = await supabase
+async function startNextShopify(request: Request, authHeader: string, afterId: number, lane: number, wait = false) {
+  const { data: all } = await supabase
     .from('vendors')
     .select('id')
     .eq('status', 'approved')
     .in('source_type', ['shopify', 'sitemap']) // tek tek, sırayla okunan mağazalar
     .not('store_url', 'is', null)
     .gt('id', afterId)
-    .order('id')
-    .limit(1);
-  if (!data?.[0]) return null;
+    .order('id');
+  const data = (all || []).filter((v) => v.id % LANES === lane).slice(0, 1);
+  if (!data[0]) return null;
   const origin = new URL(request.url).origin;
   const res = await fetch(`${origin}/api/cron/sync-xml?vendor=${data[0].id}&chain=1`, {
     headers: { authorization: authHeader },
@@ -98,7 +102,9 @@ async function dispatch(request: Request, authHeader: string) {
 
   const origin = new URL(request.url).origin;
   // İlk Shopify mağazası XML mağazalarıyla paralel ve sonuna kadar beklenir; o da sıradakini başlatır.
-  const shopifyFirst = startNextShopify(request, authHeader, 0, true);
+  // Her şeridin ilk mağazası; 0. şerit sonuna kadar beklenir (bağlantı kesilse de en az bir mağaza işlenir).
+  const shopifyFirst = startNextShopify(request, authHeader, 0, 0, true);
+  for (let lane = 1; lane < LANES; lane++) await startNextShopify(request, authHeader, 0, lane);
   const settled = await Promise.allSettled(
     vendors.map(async (v) => {
       const res = await fetch(`${origin}/api/cron/sync-xml?vendor=${v.id}`, {
@@ -118,7 +124,7 @@ async function dispatch(request: Request, authHeader: string) {
 }
 
 async function syncOne(vendorId: number) {
-  if (!Number.isInteger(vendorId)) return { response: NextResponse.json({ error: 'Geçersiz mağaza.' }, { status: 400 }), result: null };
+  if (!Number.isInteger(vendorId)) return { response: NextResponse.json({ error: 'Geçersiz mağaza.' }, { status: 400 }), result: null, maxRounds: 0 };
 
   const { data: vendor } = await supabase
     .from('vendors')
@@ -126,7 +132,7 @@ async function syncOne(vendorId: number) {
     .eq('id', vendorId)
     .eq('status', 'approved')
     .maybeSingle<VendorRow>();
-  if (!vendor) return { response: NextResponse.json({ error: 'Onaylı mağaza bulunamadı.' }, { status: 404 }), result: null };
+  if (!vendor) return { response: NextResponse.json({ error: 'Onaylı mağaza bulunamadı.' }, { status: 404 }), result: null, maxRounds: 0 };
 
   const { data: brandRows } = await supabase.from('brands').select('id, name');
   const result = await syncVendor(supabase, vendor, {
@@ -156,5 +162,5 @@ async function syncOne(vendorId: number) {
     items_rejected: result.rejected,
   });
 
-  return { response: NextResponse.json(result), result };
+  return { response: NextResponse.json(result), result, maxRounds: vendor.max_rounds ?? MAX_SHOPIFY_ROUNDS };
 }

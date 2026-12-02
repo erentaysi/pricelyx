@@ -1,4 +1,5 @@
 import dns from 'dns';
+import { gunzipSync } from 'zlib';
 import { promisify } from 'util';
 import { XMLParser } from 'fast-xml-parser';
 
@@ -115,6 +116,10 @@ export async function fetchSecureXml(urlStr: string, redirectCount = 0): Promise
     position += chunk.length;
   }
 
+  // Sıkıştırılmış dosya (sitemap.xml.gz): açılır; açılmış boyut da sınırlı (zip bombasına karşı)
+  if (chunksAll[0] === 0x1f && chunksAll[1] === 0x8b) {
+    return new TextDecoder('utf-8').decode(gunzipSync(chunksAll, { maxOutputLength: 5 * MAX_FILE_SIZE }));
+  }
   return new TextDecoder('utf-8').decode(chunksAll);
 }
 

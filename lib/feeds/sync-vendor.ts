@@ -10,6 +10,7 @@ import {
   type FeedItem,
 } from '@/lib/feeds/feed-formats';
 import { parseSitemap, productFromHtml, titleFromUrl } from '@/lib/feeds/jsonld';
+import { parseRobots, isAllowed, type Robots } from '@/lib/feeds/robots';
 
 // sitemap: mağazanın sitemap'indeki ürün sayfaları, sayfadaki schema.org Product (JSON-LD) bilgisiyle okunur.
 export type SourceType = 'xml' | 'shopify' | 'sitemap';
@@ -23,6 +24,7 @@ export interface VendorRow {
   sync_offset: number | null;
   sitemap_filter?: string | null; // sitemap: hangi alt sitemap'ler / sayfalar (regex), boşsa hepsi
   default_category_id?: number | null; // başlıktan kategori çıkmazsa yeni ürüne verilir
+  max_rounds?: number | null; // gece en fazla kaç tur (boşsa varsayılan)
 }
 
 export interface SyncResult {
@@ -186,12 +188,12 @@ async function markSitemapUrl(supabase: SupabaseClient, vendorId: number, url: s
 }
 
 // Ürün sayfasını okuyup FeedItem'ı doldurur. Ürün sayfası değilse (Product/fiyat yok) null.
-async function sitemapProduct(item: FeedItem): Promise<FeedItem | null> {
+async function sitemapProduct(item: FeedItem, delayMs: number): Promise<FeedItem | null> {
   if (!item.url) return null;
   const t0 = Date.now();
   try {
     const html = await fetchSecureText(item.url);
-    await sleep(Math.max(0, SITEMAP_ITEM_DELAY_MS - (Date.now() - t0))); // yavaş cevapta ek bekleme yok
+    await sleep(Math.max(0, delayMs - (Date.now() - t0))); // yavaş cevapta ek bekleme yok
     return productFromHtml(html, item.url);
   } catch (e: any) {
     // 429/403: mağaza yavaşlamamızı ya da durmamızı istiyor → bugün bırakılır, ısrar edilmez
@@ -263,13 +265,27 @@ export async function syncVendor(
     if (items.length === 0) throw new Error('Feed içinde ürün bulunamadı.');
 
     const known = dryRun ? new Map<string, string>() : await knownUrls(supabase, vendor.id);
+
+    // Sitemap mağazası: robots.txt her turda okunur; izin vermediği sayfa okunmaz, Crawl-delay'e uyulur.
+    let robots: Robots = { rules: [], crawlDelay: null };
+    let pageDelay = SITEMAP_ITEM_DELAY_MS;
+    let sitemapConcurrency = SITEMAP_CONCURRENCY;
+    if (vendor.source_type === 'sitemap' && items.length && items[0].url) {
+      const origin = new URL(items[0].url).origin;
+      robots = parseRobots(await fetchSecureText(`${origin}/robots.txt`).catch(() => ''));
+      if (robots.crawlDelay && robots.crawlDelay > 1) {
+        pageDelay = robots.crawlDelay * 1000;
+        sitemapConcurrency = 1;
+      }
+    }
     // Sitemap'te sıra veritabanında (sitemap_queue); her tur baştan, yalnızca sıradaki linkler gelir
     const start = vendor.source_type !== 'sitemap' && vendor.sync_offset && vendor.sync_offset < items.length ? vendor.sync_offset : 0;
 
     const handle = async (raw: FeedItem) => {
       const isSitemap = vendor.source_type === 'sitemap' && !dryRun;
       if (isSitemap) {
-        const page = await sitemapProduct(raw);
+        if (!raw.url || !isAllowed(robots, raw.url)) { if (raw.url) await markSitemapUrl(supabase, vendor.id, raw.url, -1); return; }
+        const page = await sitemapProduct(raw, pageDelay);
         if (!page) { await markSitemapUrl(supabase, vendor.id, raw.url!, -1); return; } // ürün sayfası değil: hata sayılmaz, bir daha okunmaz
         raw = page;
       }
@@ -317,7 +333,7 @@ export async function syncVendor(
       if (isSitemap) await markSitemapUrl(supabase, vendor.id, url, queuePriority);
     };
 
-    const concurrency = vendor.source_type === 'shopify' ? 1 : vendor.source_type === 'sitemap' ? SITEMAP_CONCURRENCY : XML_CONCURRENCY;
+    const concurrency = vendor.source_type === 'shopify' ? 1 : vendor.source_type === 'sitemap' ? sitemapConcurrency : XML_CONCURRENCY;
     let rateLimited: RateLimitedError | null = null;
     let i = start;
     for (; i < items.length; i += concurrency) {
