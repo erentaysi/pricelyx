@@ -3,6 +3,7 @@ import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { revalidatePath } from 'next/cache';
 import { parsePrice, upsertPriceAndHistory } from '@/lib/matching/price-writer';
 import { matchOrCreateProduct, type BrandRow } from '@/lib/matching/product-matching';
+import { classifyCategory } from '@/lib/categories/classify';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -73,16 +74,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Payload çok büyük. Vercel timeout riskine karşı batch başına maksimum 100 ürün gönderin.' }, { status: 413 });
     }
 
-    // 1. Kategori Bulucu (Amazon datası çok karışık olduğu için başlığa bakarak otomatik kategori atar)
-    const guessCategory = (title: string) => {
-      const t = title.toLowerCase();
-      if (t.includes('iphone') || t.includes('galaxy') || t.includes('telefon') || t.includes('poco') || t.includes('redmi')) return 'akilli-telefon';
-      if (t.includes('macbook') || t.includes('laptop') || t.includes('vivobook') || t.includes('ideapad') || t.includes('bilgisayar')) return 'bilgisayar-laptop';
-      if (t.includes('playstation') || t.includes('kulaklık') || t.includes('airpods') || t.includes('watch') || t.includes('kamera')) return 'elektronik';
-      if (t.includes('süpürge') || t.includes('dyson') || t.includes('airfryer') || t.includes('philips') || t.includes('makine')) return 'ev-yasam';
-      return 'elektronik'; // Varsayılan Kategori
-    };
-
+    // 1. Kategori: başlıktan tahmin (lib/categories/classify.js). Emin değilse kategori atanmaz; "Elektronik"e yığılmaz.
     // 2. Mevcut Marka, Kategori ve Satıcıları Ön belleğe Al (Hız İçin)
     const { data: categories } = await supabase.from('categories').select('id, slug');
     const { data: brands } = await supabase.from('brands').select('id, name');
@@ -127,7 +119,7 @@ export async function POST(request: Request) {
         }
 
         // Kategoriyi tahmin et ve ID'sini bul (yalnız yeni ürün açılırsa kullanılır)
-        const catObj = categories?.find(c => c.slug === guessCategory(title));
+        const catObj = categories?.find(c => c.slug === classifyCategory(title));
         const cleanTitle = title.trim();
 
         const vendorName = detectVendorName(item, url);
