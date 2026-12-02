@@ -7,6 +7,8 @@ export interface PricePoint {
 export function analyzePriceTrend(history: PricePoint[], currentPrice: number) {
   const MIN_POINTS = 10;
   const MIN_SPAN_DAYS = 30;
+  // Son kayıt bundan eskiyse fiyat bayattır: "dip seviyede / hemen al" gibi bir hüküm verilmez.
+  const MAX_STALE_DAYS = 7;
 
   // Zaman aralığını hesapla (en eski ve en yeni kayıt arasındaki gün farkı)
   let daysSpan = 0;
@@ -23,6 +25,19 @@ export function analyzePriceTrend(history: PricePoint[], currentPrice: number) {
       const maxTime = Math.max(...timestamps);
       daysSpan = Math.floor((maxTime - minTime) / (1000 * 60 * 60 * 24));
     }
+  }
+
+  const lastTime = Math.max(...(history || []).map(h => new Date(h.date || h.recorded_at || '').getTime()).filter(t => !isNaN(t)), 0);
+  const isStale = !(currentPrice > 0) || Date.now() - lastTime > MAX_STALE_DAYS * 86400000;
+  if (isStale) {
+    return {
+      trend: 'insufficient_data',
+      title: 'Güncel Fiyat Yok',
+      message: 'Son 7 günde güncellenmiş fiyat olmadığı için fiyat değerlendirmesi yapılmadı.',
+      dropProbability: 0,
+      color: 'slate',
+      actionText: 'Takibe Al'
+    };
   }
 
   if (!history || history.length < MIN_POINTS || daysSpan < MIN_SPAN_DAYS) {
@@ -70,7 +85,7 @@ export function analyzePriceTrend(history: PricePoint[], currentPrice: number) {
     return { 
       trend: 'best', 
       title: 'Fiyat Dip Seviyede!', 
-      message: 'Şu an son 3 ayın en düşük fiyatında. Fiyatın daha fazla düşme ihtimali çok düşük.', 
+      message: 'Fiyat, kayıtlı geçmişin en düşük seviyesinde.', 
       dropProbability: 5, // Düşme ihtimali %5
       color: 'emerald',
       actionText: 'Hemen Al'
@@ -82,7 +97,7 @@ export function analyzePriceTrend(history: PricePoint[], currentPrice: number) {
     return { 
       trend: 'bad', 
       title: 'Fiyat Şu An Zirvelerde', 
-      message: `Ürün ortalamanın oldukça üzerinde. Tahminimize göre önümüzdeki 15 gün içinde fiyat düşme olasılığı %${dropProbability}.`, 
+      message: 'Fiyat, geçmiş kayıtların ortalamasının belirgin şekilde üzerinde.', 
       dropProbability: dropProbability,
       color: 'rose',
       actionText: 'Alarm Kur ve Bekle'

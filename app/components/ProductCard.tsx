@@ -66,10 +66,10 @@ export default function ProductCard({ product }: ProductCardProps) {
             </div>
           )}
           
-          {/* Analytics Badge */}
-          <div className={`bg-${analytics.color}-500 text-white text-[10px] font-black px-3 py-1 rounded-full shadow-lg uppercase tracking-widest flex items-center gap-1 flex-shrink-0`}>
+          {/* Analytics Badge: güncel fiyat ve yeterli geçmiş yoksa gösterilmez */}
+          {analytics.trend !== 'insufficient_data' && <div className={`bg-${analytics.color}-500 text-white text-[10px] font-black px-3 py-1 rounded-full shadow-lg uppercase tracking-widest flex items-center gap-1 flex-shrink-0`}>
             <span>{analytics.trend === 'best' ? '🔥' : analytics.trend === 'good' ? '🎯' : analytics.trend === 'bad' ? '⏰' : '🔍'}</span> {analytics.title}
-          </div>
+          </div>}
         </div>
 
         {/* Image Section */}

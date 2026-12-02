@@ -457,7 +457,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                     <h3 className="text-xl font-bold flex items-center gap-3 text-slate-900 leading-none mb-2">
                       <LineChart className="w-6 h-6 text-primary" /> Fiyat Geçmişi Analizi
                     </h3>
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">PIINTI SMART ANALYTICS</p>
+                    
                   </div>
                 </div>
                 
@@ -478,7 +478,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                         <Sparkles className="w-5 h-5" />
                       </div>
                       <div>
-                        <p className="text-sm font-black text-slate-800 uppercase tracking-tight">Piinti AI Fiyat Tahmini: Yeterli Veri Yok</p>
+                        <p className="text-sm font-black text-slate-800 uppercase tracking-tight">Fiyat değerlendirmesi: {analytics.title}</p>
                         <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{analytics.message}</p>
                       </div>
                     </div>
@@ -497,14 +497,14 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                     <div className="w-8 h-8 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center border border-indigo-500/30">
                       <Sparkles className="w-4 h-4" />
                     </div>
-                    <span className="text-xs font-black uppercase tracking-widest text-slate-400">Piinti AI Fiyat Tahmini</span>
+                    <span className="text-xs font-black uppercase tracking-widest text-slate-400">Fiyat geçmişine göre değerlendirme</span>
                   </div>
 
                   <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-8">
                     <div className="flex items-center gap-6">
                       <div className={`w-20 h-20 bg-${analytics.color}-500 text-white rounded-3xl flex items-center justify-center shadow-xl shadow-${analytics.color}-500/20 border border-white/10 relative overflow-hidden`}>
                         <div className="absolute inset-0 bg-white/20 mix-blend-overlay"></div>
-                        <span className="text-3xl font-black">{analytics.dropProbability}%</span>
+                        <LineChart className="w-9 h-9" />
                       </div>
                       <div>
                         <h3 className="text-white font-black text-2xl mb-1 tracking-tight">{analytics.title}</h3>
@@ -516,7 +516,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                     
                     <div className="w-full md:w-auto flex flex-col gap-3">
                       <div className="bg-white/5 backdrop-blur border border-white/10 p-4 rounded-2xl text-center md:text-left">
-                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Yapay Zeka Kararı</p>
+                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Öneri</p>
                         <p className={`text-lg font-black text-${analytics.color}-400 uppercase tracking-tighter`}>
                           {analytics.actionText}
                         </p>
@@ -550,7 +550,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                       </div>
                     ))
                   ) : (
-                    <p className="text-slate-400 font-bold uppercase tracking-widest text-sm">SPESİFİKASYON DATA BEKLENİYOR...</p>
+                    <p className="text-slate-400 font-medium text-sm">Bu ürün için teknik özellik bilgisi henüz yok.</p>
                   )}
                 </div>
              </section>
@@ -574,7 +574,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
          <div className="mt-16 bg-white p-8 rounded-[2rem] border border-slate-100 shadow-sm text-sm text-slate-600 leading-loose">
             <h3 className="text-lg font-black text-slate-900 mb-4">{product.title} Hakkında Fiyat Bilgisi</h3>
             <p>
-              Şu an Piinti veritabanında <strong>{product.title}</strong> için en ucuz fiyat {lowestPrice > 0 && bestStorePrice ? <>{bestStorePrice.vendors?.name} üzerinde <strong>{trPrice(lowestPrice)}</strong></> : "güncel olarak listelenmemiştir"} olarak görüntülenmektedir.
+              Şu an Piinti veritabanında <strong>{product.title}</strong> için {lowestPrice > 0 && bestStorePrice ? <>en ucuz fiyat {bestStorePrice.vendors?.name} üzerinde <strong>{trPrice(lowestPrice)}</strong> olarak görüntülenmektedir.</> : "son 7 günde güncellenmiş fiyat bulunmuyor."}
               {highestPrice > lowestPrice && lowestPrice > 0 && <> Piyasada bu ürün <strong>{trPrice(highestPrice)}</strong> seviyesine kadar çıkabilmektedir.</>} 
               {product.price_history && product.price_history.length > 0 && <> Ayrıca, ürünün son 90 günlük <strong>fiyat geçmişi grafiğine</strong> baktığımızda piyasadaki anlık fiyat değişimlerini ve en uygun alım fırsatlarını gözlemleyebilirsiniz.</>}
               Kullanıcı yorumları, teknik özellikleri ve mağaza güvenilirlik puanlarını inceleyerek <em>{brandName}</em> marka bu modeli en güvenli ve en uygun fiyata satın alabilirsiniz.
