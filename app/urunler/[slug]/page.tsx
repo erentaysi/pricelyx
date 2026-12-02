@@ -22,7 +22,6 @@ import {
   ChevronRight,
   ShieldCheck,
   Zap,
-  Flame,
   ArrowRight,
   Sparkles
 } from 'lucide-react';
@@ -356,11 +355,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
           <div className="w-full lg:w-1/3">
             <div className="bg-white shadow-2xl shadow-slate-200/50 border border-slate-100 aspect-square rounded-[2.5rem] flex items-center justify-center relative p-12 overflow-hidden transition-all duration-500 hover:shadow-primary/5 group">
                 <div className="absolute inset-0 bg-gradient-to-br from-slate-50 to-white opacity-50"></div>
-               {product.is_trend && (
-                  <span className="absolute top-6 left-6 bg-slate-900 text-white text-[10px] font-black px-4 py-1.5 rounded-full shadow-lg z-10 uppercase tracking-widest flex items-center gap-2">
-                    <Flame className="w-3 h-3 text-orange-400" /> Trend Seçim
-                  </span>
-               )}
+               {/* "Trend" etiketi kaldırıldı: ürünlerin %86'sında işaretliydi, bilgi taşımıyordu. */}
                <div className="w-full h-full flex items-center justify-center relative z-10">
                  {(!product.image_url || !(product.image_url?.startsWith('http') || product.image_url?.includes('data:image'))) ? (
                     <div className="relative w-full h-full opacity-60 mix-blend-multiply transition-opacity duration-700 hover:opacity-100">

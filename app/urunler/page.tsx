@@ -274,7 +274,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7" />
                     </svg>
                   </div>
-                  <h3 className="text-xl font-bold text-slate-900 mb-3 tracking-tight">Kanka Aradığını Bulamadık! 🕵️‍♂️</h3>
+                  <h3 className="text-xl font-bold text-slate-900 mb-3 tracking-tight">Aradığın ürünü bulamadık</h3>
                   <p className="text-slate-500 font-medium mb-10 max-w-sm leading-relaxed">
                     Bu kriterlere uygun bir ürün şu an radarımızda yok. Filtreleri temizleyerek veya farklı bir arama yaparak tekrar deneyebilirsin.
                   </p>

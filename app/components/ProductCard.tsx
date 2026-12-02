@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Database, Star } from "lucide-react";
+import { Store, Star, TrendingDown, Target, Clock, Minus } from "lucide-react";
 import { generateProductSlug } from "@/lib/utils";
 import { routes } from "@/lib/routes";
 import { analyzePriceTrend } from "@/lib/analytics";
@@ -36,12 +36,21 @@ export default function ProductCard({ product }: ProductCardProps) {
     .filter((price: number) => price > 0 && !isNaN(price));
     
   const minPrice = validPrices.length > 0 ? Math.min(...validPrices) : 0;
+
+  // Kaç farklı mağazada güncel fiyat var ve en ucuzu hangisi (aynı mağazanın iki satırı tek sayılır)
+  const storeCount = new Set(freshPrices.map((p: any) => p.vendor_id ?? p.vendors?.id ?? p.vendors?.name)).size;
+  const cheapest = freshPrices
+    .filter((p: any) => Number(p.price) > 0)
+    .sort((a: any, b: any) => Number(a.price) - Number(b.price))[0];
+  const cheapestStore: string | null = cheapest?.vendors?.name || cheapest?.vendor?.name || null;
+  const brandName: string | null = product.brands?.name || product.brand || null;
   
   const trPrice = (price: number) => {
     return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(Math.round(price)) + ' ₺';
   };
 
   const analytics = analyzePriceTrend(product.price_history || [], minPrice);
+  const TrendIcon = analytics.trend === 'best' ? TrendingDown : analytics.trend === 'good' ? Target : analytics.trend === 'bad' ? Clock : Minus;
 
   const isLG = product.brands?.name?.toLowerCase() === 'lg' || product.brand?.toLowerCase() === 'lg';
   const lgPrice = allPrices.find((p: any) => p.vendors?.name === 'LG Türkiye' || p.vendor?.name === 'LG Türkiye');
@@ -60,15 +69,11 @@ export default function ProductCard({ product }: ProductCardProps) {
         
         {/* Badges Container */}
         <div className="absolute top-4 left-4 right-4 flex flex-wrap gap-2 z-20 pointer-events-none">
-          {product.is_trend && (
-            <div className="bg-white/95 backdrop-blur-md text-primary text-[10px] font-black px-3 py-1 rounded-full shadow-sm border border-slate-100 uppercase tracking-widest flex-shrink-0">
-              🔥 Trend
-            </div>
-          )}
+          {/* "Trend" etiketi kaldırıldı: ürünlerin %86'sında işaretliydi, bilgi taşımıyordu. */}
           
           {/* Analytics Badge: güncel fiyat ve yeterli geçmiş yoksa gösterilmez */}
           {analytics.trend !== 'insufficient_data' && <div className={`bg-${analytics.color}-500 text-white text-[10px] font-black px-3 py-1 rounded-full shadow-lg uppercase tracking-widest flex items-center gap-1 flex-shrink-0`}>
-            <span>{analytics.trend === 'best' ? '🔥' : analytics.trend === 'good' ? '🎯' : analytics.trend === 'bad' ? '⏰' : '🔍'}</span> {analytics.title}
+            <TrendIcon className="w-3 h-3" aria-hidden="true" /> {analytics.title}
           </div>}
         </div>
 
@@ -95,7 +100,7 @@ export default function ProductCard({ product }: ProductCardProps) {
         {/* Content Section */}
         <div className="p-6 flex flex-col flex-1">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] font-black text-primary uppercase tracking-widest">{product.brands?.name || product.brand || 'Bilinmiyor'}</span>
+            <span className="text-[10px] font-black text-primary uppercase tracking-widest">{brandName || ' '}</span>
             {verifiedRating && (
               <div className="flex items-center gap-1" title={formatRatingSource(verifiedRating)}>
                 <Star className="w-3 h-3 text-yellow-500 fill-yellow-500" />
@@ -104,21 +109,21 @@ export default function ProductCard({ product }: ProductCardProps) {
             )}
           </div>
           
-          <h3 className="font-bold text-slate-800 mb-4 line-clamp-2 h-12 text-base leading-tight group-hover:text-primary transition-colors">
+          <h3 className="font-bold text-slate-800 mb-4 line-clamp-2 min-h-[2.5rem] text-base leading-5 overflow-hidden group-hover:text-primary transition-colors">
             {product.title}
           </h3>
 
           <div className="mt-auto">
             <div className="flex flex-col mb-4">
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tighter mb-1">En Düşük Fiyat</span>
+              <span className="text-[11px] font-bold text-slate-500 mb-1">{cheapestStore && minPrice > 0 ? <>En ucuz: <span className="text-slate-700">{cheapestStore}</span></> : 'En düşük fiyat'}</span>
               <div className={`text-2xl font-black ${minPrice > 0 ? (analytics.trend === 'best' || analytics.trend === 'good' ? 'text-emerald-600' : analytics.trend === 'bad' ? 'text-rose-600' : 'text-slate-900') : 'text-slate-400 text-lg'}`}>
                 {minPrice > 0 ? trPrice(minPrice) : 'Güncel fiyat yok'}
               </div>
             </div>
 
             <div className="pt-4 border-t border-slate-50 flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                <Database className="w-3 h-3" /> {freshPrices.length > 0 ? `${freshPrices.length} Mağaza` : 'Fiyatı eski'}
+              <div className={`flex items-center gap-1.5 text-[11px] font-bold ${storeCount >= 2 ? 'text-emerald-700 bg-emerald-50 px-2 py-1 rounded-md' : 'text-slate-500'}`}>
+                <Store className="w-3.5 h-3.5" aria-hidden="true" /> {storeCount > 0 ? `${storeCount} mağazada` : 'Fiyatı eski'}
               </div>
               {isLG ? (
                 <button onClick={handleLgClick} className="bg-[#A50034] text-white px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-[#800028] transition-colors relative z-20 shadow-md flex items-center gap-1">
