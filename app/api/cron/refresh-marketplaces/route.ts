@@ -82,6 +82,10 @@ export async function GET(request: Request) {
     );
     const j = await res.json().catch(() => null);
     started[mp.name] = res.ok ? j?.data?.id : `hata ${res.status}`;
+    // Defter: verisi siteye yazılana kadar takip edilir (webhook gelmezse günlük kurtarma cron'u işler)
+    if (res.ok && j?.data?.id) {
+      await supabase.from('apify_runs').insert({ run_id: j.data.id, vendor_id: Number(vid), kind: 'refresh', urls: urls.length });
+    }
   }
   return NextResponse.json({ started, counts, budget });
 }

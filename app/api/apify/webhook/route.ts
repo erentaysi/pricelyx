@@ -40,10 +40,16 @@ export async function POST(request: Request) {
   return NextResponse.json({ accepted: true, runId }, { status: 202 });
 }
 
-/** GET /api/apify/webhook?vendor=2|3&run=ID → run'ın sonuçlarını yazar (yeni ürün açmaz, yalnızca gönderdiğimiz linkler). */
+/**
+ * GET /api/apify/webhook?vendor=2|3&run=ID → run'ın sonuçlarını yazar (yeni ürün açmaz, yalnızca gönderdiğimiz linkler).
+ * Kaldığı yerden devam eder: ilerleme apify_runs.next_offset'te tutulur. Süre dolmadan durur, kendini yeniden çağırır;
+ * o da olmazsa günlük /api/cron/apify-reconcile devam ettirir. Bitmiş run ikinci kez işlenmez.
+ */
 export async function GET(request: Request) {
   if (!authorized(request)) return NextResponse.json({ error: 'Yetkisiz erişim.' }, { status: 401 });
-  const params = new URL(request.url).searchParams;
+  const t0 = Date.now();
+  const reqUrl = new URL(request.url);
+  const params = reqUrl.searchParams;
   const vendorId = Number(params.get('vendor'));
   const runId = params.get('run') || '';
   const mp = MARKETPLACES[vendorId];
@@ -51,11 +57,27 @@ export async function GET(request: Request) {
   if (!mp || !token) return NextResponse.json({ error: 'Geçersiz mağaza ya da APIFY_API_TOKEN yok.' }, { status: 400 });
   if (!/^[A-Za-z0-9]+$/.test(runId)) return NextResponse.json({ error: 'Run kimliği yok.' }, { status: 400 });
 
+  // Defter kaydı (cron'un başlatmadığı bir run gelirse de kaydedilir)
+  await supabase.from('apify_runs').upsert({ run_id: runId, vendor_id: vendorId }, { onConflict: 'run_id', ignoreDuplicates: true });
+  const { data: ledger } = await supabase.from('apify_runs').select('*').eq('run_id', runId).single();
+  if (!ledger) return NextResponse.json({ error: 'Run defteri okunamadı.' }, { status: 500 });
+  if (ledger.status !== 'started') return NextResponse.json({ already: ledger.status, runId });
+
   // Run'ı Apify'dan kendimiz okuruz (gövdedeki veriye güvenmeyiz).
   const auth = { Authorization: `Bearer ${token}` };
   const run = await fetch(`${APIFY}/actor-runs/${runId}`, { headers: auth }).then((r) => r.json()).catch(() => null);
+  const status: string | undefined = run?.data?.status;
   const datasetId = run?.data?.defaultDatasetId;
-  if (run?.data?.status !== 'SUCCEEDED' || !datasetId) return NextResponse.json({ error: 'Run başarılı değil.' }, { status: 409 });
+  const costUsd = Number(run?.data?.usageTotalUsd ?? NaN);
+  if (!status) return NextResponse.json({ error: "Run Apify'dan okunamadı." }, { status: 502 });
+  if (['FAILED', 'ABORTED', 'TIMED-OUT'].includes(status)) {
+    await supabase.from('apify_runs').update({
+      status: 'failed', finished_at: new Date().toISOString(), note: `Apify: ${status}`,
+      cost_usd: Number.isFinite(costUsd) ? costUsd : null,
+    }).eq('run_id', runId);
+    return NextResponse.json({ failed: status, runId });
+  }
+  if (status !== 'SUCCEEDED' || !datasetId) return NextResponse.json({ waiting: status, runId }, { status: 409 });
 
   // Bu mağazanın linkli fiyat satırları: link → ürün
   const byKey = new Map<string, { product_id: string; product_url: string }>();
@@ -71,11 +93,20 @@ export async function GET(request: Request) {
     if (data.length < 1000) break;
   }
 
-  const stats = { items: 0, updated: 0, unmatched: 0, rejected: 0, ratings: 0 };
-  for (let offset = 0; ; offset += 500) {
-    const items = await fetch(`${APIFY}/datasets/${datasetId}/items?clean=1&offset=${offset}&limit=500`, { headers: auth })
-      .then((r) => r.json()).catch(() => []);
-    if (!Array.isArray(items) || items.length === 0) break;
+  const stats = {
+    items: ledger.items, updated: ledger.updated, unmatched: ledger.unmatched,
+    rejected: ledger.rejected, ratings: ledger.ratings,
+  };
+  const PAGE = 500;
+  let offset: number = ledger.next_offset;
+  let finished = false;
+  let readError = false;
+  while (true) {
+    if (Date.now() - t0 > 200_000) break; // süre sınırına (300 sn) gelmeden dur, kalan sonraki çağrıya
+    const items = await fetch(`${APIFY}/datasets/${datasetId}/items?clean=1&offset=${offset}&limit=${PAGE}`, { headers: auth })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (!Array.isArray(items)) { readError = true; break; } // okunamadı: ilerleme kaydedilir, sonra tekrar denenir
+    if (items.length === 0) { finished = true; break; }
     stats.items += items.length;
 
     const work = items.map((it: any) => async () => {
@@ -100,9 +131,27 @@ export async function GET(request: Request) {
       }
     });
     for (let i = 0; i < work.length; i += 8) await Promise.all(work.slice(i, i + 8).map((f) => f().catch(() => { stats.rejected++; })));
-    if (items.length < 500) break;
+    offset += items.length;
+    // Her sayfadan sonra ilerleme kaydı: kesilirse aynı sayfalar tekrar işlenmez
+    await supabase.from('apify_runs').update({ ...stats, next_offset: offset }).eq('run_id', runId);
+    if (items.length < PAGE) { finished = true; break; }
   }
 
+  if (!finished) {
+    if (!readError) {
+      // Devamı için kendini yeniden çağır (cevabı beklenmez); olmazsa günlük kurtarma cron'u devam eder.
+      await fetch(`${reqUrl.origin}/api/apify/webhook?vendor=${vendorId}&run=${runId}`, {
+        headers: { authorization: request.headers.get('authorization') || '' },
+        signal: AbortSignal.timeout(3_000),
+      }).catch(() => null);
+    }
+    return NextResponse.json({ partial: true, vendor: mp.name, next_offset: offset, ...stats });
+  }
+
+  await supabase.from('apify_runs').update({
+    ...stats, next_offset: offset, status: 'done', finished_at: new Date().toISOString(),
+    cost_usd: Number.isFinite(costUsd) ? costUsd : null,
+  }).eq('run_id', runId);
   await supabase.from('feed_sync_logs').insert({
     vendor_id: vendorId,
     status: stats.updated > 0 ? 'success' : 'error',
