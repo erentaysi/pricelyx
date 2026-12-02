@@ -26,7 +26,7 @@ async function notifyDiscord(message: string) {
   }
 }
 
-const VENDOR_COLS = 'id, name, source_type, xml_feed_url, store_url, sync_offset';
+const VENDOR_COLS = 'id, name, source_type, xml_feed_url, store_url, sync_offset, sitemap_filter, default_category_id';
 
 /**
  * GET /api/cron/sync-xml                    → dağıtıcı. Her mağaza ayrı bir istekte (kendi süre sınırıyla) işlenir:
@@ -64,7 +64,7 @@ async function startNextShopify(request: Request, authHeader: string, afterId: n
     .from('vendors')
     .select('id')
     .eq('status', 'approved')
-    .eq('source_type', 'shopify')
+    .in('source_type', ['shopify', 'sitemap']) // tek tek, sırayla okunan mağazalar
     .not('store_url', 'is', null)
     .gt('id', afterId)
     .order('id')

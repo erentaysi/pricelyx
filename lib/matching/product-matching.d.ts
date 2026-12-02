@@ -44,11 +44,11 @@ export function findMatchingProduct(
 ): Promise<null | { product: ProductRow; method: string; score: number }>;
 export function createProduct(
   supabase: SupabaseClient,
-  input: { title: string; brandId?: number | null; categoryId?: number | null; imageUrl?: string | null; barcode?: unknown; isTrend?: boolean; extra?: Record<string, unknown> }
+  input: { title: string; brandId?: number | null; categoryId?: number | null; fallbackCategoryId?: number | null; imageUrl?: string | null; barcode?: unknown; isTrend?: boolean; extra?: Record<string, unknown> }
 ): Promise<{ id: string; slug: string | null }>;
 export function matchOrCreateProduct(
   supabase: SupabaseClient,
-  item: MatchInput & { categoryId?: number | null; imageUrl?: string | null; isTrend?: boolean; extra?: Record<string, unknown> },
+  item: MatchInput & { categoryId?: number | null; fallbackCategoryId?: number | null; imageUrl?: string | null; isTrend?: boolean; extra?: Record<string, unknown> },
   ctx: { brandsCache: BrandRow[] }
 ): Promise<{ productId: string; slug: string | null; created: boolean; method: string | null; brandId: number | null }>;
 export function isAccessoryTitle(title: string | null | undefined): boolean;

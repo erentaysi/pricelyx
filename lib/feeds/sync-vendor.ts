@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { upsertPriceAndHistory, parsePrice } from '@/lib/matching/price-writer';
-import { matchOrCreateProduct, findMatchingProduct, cleanBarcode, type BrandRow } from '@/lib/matching/product-matching';
+import { matchOrCreateProduct, findMatchingProduct, cleanBarcode, fingerprint, type BrandRow } from '@/lib/matching/product-matching';
 import { fetchSecureText, sanitizeText } from '@/lib/xml-security';
 import {
   parseFeedXml,
@@ -9,8 +9,10 @@ import {
   shopifyProductToItem,
   type FeedItem,
 } from '@/lib/feeds/feed-formats';
+import { parseSitemap, productFromHtml, titleFromUrl } from '@/lib/feeds/jsonld';
 
-export type SourceType = 'xml' | 'shopify';
+// sitemap: mağazanın sitemap'indeki ürün sayfaları, sayfadaki schema.org Product (JSON-LD) bilgisiyle okunur.
+export type SourceType = 'xml' | 'shopify' | 'sitemap';
 
 export interface VendorRow {
   id: number;
@@ -19,6 +21,8 @@ export interface VendorRow {
   xml_feed_url: string | null;
   store_url: string | null;
   sync_offset: number | null;
+  sitemap_filter?: string | null; // sitemap: hangi alt sitemap'ler / sayfalar (regex), boşsa hepsi
+  default_category_id?: number | null; // başlıktan kategori çıkmazsa yeni ürüne verilir
 }
 
 export interface SyncResult {
@@ -41,12 +45,18 @@ const XML_CONCURRENCY = 5;
 const SHOPIFY_PAGE_DELAY_MS = 3_000;
 const SHOPIFY_ITEM_DELAY_MS = 1_500;
 
+// Sitemap mağazaları: en fazla 3 sayfa aynı anda, her biri en az 1 sn (mağazaya saniyede ~1-2 istek;
+// robots.txt'nin izin verdiği ürün sayfaları, açık kimlikle).
+const SITEMAP_ITEM_DELAY_MS = 1_000;
+const SITEMAP_CONCURRENCY = 3;
+const SITEMAP_MAX_FILES = 60;
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Shopify 429 verdi: yeniden denenmez, mağaza o gün atlanır (tekrar denemek engeli uzatır). */
 export class RateLimitedError extends Error {
   constructor(url: string) {
-    super(`Shopify 429 (rate limit): ${new URL(url).host} bugün atlandı, yarın kaldığı yerden devam edecek.`);
+    super(`Mağaza istek sınırı (429/403): ${new URL(url).host} bugün atlandı, yarın kaldığı yerden devam edecek.`);
   }
 }
 
@@ -94,7 +104,115 @@ async function shopifyBarcode(item: FeedItem): Promise<string | null> {
   }
 }
 
-export async function loadVendorItems(vendor: VendorRow, deadline: number): Promise<{ format: string | null; items: FeedItem[] }> {
+// Sitedeki ürünlerin model kodları (ör. fa608pp, wh1000xm5): sitemap'te bunları içeren linkler önce okunur.
+async function catalogModelCodes(supabase: SupabaseClient): Promise<Set<string>> {
+  const codes = new Set<string>();
+  for (let from = 0; ; from += 1000) {
+    const { data } = await supabase.from('products').select('title').is('canonical_id', null).range(from, from + 999);
+    if (!data?.length) break;
+    for (const p of data) fingerprint({ title: p.title }).modelCodes.forEach((c) => codes.add(c));
+    if (data.length < 1000) break;
+  }
+  return codes;
+}
+
+// Sitemap (index ise alt sitemap'leri) okunur; filtre index'te alt sitemap'lere, düz listede sayfa linklerine uygulanır.
+async function loadSitemapUrls(sitemapUrl: string, filter: string | null | undefined, deadline: number): Promise<string[]> {
+  const re = filter ? new RegExp(filter, 'i') : null;
+  const root = parseSitemap(await fetchSecureText(sitemapUrl));
+  let pages: string[] = [];
+  if (root.isIndex) {
+    const files = root.locs.filter((u) => !re || re.test(u)).slice(0, SITEMAP_MAX_FILES);
+    for (const f of files) {
+      if (Date.now() > deadline) throw new Error('Süre doldu: sitemap okunurken.');
+      try { pages = pages.concat(parseSitemap(await fetchSecureText(f)).locs); } catch { /* tek dosya okunamadı: diğerleriyle devam */ }
+    }
+  } else {
+    pages = root.locs.filter((u) => !re || re.test(u));
+  }
+  const host = new URL(sitemapUrl).host;
+  return Array.from(new Set(pages)).filter((u) => { try { return new URL(u).host === host; } catch { return false; } });
+}
+
+/**
+ * Haftalık: sitemap indirilir, yeni linkler sıraya eklenir (var olanların durumu korunur).
+ * Linkinde sitedeki bir ürünün model kodu geçenler priority 1 alır: önce onlar okunur (karşılaştırma), sonra diğerleri (yeni ürün).
+ */
+async function refreshSitemapQueue(supabase: SupabaseClient, vendor: VendorRow, deadline: number): Promise<number> {
+  const urls = await loadSitemapUrls(vendor.store_url!, vendor.sitemap_filter, deadline);
+  const codes = await catalogModelCodes(supabase);
+  let added = 0;
+  for (let i = 0; i < urls.length; i += 1000) {
+    if (Date.now() > deadline) throw new Error('Süre doldu: sitemap sırası yazılırken (sonraki turda devam).');
+    const rows = urls.slice(i, i + 1000).map((url) => ({
+      vendor_id: vendor.id,
+      url,
+      priority: Array.from(fingerprint({ title: titleFromUrl(url) }).modelCodes).some((c) => codes.has(c)) ? 1 : 0,
+    }));
+    const { error, count } = await supabase.from('sitemap_queue').upsert(rows, { onConflict: 'vendor_id,url', ignoreDuplicates: true, count: 'exact' });
+    if (error) throw new Error(`Sitemap sırası yazılamadı: ${error.message}`);
+    added += count ?? 0;
+  }
+  await supabase.from('vendors').update({ sitemap_refreshed_at: new Date().toISOString() }).eq('id', vendor.id);
+  return added;
+}
+
+const SITEMAP_BATCH = 400; // bir turda okunabilecekten fazla; tur süresi dolunca kalanlar sırada bekler
+const SITEMAP_RECHECK_DAYS = 7;
+const SITEMAP_REFRESH_DAYS = 7;
+
+// Sıradaki linkler: hiç okunmamış ya da 7 günden eski kontrol edilmiş; önce öncelikli olanlar.
+async function nextSitemapBatch(supabase: SupabaseClient, vendorId: number): Promise<FeedItem[]> {
+  const stale = new Date(Date.now() - SITEMAP_RECHECK_DAYS * 86_400_000).toISOString();
+  const { data, error } = await supabase
+    .from('sitemap_queue')
+    .select('url')
+    .eq('vendor_id', vendorId)
+    .gte('priority', 0)
+    .or(`last_checked_at.is.null,last_checked_at.lt.${stale}`)
+    .order('priority', { ascending: false })
+    .order('last_checked_at', { ascending: true, nullsFirst: true })
+    .limit(SITEMAP_BATCH);
+  if (error) throw new Error(`Sitemap sırası okunamadı: ${error.message}`);
+  return (data || []).map((r) => ({ id: null, title: null, price: null, originalPrice: null, url: r.url, barcode: null, brand: null, inStock: true, image: null }));
+}
+
+async function markSitemapUrl(supabase: SupabaseClient, vendorId: number, url: string, priority: number | null) {
+  await supabase
+    .from('sitemap_queue')
+    .update({ last_checked_at: new Date().toISOString(), ...(priority === null ? {} : { priority }) })
+    .eq('vendor_id', vendorId)
+    .eq('url', url);
+}
+
+// Ürün sayfasını okuyup FeedItem'ı doldurur. Ürün sayfası değilse (Product/fiyat yok) null.
+async function sitemapProduct(item: FeedItem): Promise<FeedItem | null> {
+  if (!item.url) return null;
+  const t0 = Date.now();
+  try {
+    const html = await fetchSecureText(item.url);
+    await sleep(Math.max(0, SITEMAP_ITEM_DELAY_MS - (Date.now() - t0))); // yavaş cevapta ek bekleme yok
+    return productFromHtml(html, item.url);
+  } catch (e: any) {
+    // 429/403: mağaza yavaşlamamızı ya da durmamızı istiyor → bugün bırakılır, ısrar edilmez
+    if (e?.status === 429 || e?.status === 403) throw new RateLimitedError(item.url);
+    return null;
+  }
+}
+
+export async function loadVendorItems(vendor: VendorRow, deadline: number, supabase?: SupabaseClient): Promise<{ format: string | null; items: FeedItem[] }> {
+  if (vendor.source_type === 'sitemap') {
+    if (!vendor.store_url) throw new Error('Sitemap adresi tanımlı değil.');
+    if (!supabase) {
+      // Yalnızca deneme (admin mağaza ekleme): linkler okunur, sıra kullanılmaz
+      const urls = await loadSitemapUrls(vendor.store_url, vendor.sitemap_filter, deadline);
+      return { format: 'sitemap', items: urls.map((url) => ({ id: null, title: null, price: null, originalPrice: null, url, barcode: null, brand: null, inStock: true, image: null })) };
+    }
+    const { data: v } = await supabase.from('vendors').select('sitemap_refreshed_at').eq('id', vendor.id).maybeSingle();
+    const last = v?.sitemap_refreshed_at ? Date.parse(v.sitemap_refreshed_at) : 0;
+    if (Date.now() - last > SITEMAP_REFRESH_DAYS * 86_400_000) await refreshSitemapQueue(supabase, vendor, deadline);
+    return { format: 'sitemap', items: await nextSitemapBatch(supabase, vendor.id) };
+  }
   if (vendor.source_type === 'shopify') {
     if (!vendor.store_url) throw new Error('Shopify mağaza adresi tanımlı değil.');
     return { format: 'shopify', items: await loadShopifyItems(vendor.store_url, deadline) };
@@ -138,21 +256,34 @@ export async function syncVendor(
   };
 
   try {
-    const { format, items } = opts.preloaded ?? (await loadVendorItems(vendor, deadline));
+    const { format, items } = opts.preloaded ?? (await loadVendorItems(vendor, deadline, supabase));
     result.format = format;
     result.total = items.length;
+    if (items.length === 0 && vendor.source_type === 'sitemap') return result; // sıradaki her link güncel: yapılacak iş yok
     if (items.length === 0) throw new Error('Feed içinde ürün bulunamadı.');
 
     const known = dryRun ? new Map<string, string>() : await knownUrls(supabase, vendor.id);
-    const start = vendor.sync_offset && vendor.sync_offset < items.length ? vendor.sync_offset : 0;
+    // Sitemap'te sıra veritabanında (sitemap_queue); her tur baştan, yalnızca sıradaki linkler gelir
+    const start = vendor.source_type !== 'sitemap' && vendor.sync_offset && vendor.sync_offset < items.length ? vendor.sync_offset : 0;
 
     const handle = async (raw: FeedItem) => {
+      const isSitemap = vendor.source_type === 'sitemap' && !dryRun;
+      if (isSitemap) {
+        const page = await sitemapProduct(raw);
+        if (!page) { await markSitemapUrl(supabase, vendor.id, raw.url!, -1); return; } // ürün sayfası değil: hata sayılmaz, bir daha okunmaz
+        raw = page;
+      }
       const title = sanitizeText(raw.title);
       const price = parsePrice(raw.price);
       const url = sanitizeText(raw.url);
-      if (!title || price === null || !url) { result.rejected++; return; }
+      if (!title || price === null || !url) {
+        result.rejected++;
+        if (isSitemap && raw.url) await markSitemapUrl(supabase, vendor.id, raw.url, null);
+        return;
+      }
 
       let productId = known.get(url) ?? null;
+      let queuePriority: number | null = null; // sitemap: 2 = var olan ürüne bağlandı (karşılaştırma), 0 = yeni ürün açtı
       if (productId) {
         result.matched++;
       } else {
@@ -163,6 +294,7 @@ export async function syncVendor(
           brand: raw.brand ? sanitizeText(raw.brand) : null,
           barcode,
           imageUrl: raw.image ? sanitizeText(raw.image) : null,
+          fallbackCategoryId: vendor.default_category_id ?? null,
         };
         if (dryRun) {
           const m = await findMatchingProduct(supabase, input, brandsCache);
@@ -173,6 +305,7 @@ export async function syncVendor(
         const m = await matchOrCreateProduct(supabase, input, { brandsCache });
         productId = m.productId;
         if (m.created) result.created++; else result.matched++;
+        queuePriority = m.created ? 0 : 2;
       }
 
       if (dryRun) { result.processed++; return; }
@@ -181,9 +314,10 @@ export async function syncVendor(
         canonicalResolved: !known.has(url),
       });
       if (res.success) result.processed++; else result.rejected++;
+      if (isSitemap) await markSitemapUrl(supabase, vendor.id, url, queuePriority);
     };
 
-    const concurrency = vendor.source_type === 'shopify' ? 1 : XML_CONCURRENCY;
+    const concurrency = vendor.source_type === 'shopify' ? 1 : vendor.source_type === 'sitemap' ? SITEMAP_CONCURRENCY : XML_CONCURRENCY;
     let rateLimited: RateLimitedError | null = null;
     let i = start;
     for (; i < items.length; i += concurrency) {
@@ -194,6 +328,8 @@ export async function syncVendor(
       if (rateLimited) break;
     }
     result.nextOffset = i < items.length ? i : 0;
+    // Sitemap: sırada okunacak link kaldıysa (tur süresi doldu ya da parti doluydu) aynı gece bir sonraki tura geçilir
+    if (vendor.source_type === 'sitemap') result.nextOffset = i < items.length || items.length >= SITEMAP_BATCH ? 1 : 0;
     if (rateLimited) {
       result.status = 'skipped';
       result.error = (rateLimited as RateLimitedError).message;
@@ -207,7 +343,9 @@ export async function syncVendor(
       result.status = 'partial_error';
       result.error = `${result.rejected} ürün doğrulama veya eşleşme hatasından reddedildi.`;
     }
-    if (result.nextOffset > 0) {
+    if (result.nextOffset > 0 && vendor.source_type === 'sitemap') {
+      result.error = [result.error, `Tur bitti: ${result.processed} ürün okundu, sıradaki linkler sonraki turda.`].filter(Boolean).join(' ');
+    } else if (result.nextOffset > 0) {
       result.error = [result.error, `Süre doldu: ${result.nextOffset}/${items.length} ürün işlendi, sonraki çalıştırmada devam edecek.`]
         .filter(Boolean).join(' ');
     }
@@ -215,6 +353,8 @@ export async function syncVendor(
     result.status = e instanceof RateLimitedError ? 'skipped' : 'error';
     result.error = e?.message || String(e);
     result.nextOffset = vendor.sync_offset ?? 0; // liste okunamadı: sıra korunur
+    // Sitemap: sıra veritabanında; süre dolduysa (ör. haftalık liste yenileme) aynı gece sonraki turda devam
+    if (vendor.source_type === 'sitemap' && result.status === 'error') result.nextOffset = /Süre doldu/.test(result.error || '') ? 1 : 0;
   }
   return result;
 }
