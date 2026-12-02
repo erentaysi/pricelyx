@@ -71,14 +71,17 @@ export async function GET(request: Request) {
   const datasetId = run?.data?.defaultDatasetId;
   const costUsd = Number(run?.data?.usageTotalUsd ?? NaN);
   if (!status) return NextResponse.json({ error: "Run Apify'dan okunamadı." }, { status: 502 });
-  if (['FAILED', 'ABORTED', 'TIMED-OUT'].includes(status)) {
+  // Yarıda kalan run (bellek yetmedi, süre doldu, durduruldu) da parası ödenmiş sonuçlar içerir: onlar da yazılır.
+  const ENDED = ['SUCCEEDED', 'FAILED', 'ABORTED', 'TIMED-OUT'];
+  if (!ENDED.includes(status)) return NextResponse.json({ waiting: status, runId }, { status: 409 });
+  if (!datasetId) {
     await supabase.from('apify_runs').update({
-      status: 'failed', finished_at: new Date().toISOString(), note: `Apify: ${status}`,
+      status: 'failed', finished_at: new Date().toISOString(), note: `Apify: ${status}, sonuç yok`,
       cost_usd: Number.isFinite(costUsd) ? costUsd : null,
     }).eq('run_id', runId);
     return NextResponse.json({ failed: status, runId });
   }
-  if (status !== 'SUCCEEDED' || !datasetId) return NextResponse.json({ waiting: status, runId }, { status: 409 });
+  const partialNote = status === 'SUCCEEDED' ? null : `Apify: ${status}; yarıda kalan run'ın sonuçları yazıldı`;
 
   // Bu mağazanın linkli fiyat satırları: link → ürün
   const byKey = new Map<string, { product_id: string; product_url: string }>();
@@ -151,12 +154,12 @@ export async function GET(request: Request) {
 
   await supabase.from('apify_runs').update({
     ...stats, next_offset: offset, status: 'done', finished_at: new Date().toISOString(),
-    cost_usd: Number.isFinite(costUsd) ? costUsd : null,
+    cost_usd: Number.isFinite(costUsd) ? costUsd : null, note: partialNote,
   }).eq('run_id', runId);
   await supabase.from('feed_sync_logs').insert({
     vendor_id: vendorId,
     status: stats.updated > 0 ? 'success' : 'error',
-    error_details: `Apify tazeleme: ${stats.items} sonuç, ${stats.updated} fiyat, ${stats.ratings} puan, ${stats.unmatched} eşleşmeyen link`,
+    error_details: `${partialNote ? partialNote + '. ' : ''}Apify tazeleme: ${stats.items} sonuç, ${stats.updated} fiyat, ${stats.ratings} puan, ${stats.unmatched} eşleşmeyen link`,
     items_processed: stats.updated,
     items_rejected: stats.rejected + stats.unmatched,
   });

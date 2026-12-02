@@ -14,6 +14,8 @@ export const fetchCache = 'force-no-store';
 export const maxDuration = 60;
 
 const APIFY = 'https://api.apify.com/v2';
+const RUN_TIMEOUT_SECS = 3 * 3600;
+const RUN_MEMORY_MB = 4096; // ücretsiz planın 8 GB'ı iki run'a yeter
 
 /** Her sonucu (atlandı, bütçe, hata, başlatıldı) kayda yazar: sessiz kalan tur olmasın. */
 async function logOutcome(status: 'success' | 'error' | 'skipped', details: unknown) {
@@ -86,7 +88,8 @@ export async function GET(request: Request) {
     if (!urls.length) continue;
     const mp = MARKETPLACES[Number(vid)];
     const webhooks = Buffer.from(JSON.stringify([{
-      eventTypes: ['ACTOR.RUN.SUCCEEDED'],
+      // Yarıda kalan run'ların sonuçları da işlenir (bellek / süre sınırı)
+      eventTypes: ['ACTOR.RUN.SUCCEEDED', 'ACTOR.RUN.FAILED', 'ACTOR.RUN.TIMED_OUT', 'ACTOR.RUN.ABORTED'],
       requestUrl: `${origin}/api/apify/webhook?vendor=${vid}`,
       headersTemplate: JSON.stringify({ Authorization: `Bearer ${hookSecret}` }),
     }])).toString('base64');
@@ -95,7 +98,8 @@ export async function GET(request: Request) {
       : { startUrls: urls, limit: urls.length, enrich_data: false, get_reviews: false, get_qna: false };
     const maxCharge = Math.max(1, Math.ceil(urls.length * mp.costPerItemUsd * 1.5));
     const res = await fetch(
-      `${APIFY}/acts/${mp.actor}/runs?maxItems=${urls.length}&maxTotalChargeUsd=${maxCharge}&webhooks=${encodeURIComponent(webhooks)}`,
+      // İlk denemede Trendyol 1 saatlik varsayılan süreye, Hepsiburada belleğe takıldı (~10 link/dk): 3 saat, 4 GB
+      `${APIFY}/acts/${mp.actor}/runs?maxItems=${urls.length}&maxTotalChargeUsd=${maxCharge}&timeout=${RUN_TIMEOUT_SECS}&memory=${RUN_MEMORY_MB}&webhooks=${encodeURIComponent(webhooks)}`,
       { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify(input) }
     );
     const j = await res.json().catch(() => null);
