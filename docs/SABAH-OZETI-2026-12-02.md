@@ -55,3 +55,9 @@ Son 30 günde güncellenmiş fiyat **0** (veri hattı 1 Kasım'dan beri kapalı)
 - Muhtemel sebepler: Vercel'de `CRON_SECRET` yanlış/eksik (rota 401 döner) ya da cron Vercel panelinde kapalı.
   Vercel'e giriş yapamadığım için bakamadım. **Vercel → Proje → Settings → Cron Jobs** sayfasında cron'ların açık olduğunu
   ve son çalışma sonucunu kontrol et; `CRON_SECRET` ortam değişkeninin tanımlı olduğuna bak.
+
+### Güncelleme (sabah): cron düzeldi
+- Sebep: Vercel'de `CRON_SECRET` tanımlı değildi, cron her gece "yetkisiz" deyip 0,3 sn'de dönüyordu. Eklendi, yeniden yayınlandı.
+- Civil elle başlatıldı ve çalışıyor: bugün 595 Civil fiyatı güncellendi/eklendi.
+- Civil 10.000 ürünlük; artık aynı gece 8 tura kadar kaldığı yerden devam ediyor (~600 ürün/gece, Shopify'a tek tek, yavaş).
+- Ayrıca düzeltildi: Next.js önbelleği yüzünden her tur aynı yerden başlıyordu.
