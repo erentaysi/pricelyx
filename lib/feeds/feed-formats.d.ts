@@ -9,6 +9,10 @@ export interface FeedItem {
   inStock: boolean;
   image: string | null;
   handle?: string;
+  /** Ortaklık (affiliate) takip linki; varsa "Mağazaya git" bunu kullanır, url temiz mağaza linkidir. */
+  affiliateUrl?: string | null;
+  /** Varyant grubu (g:item_group_id): beden/renk satırlarını tek ürüne indirmek için. */
+  groupId?: string | null;
 }
 export interface FeedFormat {
   name: string;

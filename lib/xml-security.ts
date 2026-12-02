@@ -123,6 +123,30 @@ export async function fetchSecureXml(urlStr: string, redirectCount = 0): Promise
   return new TextDecoder('utf-8').decode(chunksAll);
 }
 
+/**
+ * Büyük feed'ler için: aynı SSRF ve yönlendirme denetimiyle bağlantıyı açar, gövdeyi akış olarak döndürür
+ * (boyutu okuyucu sınırlar; gzip'li yanıtı fetch kendisi açar).
+ */
+export async function openSecureStream(urlStr: string, timeoutMs: number, redirectCount = 0): Promise<ReadableStream<Uint8Array>> {
+  if (redirectCount > MAX_REDIRECTS) throw new Error('Too many redirects');
+  if (!(await isSafeUrl(urlStr))) {
+    throw new Error('SSRF Koruması: Güvenli olmayan hedef URL veya IP adresine erişim engellendi.');
+  }
+  const response = await fetch(urlStr, {
+    redirect: 'manual',
+    signal: AbortSignal.timeout(Math.max(5_000, timeoutMs)),
+    headers: { 'User-Agent': 'PiintiBot/1.0 (+https://piinti.com)' },
+  });
+  if (response.status >= 300 && response.status < 400) {
+    const location = response.headers.get('location');
+    if (!location) throw new Error('Redirect hedefi (Location) bulunamadı.');
+    return openSecureStream(new URL(location, urlStr).toString(), timeoutMs, redirectCount + 1);
+  }
+  if (!response.ok) throw Object.assign(new Error(`HTTP Hatası: ${response.status} ${response.statusText}`), { status: response.status });
+  if (!response.body) throw new Error('Response body okunamadı.');
+  return response.body;
+}
+
 // Güvenli XML Parse İşlemi (XXE Koruması)
 export function parseSecureXml(xmlContent: string): any {
   // fast-xml-parser doğası gereği XXE entity resolution yapmaz

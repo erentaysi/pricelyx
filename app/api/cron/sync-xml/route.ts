@@ -69,8 +69,8 @@ async function startNextShopify(request: Request, authHeader: string, afterId: n
     .from('vendors')
     .select('id')
     .eq('status', 'approved')
-    .in('source_type', ['shopify', 'sitemap']) // tek tek, sırayla okunan mağazalar
-    .not('store_url', 'is', null)
+    // tek tek ya da çok turda okunan mağazalar: Shopify, sitemap ve büyük (max_rounds tanımlı) XML feed'leri
+    .or('source_type.in.(shopify,sitemap),and(source_type.eq.xml,max_rounds.not.is.null)')
     .gt('id', afterId)
     .order('id');
   const data = (all || []).filter((v) => v.id % LANES === lane).slice(0, 1);
@@ -98,6 +98,7 @@ async function dispatch(request: Request, authHeader: string) {
     .select('id, name')
     .eq('status', 'approved')
     .eq('source_type', 'xml')
+    .is('max_rounds', null) // büyük feed'ler şeritlerde, turlu çalışır
     .not('xml_feed_url', 'is', null);
   if (error || !vendors) return NextResponse.json({ error: 'Satıcılar çekilemedi.' }, { status: 500 });
 

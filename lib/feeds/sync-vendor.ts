@@ -1,7 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { upsertPriceAndHistory, parsePrice } from '@/lib/matching/price-writer';
 import { matchOrCreateProduct, findMatchingProduct, cleanBarcode, fingerprint, type BrandRow } from '@/lib/matching/product-matching';
-import { fetchSecureText, sanitizeText } from '@/lib/xml-security';
+import { fetchSecureText, openSecureStream, sanitizeText } from '@/lib/xml-security';
+import { readGoogleFeedStream } from '@/lib/feeds/feed-stream';
 import {
   parseFeedXml,
   extractFeedItems,
@@ -202,6 +203,29 @@ async function sitemapProduct(item: FeedItem, delayMs: number): Promise<FeedItem
   }
 }
 
+// Büyük feed (affiliate ağı, max_rounds tanımlı XML mağazası): günde bir kez akışla indirilir, varyantlar indirgenir,
+// feed_cache'e yazılır; aynı geceki diğer turlar indirmeden önbellekten devam eder.
+const FEED_CACHE_HOURS = 20;
+const LARGE_FEED_CONCURRENCY = 10;
+
+async function cachedLargeFeed(supabase: SupabaseClient, vendor: VendorRow, deadline: number): Promise<FeedItem[]> {
+  const { data: cache } = await supabase.from('feed_cache').select('fetched_at, items').eq('vendor_id', vendor.id).maybeSingle();
+  if (cache && Date.now() - Date.parse(cache.fetched_at) < FEED_CACHE_HOURS * 3_600_000 && Array.isArray(cache.items)) {
+    return cache.items as FeedItem[];
+  }
+  // Affiliate feed linki kişisel anahtar içerir: herkese açık vendors tablosunda değil, vendor_private'ta durur.
+  const { data: priv } = await supabase.from('vendor_private').select('feed_url').eq('vendor_id', vendor.id).maybeSingle();
+  const feedUrl = priv?.feed_url || vendor.xml_feed_url;
+  if (!feedUrl) throw new Error('XML linki tanımlı değil.');
+  const downloadDeadline = deadline - 20_000; // önbelleğe yazmaya pay
+  const body = await openSecureStream(feedUrl, downloadDeadline - Date.now());
+  const { rows, items } = await readGoogleFeedStream(body, { deadline: downloadDeadline });
+  if (!items.length) throw new Error(`Feed içinde ürün bulunamadı (${rows} satır).`);
+  const { error } = await supabase.from('feed_cache').upsert({ vendor_id: vendor.id, fetched_at: new Date().toISOString(), rows, items });
+  if (error) throw new Error(`Feed önbelleğe yazılamadı: ${error.message}`);
+  return items;
+}
+
 export async function loadVendorItems(vendor: VendorRow, deadline: number, supabase?: SupabaseClient): Promise<{ format: string | null; items: FeedItem[] }> {
   if (vendor.source_type === 'sitemap') {
     if (!vendor.store_url) throw new Error('Sitemap adresi tanımlı değil.');
@@ -219,6 +243,7 @@ export async function loadVendorItems(vendor: VendorRow, deadline: number, supab
     if (!vendor.store_url) throw new Error('Shopify mağaza adresi tanımlı değil.');
     return { format: 'shopify', items: await loadShopifyItems(vendor.store_url, deadline) };
   }
+  if (vendor.max_rounds != null && supabase) return { format: 'google_shopping', items: await cachedLargeFeed(supabase, vendor, deadline) };
   if (!vendor.xml_feed_url) throw new Error('XML linki tanımlı değil.');
   const { format, items } = extractFeedItems(parseFeedXml(await fetchSecureText(vendor.xml_feed_url)));
   if (!format) throw new Error('Feed biçimi tanınmadı (desteklenen: Google Shopping, <products><product>).');
@@ -303,6 +328,8 @@ export async function syncVendor(
       if (productId) {
         result.matched++;
       } else {
+        // Stokta olmayan, sitede henüz olmayan ürün için yeni kayıt açılmaz (karşılaştırmada işe yaramaz)
+        if (!raw.inStock && vendor.source_type === 'xml') { result.processed++; return; }
         let barcode = cleanBarcode(raw.barcode);
         if (!barcode && vendor.source_type === 'shopify') barcode = cleanBarcode(await shopifyBarcode(raw));
         const input = {
@@ -328,12 +355,16 @@ export async function syncVendor(
       const res = await upsertPriceAndHistory(supabase, productId!, vendor.id, price, url, raw.inStock, {
         originalPrice: raw.originalPrice,
         canonicalResolved: !known.has(url),
+        affiliateUrl: raw.affiliateUrl ? sanitizeText(raw.affiliateUrl) : null,
       });
       if (res.success) result.processed++; else result.rejected++;
       if (isSitemap) await markSitemapUrl(supabase, vendor.id, url, queuePriority);
     };
 
-    const concurrency = vendor.source_type === 'shopify' ? 1 : vendor.source_type === 'sitemap' ? sitemapConcurrency : XML_CONCURRENCY;
+    const concurrency = vendor.source_type === 'shopify' ? 1
+      : vendor.source_type === 'sitemap' ? sitemapConcurrency
+      : vendor.max_rounds != null ? LARGE_FEED_CONCURRENCY // büyük feed: yalnız bizim veritabanımıza yük, mağazaya istek yok
+      : XML_CONCURRENCY;
     let rateLimited: RateLimitedError | null = null;
     let i = start;
     for (; i < items.length; i += concurrency) {
