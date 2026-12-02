@@ -48,3 +48,10 @@ Son 30 günde güncellenmiş fiyat **0** (veri hattı 1 Kasım'dan beri kapalı)
 5. **Amazon PA-API:** Gerçek anahtar varsa Vercel'e `AMAZON_ACCESS_KEY` / `AMAZON_SECRET_KEY` gir.
 6. **Kopya/test mağaza kayıtları:** n11 (#4) ile N11 (#12), Teknomarket/teknomarket2/tecnomarkt/Kanz/testmagazası.
    Fiyatları artık gizli; kayıtları istersen admin panelinden askıya al.
+
+## Civil senkronu (gece kontrolü)
+- 04:00–05:00 arası cron **hiç çalışmadı**: veritabanına cron'dan istek gelmedi, Civil fiyatları güncellenmedi.
+- Son senkron kaydı **15 Temmuz**. Yani Vercel cron'u aylardır tetiklenmiyor (veri hattının kapalı olmasının asıl sebebi bu olabilir).
+- Muhtemel sebepler: Vercel'de `CRON_SECRET` yanlış/eksik (rota 401 döner) ya da cron Vercel panelinde kapalı.
+  Vercel'e giriş yapamadığım için bakamadım. **Vercel → Proje → Settings → Cron Jobs** sayfasında cron'ların açık olduğunu
+  ve son çalışma sonucunu kontrol et; `CRON_SECRET` ortam değişkeninin tanımlı olduğuna bak.
