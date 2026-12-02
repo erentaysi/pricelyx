@@ -20,5 +20,8 @@ export const supabaseAdmin = supabaseServiceKey
         autoRefreshToken: false,
         persistSession: false,
       },
+      // Next.js fetch önbelleği kapalı: servis istemcisi her zaman güncel satırı okumalı
+      // (önbellekten gelen eski vendors.sync_offset yüzünden Shopify senkronu hep aynı yerden başlıyordu).
+      global: { fetch: (input: any, init?: any) => fetch(input, { ...init, cache: 'no-store' }) },
     })
   : supabase; // fallback: key tanımlı değilse eski davranışa düş (kırılma olmasın)

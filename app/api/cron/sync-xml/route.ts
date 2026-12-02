@@ -5,6 +5,7 @@ import { syncVendor, type VendorRow } from '@/lib/feeds/sync-vendor';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
+export const fetchCache = 'force-no-store';
 
 // Bir mağaza için iş süresi: maxDuration'dan pay bırakılır (log + offset yazımı).
 const VENDOR_BUDGET_MS = 250_000;
