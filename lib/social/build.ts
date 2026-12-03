@@ -34,6 +34,7 @@ export type SocialPostRow = {
   slides: Slide[];
   caption: string;
   status: string;
+  video_url?: string | null;
   created_at: string;
 };
 

@@ -25,6 +25,15 @@ export default async function SocialPreview({ params }: { params: { id: string }
             </a>
           ))}
         </div>
+        {post.video_url && (
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 mb-6">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="font-black text-slate-900">Reels videosu</h2>
+              <a href={post.video_url} download className="text-sm font-bold text-blue-600 hover:underline">İndir</a>
+            </div>
+            <video src={post.video_url} controls playsInline preload="metadata" className="w-[270px] h-[480px] rounded-2xl bg-black" />
+          </div>
+        )}
         <div className="bg-white rounded-2xl border border-slate-200 p-5">
           <div className="flex items-center justify-between mb-3">
             <h2 className="font-black text-slate-900">Açıklama metni</h2>

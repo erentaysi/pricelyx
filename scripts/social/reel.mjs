@@ -2,9 +2,10 @@
 /**
  * Günün gönderisinden (social_posts) seslendirmeli, altyazılı dikey video (Reels/TikTok/Shorts) üretir.
  *
- *   node scripts/social/reel.mjs [postId] [--no-render]
+ *   node scripts/social/reel.mjs [postId] [--no-render] [--upload] [--skip-existing]
  *
- * postId verilmezse en son gönderi alınır. Çıktı: social-video/out/<postId>/ (HyperFrames projesi + reel.mp4).
+ * postId verilmezse en son gönderi alınır. --upload: videoyu Storage'a (social/reels/<id>.mp4) yükler ve
+ * social_posts.video_url'e yazar. --skip-existing: gönderinin videosu zaten varsa hiçbir şey yapmaz. Çıktı: social-video/out/<postId>/ (HyperFrames projesi + reel.mp4).
  * Rakamlar gönderi satırından gelir: carousel ile aynı, o sabah mağaza sitelerinden alınan fiyatlar.
  * Ses: Gemini TTS (GEMINI_API_KEY). Ses efektleri: social-video/sfx (Pixabay lisansı).
  * Gerekli ortam değişkenleri: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY
@@ -41,6 +42,8 @@ const need = (k) => {
 
 const args = process.argv.slice(2);
 const noRender = args.includes('--no-render');
+const upload = args.includes('--upload');
+const skipExisting = args.includes('--skip-existing');
 const postIdArg = args.find((a) => /^[0-9a-f-]{36}$/.test(a));
 
 // ---------- veri ----------
@@ -48,7 +51,7 @@ async function loadPost() {
   const url = need('NEXT_PUBLIC_SUPABASE_URL');
   const key = need('SUPABASE_SERVICE_ROLE_KEY');
   const q = postIdArg ? `id=eq.${postIdArg}` : 'order=created_at.desc&limit=1';
-  const res = await fetch(`${url}/rest/v1/social_posts?select=id,post_date,kind,title,slides&${q}`, {
+  const res = await fetch(`${url}/rest/v1/social_posts?select=id,post_date,kind,title,slides,video_url&${q}`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
   });
   if (!res.ok) throw new Error(`social_posts okunamadı: ${res.status}`);
@@ -128,7 +131,7 @@ ${text}`).digest('hex').slice(0, 16);
   const isWav = buf.subarray(0, 4).toString() === 'RIFF';
   const inArgs = isWav ? ['-i', tmp] : ['-f', 's16le', '-ar', '24000', '-ac', '1', '-i', tmp];
   execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...inArgs,
-    '-af', 'atempo=1.1,silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,loudnorm=I=-15:TP=-1.5:LRA=11',
+    '-af', 'atempo=1.1,silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse,loudnorm=I=-16.5:TP=-1.5:LRA=11',
     '-ar', '48000', '-ac', '1', file]);
   fs.unlinkSync(tmp);
   return duration(file);
@@ -291,7 +294,7 @@ function coverScene(id, dur, s, date) {
   // Kare 0 kapak resmidir: başlık ilk karede ekranda; kalanlar hemen ardından gelir.
   const js = `
     tl.fromTo("#${id}-tag", { opacity: 0, x: -40 }, { opacity: 1, x: 0, duration: 0.45, ease: "expo.out" }, 0.15);
-    tl.fromTo(".${id}-w", { color: "#475569" }, { color: "${INK}", duration: 0.3, ease: "power2.out", stagger: 0.09 }, 0.05);
+    tl.fromTo(".${id}-w", { color: "#334155" }, { color: "${INK}", duration: 0.3, ease: "power2.out", stagger: 0.09 }, 0.05);
     tl.fromTo("#${id}-sub", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power4.out" }, 0.55);
     tl.fromTo("#${id}-date", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.4, ease: "expo.out" }, 0.8);
     tl.to("#${id}-stage", { x: -140, opacity: 0, filter: "blur(10px)", duration: 0.22, ease: "power3.in" }, ${(dur - 0.25).toFixed(2)});`;
@@ -396,6 +399,10 @@ function captionsScene(groups, total) {
 // ---------- ana akış ----------
 async function main() {
   const post = await loadPost();
+  if (skipExisting && post.video_url) {
+    console.log(`video zaten var: ${post.video_url}`);
+    return;
+  }
   const outDir = path.join(ROOT, 'social-video', 'out', post.id);
   const assets = path.join(outDir, 'assets');
   fs.rmSync(path.join(outDir, 'compositions'), { recursive: true, force: true });
@@ -482,10 +489,32 @@ ${sfx.join('\n')}
   if (!noRender) {
     const cli = process.env.HYPERFRAMES_CLI; // yerelde skill başlatıcısı; CI'da npx hyperframes
     const cmd = cli ? ['node', [cli, 'render', outDir, '-o', path.join(outDir, 'reel.mp4'), '--quality', 'delivery', '--skill=hyperframes']]
-      : ['npx', ['--yes', 'hyperframes', 'render', outDir, '-o', path.join(outDir, 'reel.mp4'), '--quality', 'delivery']];
+      : ['npx', ['--yes', `hyperframes@${process.env.HYPERFRAMES_VERSION || 'latest'}`, 'render', outDir, '-o', path.join(outDir, 'reel.mp4'), '--quality', 'delivery']];
     execFileSync(cmd[0], cmd[1], { stdio: 'inherit', shell: process.platform === 'win32' && !cli });
     console.log(`video: ${path.join(outDir, 'reel.mp4')}`);
   }
+  if (upload && !noRender) await uploadVideo(post.id, path.join(outDir, 'reel.mp4'));
+}
+
+/** Videoyu Storage'a yükler (herkese açık "social" kovası) ve adresini gönderiye yazar. */
+async function uploadVideo(postId, file) {
+  const url = need('NEXT_PUBLIC_SUPABASE_URL');
+  const key = need('SUPABASE_SERVICE_ROLE_KEY');
+  const objectPath = `reels/${postId}.mp4`;
+  const res = await fetch(`${url}/storage/v1/object/social/${objectPath}`, {
+    method: 'POST',
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'content-type': 'video/mp4', 'x-upsert': 'true', 'cache-control': 'max-age=31536000' },
+    body: fs.readFileSync(file),
+  });
+  if (!res.ok) throw new Error(`video yüklenemedi: ${res.status} ${await res.text()}`);
+  const publicUrl = `${url}/storage/v1/object/public/social/${objectPath}`;
+  const upd = await fetch(`${url}/rest/v1/social_posts?id=eq.${postId}`, {
+    method: 'PATCH',
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'content-type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ video_url: publicUrl }),
+  });
+  if (!upd.ok) throw new Error(`video_url yazılamadı: ${upd.status} ${await upd.text()}`);
+  console.log(`yüklendi: ${publicUrl}`);
 }
 
 main().catch((e) => {
