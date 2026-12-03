@@ -4,6 +4,10 @@ export const HEARTBEAT_DAYS: number;
 export function parsePrice(raw: unknown): number | null;
 export function sanitizeOriginalPrice(original: unknown, price: number): number | null;
 export function shouldRecordHistory(last: { price: number | string; recorded_at: string } | null, price: number, now?: number): boolean;
+export function listingDecision(
+  existing: { price: number | string; product_url: string | null; in_stock: boolean | null; updated_at: string } | null,
+  url: string, price: number, inStock?: boolean, now?: number
+): 'write' | 'switch' | 'skip';
 export function upsertPriceAndHistory(
   supabase: SupabaseClient,
   productId: string,
@@ -12,4 +16,4 @@ export function upsertPriceAndHistory(
   url: string,
   inStock?: boolean,
   opts?: { originalPrice?: unknown; shippingInfo?: string | null; canonicalResolved?: boolean; affiliateUrl?: string | null }
-): Promise<{ success: boolean; productId?: string; isNew?: boolean; historyInserted?: boolean; error?: string }>;
+): Promise<{ success: boolean; productId?: string; isNew?: boolean; historyInserted?: boolean; skipped?: 'variant'; error?: string }>;
