@@ -101,13 +101,33 @@ async function releaseVendor(vendorId: number) {
 }
 
 // Zincirin sonraki adımını başlatır ve başladığını (202) doğrular; olmazsa birkaç kez yeniden dener.
+// Üretimde istek veritabanından (pg_net) gider: Vercel kendini zincirleme çağıran fonksiyonu birkaç adım sonra
+// "sonsuz döngü" sayıp 508 INFINITE_LOOP_DETECTED ile durduruyordu (2026-12-03).
+async function requestViaDb(url: string, authHeader: string): Promise<{ status: number | null; why: string }> {
+  const { data: id, error } = await supabase.rpc('chain_http_get', { url, auth: authHeader });
+  if (error || id == null) return { status: null, why: `pg_net: ${error?.message || 'kimlik yok'}` };
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 2_000));
+    const { data } = await supabase.rpc('chain_http_status', { request_id: id });
+    const row = Array.isArray(data) ? data[0] : null;
+    if (row) return { status: row.status_code ?? null, why: row.status_code ? `HTTP ${row.status_code}` : `pg_net: ${row.error_msg}` };
+  }
+  return { status: null, why: 'pg_net: 80 sn içinde yanıt yok' };
+}
+
+async function requestDirect(url: string, authHeader: string): Promise<{ status: number | null; why: string }> {
+  let failure = '';
+  const res = await fetch(url, { headers: { authorization: authHeader }, signal: AbortSignal.timeout(60_000) })
+    .catch((e) => { failure = String(e?.cause?.code || e?.name || e?.message || e); return null; });
+  if (!res) return { status: null, why: failure };
+  return { status: res.status, why: `HTTP ${res.status} ${(await res.text().catch(() => '')).slice(0, 120)}` };
+}
+
 async function handoff(url: string, authHeader: string): Promise<boolean> {
+  const viaDb = process.env.VERCEL_ENV === 'production';
   for (let attempt = 1; attempt <= 4; attempt++) {
-    let failure = '';
-    const res = await fetch(url, { headers: { authorization: authHeader }, signal: AbortSignal.timeout(60_000) })
-      .catch((e) => { failure = String(e?.cause?.code || e?.name || e?.message || e); return null; });
-    if (res && res.status === 202) return true;
-    const why = res ? `HTTP ${res.status} ${(await res.text().catch(() => '')).slice(0, 120)}` : failure;
+    const { status, why } = viaDb ? await requestViaDb(url, authHeader) : await requestDirect(url, authHeader);
+    if (status === 202) return true;
     await chainLog(Number(new URL(url).searchParams.get('vendor')), `başlatma denemesi ${attempt} olmadı: ${why}`);
     await new Promise((r) => setTimeout(r, attempt * 3_000));
   }
