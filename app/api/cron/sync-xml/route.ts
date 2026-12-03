@@ -58,8 +58,12 @@ export async function GET(request: Request) {
   // şerit gece yarıda kalıyordu (2026-12-03: 4 şeridin hepsi 3-5 adımda durdu).
   const vendorId = Number(vendorParam);
   const round = Number(params.get('round') || '1');
+  // Kilit: bu mağaza zaten çalışıyorsa (tekrar denenen başlatma, çift tıklama) bu kopya hiçbir şey yapmaz ve zinciri sürdürmez.
+  if (!Number.isInteger(vendorId) || !(await claimVendor(vendorId))) {
+    return NextResponse.json({ accepted: true, duplicate: true, vendor: vendorId, round }, { status: 202 });
+  }
   waitUntil((async () => {
-    const { result, maxRounds } = await syncOne(vendorId);
+    const { result, maxRounds } = await syncOne(vendorId).finally(() => releaseVendor(vendorId));
     if (result && result.nextOffset > 0 && result.status !== 'skipped' && round < maxRounds) {
       await continueShopify(request, authHeader, vendorId, round + 1);
     } else {
@@ -69,10 +73,25 @@ export async function GET(request: Request) {
   return NextResponse.json({ accepted: true, vendor: vendorId, round }, { status: 202 });
 }
 
+async function claimVendor(vendorId: number): Promise<boolean> {
+  const now = new Date();
+  const { data } = await supabase
+    .from('vendors')
+    .update({ sync_lock_until: new Date(now.getTime() + 295_000).toISOString() })
+    .eq('id', vendorId)
+    .or(`sync_lock_until.is.null,sync_lock_until.lt.${now.toISOString()}`)
+    .select('id');
+  return !!data?.length;
+}
+
+async function releaseVendor(vendorId: number) {
+  await supabase.from('vendors').update({ sync_lock_until: null }).eq('id', vendorId);
+}
+
 // Zincirin sonraki adımını başlatır ve başladığını (202) doğrular; olmazsa birkaç kez yeniden dener.
 async function handoff(url: string, authHeader: string): Promise<boolean> {
   for (let attempt = 1; attempt <= 4; attempt++) {
-    const res = await fetch(url, { headers: { authorization: authHeader }, signal: AbortSignal.timeout(20_000) }).catch(() => null);
+    const res = await fetch(url, { headers: { authorization: authHeader }, signal: AbortSignal.timeout(60_000) }).catch(() => null);
     if (res && res.status === 202) return true;
     console.error(`[sync-xml] sonraki adım başlamadı (${res ? res.status : 'bağlantı yok'}), deneme ${attempt}: ${url}`);
     await new Promise((r) => setTimeout(r, attempt * 3_000));
