@@ -39,3 +39,7 @@ next-env.d.ts
 
 # Claude Code kişisel izinleri
 .claude/settings.local.json
+
+# sosyal video çıktıları (scripts/social/reel.mjs)
+/social-video/out/
+/social-video/cache/
