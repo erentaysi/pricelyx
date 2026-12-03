@@ -60,16 +60,20 @@ export async function GET(request: Request) {
   const round = Number(params.get('round') || '1');
   // Kilit: bu mağaza zaten çalışıyorsa (tekrar denenen başlatma, çift tıklama) bu kopya hiçbir şey yapmaz ve zinciri sürdürmez.
   if (!Number.isInteger(vendorId) || !(await claimVendor(vendorId))) {
+    await chainLog(vendorId, `kopya adım durduruldu (tur ${round}): mağaza zaten çalışıyor`);
     return NextResponse.json({ accepted: true, duplicate: true, vendor: vendorId, round }, { status: 202 });
   }
+  await chainLog(vendorId, `tur ${round} başladı`);
   waitUntil((async () => {
     const { result, maxRounds } = await syncOne(vendorId).finally(() => releaseVendor(vendorId));
     if (result && result.nextOffset > 0 && result.status !== 'skipped' && round < maxRounds) {
-      await continueShopify(request, authHeader, vendorId, round + 1);
+      const ok = await continueShopify(request, authHeader, vendorId, round + 1);
+      if (!ok) await chainLog(vendorId, `tur ${round + 1} başlatılamadı`);
     } else {
-      await startNextShopify(request, authHeader, vendorId, vendorId % LANES);
+      const next = await startNextShopify(request, authHeader, vendorId, vendorId % LANES);
+      if (next && !next.started) await chainLog(vendorId, `sıradaki mağaza (${next.vendorId}) başlatılamadı`);
     }
-  })().catch((e) => console.error('[sync-xml] zincir adımı hata:', e)));
+  })().catch((e) => chainLog(vendorId, `zincir adımı hata: ${e?.message || e}`)));
   return NextResponse.json({ accepted: true, vendor: vendorId, round }, { status: 202 });
 }
 
@@ -84,6 +88,14 @@ async function claimVendor(vendorId: number): Promise<boolean> {
   return !!data?.length;
 }
 
+// Zincir olayları (kopya, başlatılamayan adım, hata) feed_sync_logs'a: Vercel kayıtlarına bakmadan görülebilsin.
+async function chainLog(vendorId: number, msg: string) {
+  await supabase.from('feed_sync_logs').insert({
+    vendor_id: Number.isInteger(vendorId) ? vendorId : null, status: 'chain', items_processed: 0, items_rejected: 0,
+    error_details: `[zincir] ${msg}`.slice(0, 1000),
+  }).then(() => null, () => null);
+}
+
 async function releaseVendor(vendorId: number) {
   await supabase.from('vendors').update({ sync_lock_until: null }).eq('id', vendorId);
 }
@@ -91,9 +103,12 @@ async function releaseVendor(vendorId: number) {
 // Zincirin sonraki adımını başlatır ve başladığını (202) doğrular; olmazsa birkaç kez yeniden dener.
 async function handoff(url: string, authHeader: string): Promise<boolean> {
   for (let attempt = 1; attempt <= 4; attempt++) {
-    const res = await fetch(url, { headers: { authorization: authHeader }, signal: AbortSignal.timeout(60_000) }).catch(() => null);
+    let failure = '';
+    const res = await fetch(url, { headers: { authorization: authHeader }, signal: AbortSignal.timeout(60_000) })
+      .catch((e) => { failure = String(e?.cause?.code || e?.name || e?.message || e); return null; });
     if (res && res.status === 202) return true;
-    console.error(`[sync-xml] sonraki adım başlamadı (${res ? res.status : 'bağlantı yok'}), deneme ${attempt}: ${url}`);
+    const why = res ? `HTTP ${res.status} ${(await res.text().catch(() => '')).slice(0, 120)}` : failure;
+    await chainLog(Number(new URL(url).searchParams.get('vendor')), `başlatma denemesi ${attempt} olmadı: ${why}`);
     await new Promise((r) => setTimeout(r, attempt * 3_000));
   }
   return false;
@@ -117,7 +132,7 @@ async function startNextShopify(request: Request, authHeader: string, afterId: n
 
 // Aynı mağazanın bir sonraki turunu başlatır (başladığı doğrulanır).
 async function continueShopify(request: Request, authHeader: string, vendorId: number, round: number) {
-  await handoff(`${selfOrigin(request)}/api/cron/sync-xml?vendor=${vendorId}&chain=1&round=${round}`, authHeader);
+  return handoff(`${selfOrigin(request)}/api/cron/sync-xml?vendor=${vendorId}&chain=1&round=${round}`, authHeader);
 }
 
 async function dispatch(request: Request, authHeader: string) {
