@@ -1,5 +1,5 @@
 // Piinti - Türkiye'nin Akıllı Fiyat Karşılaştırma Motoru (Redeploy Trigger)
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Link from 'next/link';
 import Image from 'next/image';
@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import Navbar from './components/Navbar';
 import GoogleAnalytics from './components/GoogleAnalytics';
+import ServiceWorkerRegister from './components/ServiceWorkerRegister';
 import { Suspense } from 'react';
 import { SITE_URL } from '@/lib/routes';
 
@@ -49,12 +50,22 @@ export const metadata: Metadata = {
       'tr-TR': '/',
     },
   },
+  applicationName: 'Piinti',
+  appleWebApp: { capable: true, title: 'Piinti', statusBarStyle: 'default' },
+  icons: { apple: '/icons/apple-touch-icon.png' },
+  formatDetection: { telephone: false },
   verification: {
     google: "5TdZaOAWcRe2uFNBAaQeuJRV9jrGhnu_gPKcj6NtJoc",
   },
   other: {
     'verify-admitad': ['e3ccfa16cb'],
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#ffffff',
+  width: 'device-width',
+  initialScale: 1,
 };
 
 export default function RootLayout({
@@ -68,6 +79,7 @@ export default function RootLayout({
         <Suspense fallback={null}>
           <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_ID || ""} />
         </Suspense>
+        <ServiceWorkerRegister />
         <Navbar />
         <main className="min-h-screen">
           {children}
