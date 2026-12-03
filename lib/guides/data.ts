@@ -1,5 +1,7 @@
 import { cache } from 'react';
-import { supabaseAdmin } from '@/lib/supabase';
+// Anon istemci: ürün sayfaları gibi Next fetch önbelleğiyle çalışır (ISR); servis istemcisi no-store
+// olduğundan statik üretimde "Dynamic server usage" hatası verir.
+import { supabase } from '@/lib/supabase';
 import type { GuideTopic } from './topics';
 
 export type GuideProduct = {
@@ -25,7 +27,7 @@ export const GUIDE_MIN_PRODUCTS = 6;
 export const getGuideProducts = cache(async (topic: GuideTopic): Promise<GuideProduct[] | null> => {
   const results = await Promise.all(
     topic.queries.map((include) =>
-      supabaseAdmin.rpc('topic_products', { p_include: include, p_exclude: topic.exclude, p_limit: GUIDE_LIMIT })
+      supabase.rpc('topic_products', { p_include: include, p_exclude: topic.exclude, p_limit: GUIDE_LIMIT })
     )
   );
   if (results.some((r) => r.error)) {
