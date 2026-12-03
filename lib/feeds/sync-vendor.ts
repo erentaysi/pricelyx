@@ -207,11 +207,18 @@ async function sitemapProduct(item: FeedItem, delayMs: number): Promise<FeedItem
 // feed_cache'e yazılır; aynı geceki diğer turlar indirmeden önbellekten devam eder.
 const FEED_CACHE_HOURS = 20;
 const LARGE_FEED_CONCURRENCY = 10;
+const FEED_CACHE_PART_SIZE = 2_000;
 
 async function cachedLargeFeed(supabase: SupabaseClient, vendor: VendorRow, deadline: number): Promise<FeedItem[]> {
-  const { data: cache } = await supabase.from('feed_cache').select('fetched_at, items').eq('vendor_id', vendor.id).maybeSingle();
-  if (cache && Date.now() - Date.parse(cache.fetched_at) < FEED_CACHE_HOURS * 3_600_000 && Array.isArray(cache.items)) {
-    return cache.items as FeedItem[];
+  const { data: cache } = await supabase.from('feed_cache').select('fetched_at, parts').eq('vendor_id', vendor.id).maybeSingle();
+  if (cache && cache.parts && Date.now() - Date.parse(cache.fetched_at) < FEED_CACHE_HOURS * 3_600_000) {
+    const cached: FeedItem[] = [];
+    for (let p = 0; p < cache.parts; p++) {
+      const { data: part } = await supabase.from('feed_cache_parts').select('items').eq('vendor_id', vendor.id).eq('part', p).maybeSingle();
+      if (!part || !Array.isArray(part.items)) { cached.length = 0; break; }
+      cached.push(...(part.items as FeedItem[]));
+    }
+    if (cached.length) return cached;
   }
   // Affiliate feed linki kişisel anahtar içerir: herkese açık vendors tablosunda değil, vendor_private'ta durur.
   const { data: priv } = await supabase.from('vendor_private').select('feed_url').eq('vendor_id', vendor.id).maybeSingle();
@@ -221,8 +228,20 @@ async function cachedLargeFeed(supabase: SupabaseClient, vendor: VendorRow, dead
   const body = await openSecureStream(feedUrl, downloadDeadline - Date.now());
   const { rows, items } = await readGoogleFeedStream(body, { deadline: downloadDeadline });
   if (!items.length) throw new Error(`Feed içinde ürün bulunamadı (${rows} satır).`);
-  const { error } = await supabase.from('feed_cache').upsert({ vendor_id: vendor.id, fetched_at: new Date().toISOString(), rows, items });
-  if (error) throw new Error(`Feed önbelleğe yazılamadı: ${error.message}`);
+  // Parça parça yazılır: tek satırda büyük feed (Sporthink) veritabanının 8 sn sorgu sınırına takılıyordu.
+  // Yazılamazsa bu tur yine eldeki ürünlerle devam eder; sonraki tur feed'i yeniden indirir.
+  const parts = Math.ceil(items.length / FEED_CACHE_PART_SIZE);
+  let cacheError = '';
+  await supabase.from('feed_cache').upsert({ vendor_id: vendor.id, fetched_at: new Date().toISOString(), rows, items: [], parts: 0 });
+  await supabase.from('feed_cache_parts').delete().eq('vendor_id', vendor.id);
+  for (let p = 0; p < parts && !cacheError; p++) {
+    const { error } = await supabase.from('feed_cache_parts').insert({
+      vendor_id: vendor.id, part: p, items: items.slice(p * FEED_CACHE_PART_SIZE, (p + 1) * FEED_CACHE_PART_SIZE),
+    });
+    if (error) cacheError = error.message;
+  }
+  if (!cacheError) await supabase.from('feed_cache').update({ parts }).eq('vendor_id', vendor.id);
+  else console.error(`Feed önbelleğe yazılamadı (${vendor.name}): ${cacheError}`);
   return items;
 }
 
