@@ -1,6 +1,8 @@
 import React from 'react';
 import Image from 'next/image';
 import { Store, Truck, Zap } from 'lucide-react';
+import OutboundLink from '@/app/components/OutboundLink';
+import { buildOutboundLink } from '@/lib/affiliate';
 
 interface StoreListViewProps {
   productId: string;
@@ -119,11 +121,11 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
                   {trPrice(storeConfig.price)}
                 </span>
                 {storeConfig.product_url && storeConfig.product_url.startsWith('http') ? (
-                  <a
-                    href={`/git/${productId}?vendor=${storeConfig.vendor_id || storeConfig.vendors?.id}`}
-                    target="_blank"
-                    // Mağaza (affiliate) linki: Google kuralı gereği sponsored + nofollow
-                    rel="sponsored nofollow noopener noreferrer"
+                  <OutboundLink
+                    href={buildOutboundLink(store?.name || '', storeConfig.product_url, { productAffiliateUrl: storeConfig.affiliate_url }).url}
+                    // Fiyat satırı birleşmiş bir kopya üründe olabilir: istatistik o ürünle eşleşsin
+                    productId={storeConfig.product_id || productId}
+                    vendorId={storeConfig.vendor_id || storeConfig.vendors?.id}
                     className={`text-xs font-black px-8 py-4 rounded-xl transition-all duration-300 shadow-xl shadow-slate-900/10 w-full md:w-auto text-center uppercase tracking-widest ${
                       isStale
                         ? 'bg-slate-700 hover:bg-slate-900 text-white'
@@ -131,7 +133,7 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
                     }`}
                   >
                     Mağazaya İlerle
-                  </a>
+                  </OutboundLink>
                 ) : (
                   <span className="text-xs font-black bg-slate-200 text-slate-400 px-8 py-4 rounded-xl w-full md:w-auto text-center uppercase tracking-widest cursor-not-allowed">
                     Fiyat Takibinde

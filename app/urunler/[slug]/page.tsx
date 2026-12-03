@@ -10,6 +10,8 @@ const PriceAlertModal = dynamic(() => import('@/app/components/PriceAlertModal')
 import ReviewSummary from '@/app/components/ReviewSummary';
 import PriceBadges from '@/app/components/PriceBadges';
 import StoreListView from '@/app/components/StoreListView';
+import OutboundLink from '@/app/components/OutboundLink';
+import { buildOutboundLink } from '@/lib/affiliate';
 import FavoriteButton from '@/app/components/FavoriteButton';
 import AiCoachWidget from '@/app/components/AiCoachWidget';
 import ScoreWidget from '@/app/components/ScoreWidget';
@@ -121,7 +123,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   const { data: familyPrices, error: familyPricesError } = await supabase
     .from('product_prices')
     .select(`
-      price, original_price, shipping_info, product_url, in_stock, vendor_id, last_updated_at, updated_at,
+      price, original_price, shipping_info, product_url, affiliate_url, product_id, in_stock, vendor_id, last_updated_at, updated_at,
       vendors (id, name, logo, color)
     `)
     .in('product_id', familyIds)
@@ -435,9 +437,14 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                   <PriceAlertModal productId={product.id} productTitle={product.title} currentPrice={lowestPrice} />
                 )}
                 {bestStorePrice && bestStorePrice.product_url && bestStorePrice.product_url.startsWith('http') && (
-                  <a href={`/git/${product.id}?vendor=${bestStorePrice.vendor_id || bestStorePrice.vendors?.id}`} target="_blank" rel="sponsored nofollow noopener noreferrer" className="bg-white hover:bg-slate-100 text-slate-900 font-black h-14 px-10 rounded-2xl shadow-xl transition-all duration-300 hover:-translate-y-1 w-full sm:w-auto flex items-center justify-center gap-3 group">
+                  <OutboundLink
+                    href={buildOutboundLink(bestStorePrice.vendors?.name || '', bestStorePrice.product_url, { productAffiliateUrl: bestStorePrice.affiliate_url }).url}
+                    productId={bestStorePrice.product_id || product.id}
+                    vendorId={bestStorePrice.vendor_id || bestStorePrice.vendors?.id}
+                    className="bg-white hover:bg-slate-100 text-slate-900 font-black h-14 px-10 rounded-2xl shadow-xl transition-all duration-300 hover:-translate-y-1 w-full sm:w-auto flex items-center justify-center gap-3 group"
+                  >
                     Mağazaya İlerle <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                  </a>
+                  </OutboundLink>
                 )}
               </div>
             </div>
