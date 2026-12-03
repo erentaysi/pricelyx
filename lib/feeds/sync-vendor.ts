@@ -348,7 +348,7 @@ export async function syncVendor(
         result.matched++;
         // Sayfadan barkod artık okunabiliyor (2026-12-03): önce barkodsuz açılmış ürün, aynı barkodlu ürünle birleşir.
         if (isSitemap && !dryRun && raw.barcode) {
-          const r = await attachBarcode(supabase, productId, raw.barcode);
+          const r = await attachBarcode(supabase, productId, raw.barcode, vendor.id);
           if (r === 'linked') queuePriority = 2;
         }
       } else {
