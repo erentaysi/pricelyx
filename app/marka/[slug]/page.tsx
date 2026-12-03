@@ -7,6 +7,8 @@ import { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
 
+const BRAND_MIN_LIVE = 3; // app/brands-sitemap.xml ile aynı eşik
+
 export const revalidate = 3600;
 
 type Props = {
@@ -41,13 +43,18 @@ const getBrandPageData = cache(async (slug: string) => {
 
   // Zayıf İçerik Koruması
   if (!products || products.length === 0) return null;
-  return { brand, products };
+  // Son 30 günde okunmuş, linkli fiyatı olan ürün sayısı: 3'ün altı noindex (site haritası da aynı kuralı kullanır)
+  const since = Date.now() - 30 * 86_400_000;
+  const liveCount = products.filter((p: any) =>
+    (p.product_prices || []).some((pp: any) => new Date(pp.updated_at || pp.last_updated_at || 0).getTime() > since)
+  ).length;
+  return { brand, products, liveCount };
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const pageData = await getBrandPageData(params.slug);
   if (!pageData) notFound();
-  const { brand } = pageData;
+  const { brand, liveCount } = pageData;
 
   const title = `${brand.name} Ürünleri, Fiyatları ve Kampanyaları`;
   const description = routes.seoContent.getBrandDescription(brand.name);
@@ -57,6 +64,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description,
     alternates: { canonical },
+    ...(liveCount < BRAND_MIN_LIVE ? { robots: { index: false, follow: true } } : {}),
     openGraph: { title, description, url: canonical, type: 'website' },
     twitter: { card: 'summary_large_image', title, description }
   };

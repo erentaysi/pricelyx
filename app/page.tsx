@@ -25,6 +25,9 @@ import { FeatureFlags } from '@/lib/feature-flags';
 
 export const revalidate = 3600; // 1 saatlik ISR caching
 
+// Ana sayfanın tek adresi (?source=pwa, utm vb. parametreli sürümler buna toplanır)
+export const metadata = { alternates: { canonical: routes.homeCanonical(), languages: { 'tr-TR': '/' } } };
+
 export default async function Home() {
   // Tüm sorguları aynı anda başlat (Promise.all) ile TTFB süresini kısaltıyoruz
   const [
