@@ -353,7 +353,9 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
     <main className="min-h-screen pb-16 bg-gray-50">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify([productLd, breadcrumbLd, faqLd]).replace(/</g, '\\u003c') }}
+        // Product yalnız teklif ya da doğrulanmış puan varken verilir: ikisi de yoksa Google "offers, review veya
+        // aggregateRating eksik" hatası sayıyor (Search Console Ürün snippet'leri uyarıları, Eylül-Aralık 2026).
+        dangerouslySetInnerHTML={{ __html: JSON.stringify([...(productLd.offers || productLd.aggregateRating ? [productLd] : []), breadcrumbLd, faqLd]).replace(/</g, '\\u003c') }}
       />
       <div className="bg-white border-b border-slate-100 py-6 sticky top-0 z-40 shadow-sm backdrop-blur-md bg-white/90">
         <div className="max-w-7xl mx-auto px-6">
