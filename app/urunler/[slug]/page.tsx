@@ -61,9 +61,8 @@ async function redirectToCanonical(canonicalId: string | null | undefined) {
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const { data: product } = await supabase
     .from('products')
-    .select('title, canonical_id, categories(name), brands(name), image_url, product_prices(price)')
+    .select('id, title, canonical_id, categories(name), brands(name), image_url')
     .eq('slug', params.slug)
-    .neq('product_prices.product_url', '')
     .single();
 
   // Gövde akışa başlamadan 404 status'u verilsin (soft 404 önlemi, bkz. kategori/[slug]).
@@ -76,8 +75,26 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const brandObj: any = Array.isArray(product.brands) ? product.brands[0] : product.brands;
   const brandName = brandObj?.name || '';
 
+  // Açıklama sayfadaki gerçek veriden: hangi mağazalar, en düşük güncel fiyat. (Eskiden her üründe "Trendyol, Amazon ve
+  // Hepsiburada" yazıyordu; o mağazalarda olmayan ürünlerde yanlış bilgiydi.) Kopya (birleşmiş) ürünlerin fiyatları da sayılır.
+  const { data: family } = await supabase.from('products').select('id').eq('canonical_id', product.id);
+  const familyIds = [product.id, ...(family || []).map((f: any) => f.id)];
+  const freshSince = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const { data: offers } = await supabase
+    .from('product_prices')
+    .select('price, vendors(name)')
+    .in('product_id', familyIds)
+    .neq('product_url', '')
+    .gte('updated_at', freshSince);
+  const storeNames = Array.from(new Set((offers || []).map((o: any) => (Array.isArray(o.vendors) ? o.vendors[0]?.name : o.vendors?.name)).filter(Boolean))) as string[];
+  const prices = (offers || []).map((o: any) => Number(o.price)).filter((p) => p > 0);
+  const lowest = prices.length ? new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(Math.round(Math.min(...prices))) : null;
+  const named = brandName && !product.title.toLowerCase().startsWith(brandName.toLowerCase()) ? `${brandName} ${product.title}` : product.title;
+
   const title = `${product.title} Fiyatları | En Uygun Fiyat`;
-  const description = `${brandName} ${product.title} ürününün en ucuz fiyatını bulun, fiyat geçmişini inceleyin. Trendyol, Amazon ve Hepsiburada fiyatlarını karşılaştırın.`;
+  const description = lowest
+    ? `${named}: ${storeNames.length > 1 ? `${storeNames.length} mağazada` : storeNames[0] || 'mağazada'} en düşük fiyat ${lowest} TL. ${storeNames.length > 1 ? `${storeNames.slice(0, 4).join(', ')} fiyatlarını karşılaştırın,` : 'Güncel fiyatı ve'} fiyat geçmişini inceleyin.`
+    : `${named} fiyat geçmişi ve mağaza fiyatları. Ürünün güncel fiyatı geldiğinde burada karşılaştırabilirsiniz.`;
   const canonicalPath = routes.product(params.slug); // generateSeoMetadata SITE_URL ekler: tam URL verilirse çift domain oluşur
 
   return generateSeoMetadata({
