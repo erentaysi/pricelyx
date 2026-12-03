@@ -6,6 +6,7 @@ import { SITE_URL, routes } from '@/lib/routes';
 import { supabase } from '@/lib/supabase';
 import { getListedBlogs, blogUrl, jsonLd, plainExcerpt, BLOG_FALLBACK_IMAGE, PUBLISHER_LOGO } from './_lib/data';
 import { TOPICS } from './_lib/links';
+import { GUIDE_TOPICS } from '@/lib/guides/topics';
 
 export const revalidate = 3600; // ISR: yeni yazılar en geç 1 saatte görünür
 
@@ -87,6 +88,20 @@ export default async function BlogIndexPage() {
             ))}
           </div>
         )}
+
+        <section aria-label="Fiyat rehberleri" className="bg-white rounded-3xl border border-slate-100 p-6 md:p-8 mb-16">
+          <div className="flex items-center justify-between gap-4 mb-4">
+            <h2 className="text-2xl font-black text-slate-900">Güncel fiyat rehberleri</h2>
+            <Link href="/en-ucuz" className="text-sm font-bold text-primary inline-flex items-center gap-1">Tümü <ArrowRight className="w-4 h-4" /></Link>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {GUIDE_TOPICS.map((t) => (
+              <Link key={t.slug} href={`/en-ucuz/${t.slug}`} className="px-4 py-2 rounded-full bg-slate-50 border border-slate-200 text-sm font-bold text-slate-700 hover:border-primary hover:text-primary transition-colors">
+                En ucuz {t.name.toLocaleLowerCase('tr-TR')}
+              </Link>
+            ))}
+          </div>
+        </section>
 
         {/* Blog Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">

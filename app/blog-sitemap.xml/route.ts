@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { SITE_URL } from '@/lib/routes';
 import { getListedBlogs } from '@/app/blog/_lib/data';
+import { GUIDE_TOPICS } from '@/lib/guides/topics';
+import { getGuideProducts, GUIDE_MIN_PRODUCTS } from '@/lib/guides/data';
 
 export const revalidate = 3600;
 
@@ -23,11 +25,27 @@ export async function GET() {
   </url>`;
   }).join('');
 
+  // Fiyat rehberleri: yalnızca Google'a açık olanlar (yeterli ürünü olanlar).
+  const guides = await Promise.all(GUIDE_TOPICS.map(async (t) => ({ t, p: await getGuideProducts(t) })));
+  const guideUrls = guides
+    .filter(({ p }) => p && p.length >= GUIDE_MIN_PRODUCTS)
+    .map(({ t, p }) => {
+      const last = p!.reduce<string | null>((m, x) => (x.last_update && (!m || x.last_update > m) ? x.last_update : m), null);
+      return `
+  <url>
+    <loc>${baseUrl}/en-ucuz/${t.slug}</loc>${last ? `
+    <lastmod>${new Date(last).toISOString()}</lastmod>` : ''}
+  </url>`;
+    }).join('');
+
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>${baseUrl}/blog</loc>${latest ? `\n    <lastmod>${new Date(latest).toISOString()}</lastmod>` : ''}
-  </url>${blogUrls}
+  </url>
+  <url>
+    <loc>${baseUrl}/en-ucuz</loc>
+  </url>${guideUrls}${blogUrls}
 </urlset>`;
 
   return new NextResponse(xml, {
