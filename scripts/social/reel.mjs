@@ -35,9 +35,14 @@ if (fs.existsSync(envFile)) {
     if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^"|"$/g, '');
   }
 }
+// GitHub secret'ına yapıştırırken kalan boşluk, satır sonu ya da tırnaklar atılır.
 const need = (k) => {
-  if (!process.env[k]) throw new Error(`${k} tanımlı değil`);
-  return process.env[k];
+  const v = (process.env[k] || '').trim().replace(/^["']|["']$/g, '').trim();
+  if (!v) throw new Error(`${k} tanımlı değil`);
+  if (k.endsWith('_URL') && !/^https:\/\/[a-z0-9.-]+$/i.test(v.replace(/\/+$/, ''))) {
+    throw new Error(`${k} geçerli bir https adresi değil (uzunluk ${v.length})`);
+  }
+  return k.endsWith('_URL') ? v.replace(/\/+$/, '') : v;
 };
 
 const args = process.argv.slice(2);
@@ -54,7 +59,7 @@ async function loadPost() {
   const res = await fetch(`${url}/rest/v1/social_posts?select=id,post_date,kind,title,slides,video_url&${q}`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
   });
-  if (!res.ok) throw new Error(`social_posts okunamadı: ${res.status}`);
+  if (!res.ok) throw new Error(`social_posts okunamadı: ${res.status} ${(await res.text()).slice(0, 200)}`);
   const [post] = await res.json();
   if (!post) throw new Error('gönderi bulunamadı');
   return post;
