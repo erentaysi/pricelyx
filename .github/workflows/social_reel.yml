@@ -29,7 +29,8 @@ jobs:
           node-version: '22'
 
       - name: Install ffmpeg
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+        timeout-minutes: 6
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
 
       - name: Prepare Chrome for rendering
         run: npx --yes hyperframes@0.9.106 browser ensure
