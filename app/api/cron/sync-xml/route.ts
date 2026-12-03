@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { waitUntil } from '@vercel/functions';
 import { selfOrigin } from '@/lib/routes';
 // RLS sonrası product_prices/price_history'ye yalnız service role yazabilir.
 import { supabaseAdmin as supabase } from '@/lib/supabase';
@@ -9,7 +10,7 @@ export const maxDuration = 300;
 export const fetchCache = 'force-no-store';
 
 // Bir mağaza için iş süresi: maxDuration'dan pay bırakılır (log + offset yazımı).
-const VENDOR_BUDGET_MS = 250_000;
+const VENDOR_BUDGET_MS = 240_000;
 // Büyük Shopify/sitemap kataloğu tek turda bitmez: aynı gece aynı mağaza en fazla bu kadar tur kaldığı yerden devam eder
 // (mağazanın max_rounds değeri varsa o).
 const MAX_SHOPIFY_ROUNDS = 8;
@@ -50,21 +51,37 @@ export async function GET(request: Request) {
   const vendorParam = params.get('vendor');
   if (!vendorParam) return dispatch(request, authHeader);
 
-  const { response, result, maxRounds } = await syncOne(Number(vendorParam));
-  if (params.get('chain') === '1') {
-    const round = Number(params.get('round') || '1');
+  if (params.get('chain') !== '1') return (await syncOne(Number(vendorParam))).response;
+
+  // Zincir adımı: hemen 202 döner (çağıran adımın başladığını bilir), iş arka planda kendi süre sınırıyla sürer
+  // ve bitince sıradakini başlatır. Eskiden çağıran 3 sn sonra bağlantıyı bırakıyordu; bazı adımlar hiç başlamıyor,
+  // şerit gece yarıda kalıyordu (2026-12-03: 4 şeridin hepsi 3-5 adımda durdu).
+  const vendorId = Number(vendorParam);
+  const round = Number(params.get('round') || '1');
+  waitUntil((async () => {
+    const { result, maxRounds } = await syncOne(vendorId);
     if (result && result.nextOffset > 0 && result.status !== 'skipped' && round < maxRounds) {
-      await continueShopify(request, authHeader, Number(vendorParam), round + 1);
+      await continueShopify(request, authHeader, vendorId, round + 1);
     } else {
-      await startNextShopify(request, authHeader, Number(vendorParam), Number(vendorParam) % LANES);
+      await startNextShopify(request, authHeader, vendorId, vendorId % LANES);
     }
-  }
-  return response;
+  })().catch((e) => console.error('[sync-xml] zincir adımı hata:', e)));
+  return NextResponse.json({ accepted: true, vendor: vendorId, round }, { status: 202 });
 }
 
-// Sıradaki Shopify mağazasını başlatır. wait=false: cevabı beklenmez (o istek kendi süre sınırıyla ayrı çalışır).
-// wait=true: dağıtıcı ilk mağazayı sonuna kadar bekler; böylece bağlantı kesilince iptal edilse bile en az bir mağaza işlenir.
-async function startNextShopify(request: Request, authHeader: string, afterId: number, lane: number, wait = false) {
+// Zincirin sonraki adımını başlatır ve başladığını (202) doğrular; olmazsa birkaç kez yeniden dener.
+async function handoff(url: string, authHeader: string): Promise<boolean> {
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    const res = await fetch(url, { headers: { authorization: authHeader }, signal: AbortSignal.timeout(20_000) }).catch(() => null);
+    if (res && res.status === 202) return true;
+    console.error(`[sync-xml] sonraki adım başlamadı (${res ? res.status : 'bağlantı yok'}), deneme ${attempt}: ${url}`);
+    await new Promise((r) => setTimeout(r, attempt * 3_000));
+  }
+  return false;
+}
+
+// Şeritteki sıradaki mağazayı başlatır (başladığı doğrulanır).
+async function startNextShopify(request: Request, authHeader: string, afterId: number, lane: number) {
   const { data: all } = await supabase
     .from('vendors')
     .select('id')
@@ -75,21 +92,13 @@ async function startNextShopify(request: Request, authHeader: string, afterId: n
     .order('id');
   const data = (all || []).filter((v) => v.id % LANES === lane).slice(0, 1);
   if (!data[0]) return null;
-  const origin = selfOrigin(request);
-  const res = await fetch(`${origin}/api/cron/sync-xml?vendor=${data[0].id}&chain=1`, {
-    headers: { authorization: authHeader },
-    signal: AbortSignal.timeout(wait ? 290_000 : 3_000),
-  }).catch(() => null); // wait=false: 3 sn sonra bırakılır; zincirdeki istek kendi başına sürer
-  return wait && res ? await res.json().catch(() => ({ vendorId: data[0].id })) : data[0].id;
+  const ok = await handoff(`${selfOrigin(request)}/api/cron/sync-xml?vendor=${data[0].id}&chain=1`, authHeader);
+  return { vendorId: data[0].id, started: ok };
 }
 
-// Aynı Shopify mağazasının bir sonraki turunu başlatır (cevabı beklenmez; o istek kendi süre sınırıyla çalışır).
+// Aynı mağazanın bir sonraki turunu başlatır (başladığı doğrulanır).
 async function continueShopify(request: Request, authHeader: string, vendorId: number, round: number) {
-  const origin = selfOrigin(request);
-  await fetch(`${origin}/api/cron/sync-xml?vendor=${vendorId}&chain=1&round=${round}`, {
-    headers: { authorization: authHeader },
-    signal: AbortSignal.timeout(3_000),
-  }).catch(() => null);
+  await handoff(`${selfOrigin(request)}/api/cron/sync-xml?vendor=${vendorId}&chain=1&round=${round}`, authHeader);
 }
 
 async function dispatch(request: Request, authHeader: string) {
@@ -103,10 +112,9 @@ async function dispatch(request: Request, authHeader: string) {
   if (error || !vendors) return NextResponse.json({ error: 'Satıcılar çekilemedi.' }, { status: 500 });
 
   const origin = selfOrigin(request);
-  // İlk Shopify mağazası XML mağazalarıyla paralel ve sonuna kadar beklenir; o da sıradakini başlatır.
-  // Her şeridin ilk mağazası; 0. şerit sonuna kadar beklenir (bağlantı kesilse de en az bir mağaza işlenir).
-  const shopifyFirst = startNextShopify(request, authHeader, 0, 0, true);
-  for (let lane = 1; lane < LANES; lane++) await startNextShopify(request, authHeader, 0, lane);
+  // Her şeridin ilk mağazası başlatılır (başladığı doğrulanır); her adım bitince sıradakini kendisi başlatır.
+  const lanes = [];
+  for (let lane = 0; lane < LANES; lane++) lanes.push(await startNextShopify(request, authHeader, 0, lane));
   const settled = await Promise.allSettled(
     vendors.map(async (v) => {
       const res = await fetch(`${origin}/api/cron/sync-xml?vendor=${v.id}`, {
@@ -119,10 +127,9 @@ async function dispatch(request: Request, authHeader: string) {
   const results = settled.map((s, i) =>
     s.status === 'fulfilled' ? s.value : { vendor: vendors[i].name, status: 'error', error: String(s.reason) }
   );
-  const shopifyResult = await shopifyFirst;
   // Ürün kartlarındaki "N mağazada / en ucuz" özetleri: 30 günü geçip bayatlayan fiyatlar da düşsün.
   const { data: offersUpdated } = await supabase.rpc('refresh_all_product_offers');
-  return NextResponse.json({ success: true, results, shopifyFirst: shopifyResult, offersUpdated });
+  return NextResponse.json({ success: true, results, lanes, offersUpdated });
 }
 
 async function syncOne(vendorId: number) {
