@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { upsertPriceAndHistory, parsePrice } from '@/lib/matching/price-writer';
-import { matchOrCreateProduct, findMatchingProduct, cleanBarcode, fingerprint, type BrandRow } from '@/lib/matching/product-matching';
+import { matchOrCreateProduct, findMatchingProduct, cleanBarcode, attachBarcode, fingerprint, type BrandRow } from '@/lib/matching/product-matching';
 import { fetchSecureText, openSecureStream, sanitizeText } from '@/lib/xml-security';
 import { readGoogleFeedStream } from '@/lib/feeds/feed-stream';
 import {
@@ -346,6 +346,11 @@ export async function syncVendor(
       let queuePriority: number | null = null; // sitemap: 2 = var olan ürüne bağlandı (karşılaştırma), 0 = yeni ürün açtı
       if (productId) {
         result.matched++;
+        // Sayfadan barkod artık okunabiliyor (2026-12-03): önce barkodsuz açılmış ürün, aynı barkodlu ürünle birleşir.
+        if (isSitemap && !dryRun && raw.barcode) {
+          const r = await attachBarcode(supabase, productId, raw.barcode);
+          if (r === 'linked') queuePriority = 2;
+        }
       } else {
         // Stokta olmayan, sitede henüz olmayan ürün için yeni kayıt açılmaz (karşılaştırmada işe yaramaz)
         if (!raw.inStock && vendor.source_type === 'xml') { result.processed++; return; }

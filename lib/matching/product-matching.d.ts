@@ -25,6 +25,7 @@ export function foldTr(text: string): string;
 export function normalizeTitle(title: string): string;
 export function normalizeBrand(name: string | null | undefined): string;
 export function cleanBarcode(barcode: unknown): string | null;
+export function attachBarcode(supabase: any, productId: string, barcode: unknown): Promise<'none' | 'set' | 'linked'>;
 export function fingerprint(p: MatchInput): Fingerprint;
 export function compareFingerprints(a: Fingerprint, b: Fingerprint): {
   match: boolean;
