@@ -35,6 +35,9 @@ async function notifyDiscord(message: string) {
 const VENDOR_COLS = 'id, name, source_type, xml_feed_url, store_url, sync_offset, sitemap_filter, default_category_id, max_rounds';
 
 /**
+ * Zamanlama (vercel.json): her gün 03:00 ve 15:00 UTC = Türkiye 06:00 ve 18:00 (Vercel Hobby saat içinde
+ * herhangi bir dakikada tetikler). Tam tur ~3 saat sürer; turlar çakışmaz, çakışsa da mağaza kilidi kopyayı durdurur.
+ * ?run=evening yalnızca ikinci zamanlamayı ayırt eder, davranış aynıdır.
  * GET /api/cron/sync-xml                    → dağıtıcı. Her mağaza ayrı bir istekte (kendi süre sınırıyla) işlenir:
  *   - XML mağazaları paralel,
  *   - Shopify mağazaları SIRAYLA: her biri bitince bir sonrakini başlatır (?chain=1), Shopify'a aynı anda tek istek gider.

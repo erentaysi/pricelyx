@@ -2,11 +2,15 @@
   "crons": [
     {
       "path": "/api/cron/sync-xml",
-      "schedule": "0 1 * * *"
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/sync-xml?run=evening",
+      "schedule": "0 15 * * *"
     },
     {
       "path": "/api/cron/check-alerts",
-      "schedule": "0 3 * * *"
+      "schedule": "0 6 * * *"
     },
     {
       "path": "/api/cron/refresh-marketplaces",
@@ -14,7 +18,7 @@
     },
     {
       "path": "/api/cron/apify-reconcile",
-      "schedule": "0 4 * * *"
+      "schedule": "0 7 * * *"
     }
   ]
 }
