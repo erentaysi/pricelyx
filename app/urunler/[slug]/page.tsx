@@ -33,6 +33,7 @@ import { analyzePriceTrend } from '@/lib/analytics';
 import { 
   priceDate, 
   isPriceStale, 
+  isAmazonPrice,
   formatPriceDate, 
   getPriceTimeAgoText, 
   STALE_PRICE_THRESHOLD_DAYS 
@@ -159,7 +160,8 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
     .in('product_id', familyIds);
   // Geçmiş yalnızca bu ailede linkli fiyatı olan mağazalardan: uydurma fiyatların geçmiş kayıtları grafiğe girmez.
   const linkedVendorIds = new Set((familyPrices || []).map((p: any) => p.vendor_id));
-  const familyHistory = (familyHistoryRaw || []).filter((h: any) => linkedVendorIds.has(h.vendor_id));
+  // Amazon fiyat geçmişi gösterilmez: ortaklık kuralı yalnız 24 saatten taze Amazon fiyatına izin veriyor.
+  const familyHistory = (familyHistoryRaw || []).filter((h: any) => linkedVendorIds.has(h.vendor_id) && !isAmazonPrice(h));
 
   if (familyHistoryError) {
     console.error(`[UrunDetay] Fiyat geçmişi hatası (familyIds: ${JSON.stringify(familyIds)}):`, familyHistoryError);

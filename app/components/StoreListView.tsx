@@ -3,6 +3,7 @@ import Image from 'next/image';
 import { Store, Truck, Zap } from 'lucide-react';
 import OutboundLink from '@/app/components/OutboundLink';
 import { buildOutboundLink } from '@/lib/affiliate';
+import { isAmazonPrice } from '@/lib/price-utils';
 
 interface StoreListViewProps {
   productId: string;
@@ -45,6 +46,8 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
         {prices.map((storeConfig: any, idx: number) => {
           const store = storeConfig.vendors;
           const isStale = Boolean(storeConfig.isStale);
+          // Amazon: 24 saatten eski fiyat gösterilmez (ortaklık kuralı); ziyaretçi güncel fiyatı Amazon'da görür.
+          const hidePrice = isStale && isAmazonPrice(storeConfig);
           const isCheapest = !isStale && lowestFreshPrice !== null && storeConfig.price === lowestFreshPrice;
           
           // Nötr durumları kontrol et
@@ -67,7 +70,9 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
             <div
               key={idx}
               className={`p-8 flex flex-col md:flex-row md:items-center justify-between gap-8 border-b border-slate-100 last:border-0 transition-all duration-300 ${
-                isStale
+                hidePrice
+                  ? 'hover:bg-slate-50'
+                  : isStale
                   ? 'opacity-60 bg-slate-50/80 grayscale-[35%]'
                   : isCheapest
                   ? 'bg-emerald-50/20 hover:bg-slate-50'
@@ -100,10 +105,12 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
                     <span className="flex items-center gap-2 text-slate-500">
                       <Truck className="w-4 h-4 text-slate-400" /> {shippingInfo}
                     </span>
-                    <span className={`${stockColorClass} flex items-center gap-1.5`}>
-                      • {stockInfo}
-                    </span>
-                    {isStale ? (
+                    {!hidePrice && (
+                      <span className={`${stockColorClass} flex items-center gap-1.5`}>
+                        • {stockInfo}
+                      </span>
+                    )}
+                    {hidePrice ? null : isStale ? (
                       <span className="px-2.5 py-1 rounded-md text-[10px] font-bold tracking-normal flex items-center gap-1 border bg-slate-200/80 text-slate-600 border-slate-300">
                         güncel değil, son güncelleme: {storeConfig.formattedDate || 'Bilinmiyor'}
                       </span>
@@ -117,9 +124,13 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
               </div>
 
               <div className="flex flex-col items-end gap-3 text-right">
-                <span className={`text-3xl font-black ${isStale ? 'text-slate-500' : 'text-slate-900'}`}>
-                  {trPrice(storeConfig.price)}
-                </span>
+                {hidePrice ? (
+                  <span className="text-sm font-bold text-slate-600">Güncel fiyat Amazon&apos;da</span>
+                ) : (
+                  <span className={`text-3xl font-black ${isStale ? 'text-slate-500' : 'text-slate-900'}`}>
+                    {trPrice(storeConfig.price)}
+                  </span>
+                )}
                 {storeConfig.product_url && storeConfig.product_url.startsWith('http') ? (
                   <OutboundLink
                     href={buildOutboundLink(store?.name || '', storeConfig.product_url, { productAffiliateUrl: storeConfig.affiliate_url }).url}
@@ -132,7 +143,7 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
                         : 'bg-slate-900 hover:bg-primary text-white'
                     }`}
                   >
-                    Mağazaya İlerle
+                    {hidePrice ? "Amazon'da Gör" : 'Mağazaya İlerle'}
                   </OutboundLink>
                 ) : (
                   <span className="text-xs font-black bg-slate-200 text-slate-400 px-8 py-4 rounded-xl w-full md:w-auto text-center uppercase tracking-widest cursor-not-allowed">

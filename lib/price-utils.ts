@@ -44,7 +44,20 @@ export function isPriceStale(
 
   const diffMs = Date.now() - date.getTime();
   const diffDays = diffMs / (1000 * 60 * 60 * 24);
+  // Amazon Gelir Ortaklığı kuralı: Amazon fiyatı en fazla 24 saatlik olabilir.
+  if (isAmazonPrice(p)) return diffDays >= Math.min(thresholdDays, AMAZON_PRICE_MAX_AGE_DAYS);
   return diffDays >= thresholdDays;
+}
+
+export const AMAZON_PRICE_MAX_AGE_DAYS = 1;
+
+/** Fiyat satırı Amazon'a mı ait? (mağaza adı ya da link) */
+export function isAmazonPrice(p: PriceRecordLike | null | undefined): boolean {
+  if (!p) return false;
+  const name = String(p.vendors?.name ?? p.vendor_name ?? p.store ?? '');
+  if (/amazon/i.test(name)) return true;
+  const url = String(p.product_url ?? '');
+  return /^https?:\/\/([a-z0-9-]+\.)*(amazon\.com\.tr|amzn\.to|amzn\.eu)(\/|$)/i.test(url);
 }
 
 /**
