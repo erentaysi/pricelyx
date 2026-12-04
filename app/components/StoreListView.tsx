@@ -46,8 +46,9 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
         {prices.map((storeConfig: any, idx: number) => {
           const store = storeConfig.vendors;
           const isStale = Boolean(storeConfig.isStale);
-          // Amazon: 24 saatten eski fiyat gösterilmez (ortaklık kuralı); ziyaretçi güncel fiyatı Amazon'da görür.
-          const hidePrice = isStale && isAmazonPrice(storeConfig);
+          // Amazon: 24 saatten eski ya da bilinmeyen (0) fiyat gösterilmez (ortaklık kuralı);
+          // ziyaretçi güncel fiyatı Amazon'da görür. Elle eklenen Amazon ürünleri fiyatsız (0) kaydedilir.
+          const hidePrice = isAmazonPrice(storeConfig) && (isStale || !(Number(storeConfig.price) > 0));
           const isCheapest = !isStale && lowestFreshPrice !== null && storeConfig.price === lowestFreshPrice;
           
           // Nötr durumları kontrol et
