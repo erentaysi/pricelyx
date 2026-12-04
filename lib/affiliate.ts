@@ -1,7 +1,7 @@
 // Kullanıcıyı mağazaya gönderen linki üretir. Her zaman ÜRÜNE ÖZEL sayfaya gider, mağaza ana sayfasına değil.
 // Öncelik: ürüne özel affiliate linki → mağaza deep-link şablonu → bilinen ağlar (Amazon, LG/Admitad) → ham ürün linki.
 
-export const AMAZON_TAG = 'piinti-21'; // Amazon Gelir Ortaklığı mağaza kimliği (4 Ara 2026 Amazon e-postası)
+export const AMAZON_TAG = 'piinti21-21';
 const LG_ADMITAD_BASE = 'https://kjuzv.com/g/kzqyy0q257e3ccfa16cbef2202fc4d/';
 
 export interface OutboundLink {

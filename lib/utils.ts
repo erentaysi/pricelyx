@@ -42,8 +42,8 @@ export function extractIdFromSlug(slugId: string): string {
 }
 
 export function appendAffiliateTag(url: string, tag?: string): string {
-  // Mağaza kimliği piinti-21 (Amazon'un 4 Ara 2026 e-postası). 'piinti21-21' bize ait değildi; Amazon başvuruyu bu yüzden reddetti.
-  const finalTag = tag && tag !== 'mock-20' && tag !== 'piinti21-21' ? tag : 'piinti-21';
+  // Vercel'deki eski environment variable ('piinti-21') gelirse bunu zorla 'piinti21-21' ile değiştiriyoruz
+  const finalTag = (tag && tag !== 'piinti-21' && tag !== 'mock-20') ? tag : 'piinti21-21';
   
   if (!url || !url.startsWith('http')) return url;
   try {
