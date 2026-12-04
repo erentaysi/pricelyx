@@ -1,11 +1,11 @@
 name: Social Reel
 
-# Haftada 2 Reels: günün gönderisinden (Vercel cron 08:00 UTC üretir) seslendirmeli, altyazılı dikey video.
-# Salı = "Fiyatı düşenler", Cumartesi = "En ucuz ..." rehberi. Video Supabase Storage'a yüklenir,
+# Haftada 3 Reels: günün gönderisinden (Vercel cron 08:00 UTC üretir) seslendirmeli, altyazılı dikey video.
+# Salı ve Cuma = "Fiyatı düşenler", Cumartesi = "En ucuz ..." rehberi. Video Supabase Storage'a yüklenir,
 # adresi social_posts.video_url'e yazılır; piinti.com/sosyal/<id> sayfasında görünür.
 on:
   schedule:
-    - cron: '30 9 * * 2,6' # 12:30 TR
+    - cron: '30 9 * * 2,5,6' # 12:30 TR
   workflow_dispatch:
     inputs:
       post_id:
