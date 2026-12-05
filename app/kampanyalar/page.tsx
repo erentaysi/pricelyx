@@ -12,6 +12,7 @@ export const metadata = generateSeoMetadata({
 });
 
 export const revalidate = 3600;
+export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
 
 // Kampanya yalnızca gerçek bir takip/kampanya linkiyle gösterilir. Yalnızca mağaza ana sayfasına giden kayıtlar
 // (scripts/seed_campaigns.js'in yazdığı 20 örnek kampanya: PRIME50, FEST25... gibi doğrulanmamış kupon kodları) gösterilmez.

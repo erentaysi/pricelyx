@@ -11,6 +11,7 @@ import { isIndexableBlog, canonicalSlugFor, stripLeadingH1, wordCount } from '..
 import { getBlogLinks, detectTopics } from '../_lib/links';
 
 export const revalidate = 3600;
+export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
 // generateStaticParams olmadan Next 14 bu dinamik rotayı her istekte render eder (revalidate yok sayılır).
 // Boş liste: sayfa ilk istekte üretilir, sonra ISR ile önbellekten servis edilir.
 export async function generateStaticParams() {

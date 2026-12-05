@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { cache } from 'react';
 
 export const revalidate = 3600;
+export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
 
 type Props = {
   params: { slug: string, brand_slug: string };

@@ -6,6 +6,7 @@ import CopyButton from './CopyButton';
 
 // Gönderi önizlemesi: slayt görselleri ve açıklama metni (paylaşmadan önce kontrol, elle paylaşım için indirme).
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
 export const metadata: Metadata = { title: 'Sosyal gönderi önizleme', robots: { index: false, follow: false } };
 
 export default async function SocialPreview({ params }: { params: { id: string } }) {

@@ -8,6 +8,7 @@ export const metadata: Metadata = {
 import { supabase } from '@/lib/supabase';
 
 export const revalidate = 3600;
+export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
 
 export default async function Hakkimizda() {
   const { count: productCount } = await supabase.from('products').select('*', { count: 'exact', head: true }).is('canonical_id', null);

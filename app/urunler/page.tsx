@@ -10,6 +10,7 @@ import { brandSlug } from "@/lib/brands";
 import ProductCard from "@/app/components/ProductCard";
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
 
 export async function generateMetadata({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }): Promise<Metadata> {
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);

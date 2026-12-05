@@ -10,6 +10,7 @@ import { cache } from 'react';
 const BRAND_MIN_LIVE = 3; // app/brands-sitemap.xml ile aynı eşik
 
 export const revalidate = 3600;
+export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
 
 type Props = {
   params: { slug: string };

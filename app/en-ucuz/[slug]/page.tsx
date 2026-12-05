@@ -8,6 +8,7 @@ import { getGuideProducts, guideStats, trPrice, monthYear, GUIDE_MIN_PRODUCTS } 
 
 // Fiyatlar günde birkaç kez değişir: sayfa 6 saatte bir yeniden üretilir.
 export const revalidate = 21600;
+export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
 // Derleme sırasında veritabanına gidilmez (geçici bir DB hatası deploy'u düşürmesin):
 // sayfalar ilk ziyarette üretilir, bilinmeyen slug 404 olur.
 export function generateStaticParams() {

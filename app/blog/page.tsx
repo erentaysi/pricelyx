@@ -9,6 +9,7 @@ import { TOPICS } from './_lib/links';
 import { GUIDE_TOPICS } from '@/lib/guides/topics';
 
 export const revalidate = 3600; // ISR: yeni yazılar en geç 1 saatte görünür
+export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
 
 const TITLE = 'Blog ve Alışveriş Rehberi';
 const DESCRIPTION =

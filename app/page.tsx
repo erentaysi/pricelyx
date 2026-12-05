@@ -24,6 +24,7 @@ import AnimatedCounter from '@/app/components/AnimatedCounter';
 import { FeatureFlags } from '@/lib/feature-flags';
 
 export const revalidate = 3600; // 1 saatlik ISR caching
+export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
 
 // Ana sayfanın tek adresi (?source=pwa, utm vb. parametreli sürümler buna toplanır)
 export const metadata = { alternates: { canonical: routes.homeCanonical(), languages: { 'tr-TR': '/' } } };

@@ -6,6 +6,7 @@ import FilterSidebar from "@/app/urunler/FilterSidebar";
 import { generateSeoSlug } from "@/lib/utils";
 
 export const revalidate = 3600;
+export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const { data: allVendors } = await supabase.from("vendors").select("name");
