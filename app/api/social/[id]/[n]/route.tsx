@@ -124,7 +124,11 @@ export async function GET(req: Request, { params }: { params: { id: string; n: s
   const n = Number(params.n.replace(/\.png$/, ''));
   if (!/^[0-9a-f-]{36}$/.test(params.id) || !Number.isInteger(n) || n < 1) return new Response('Bulunamadı', { status: 404 });
 
-  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+    auth: { persistSession: false },
+    // Next veri önbelleği kapalı: gönderi yeniden üretilirse eski slaytlar dönmesin (CDN önbelleği ?v= ile ayrışır).
+    global: { fetch: (input: any, init?: any) => fetch(input, { ...init, cache: 'no-store' }) },
+  });
   const { data: post } = await db.from('social_posts').select('id, slides').eq('id', params.id).maybeSingle<Pick<SocialPostRow, 'id' | 'slides'>>();
   const slide: Slide | undefined = post?.slides?.[n - 1];
   if (!post || !slide) return new Response('Bulunamadı', { status: 404 });
