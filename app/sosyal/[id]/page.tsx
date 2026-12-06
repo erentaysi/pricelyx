@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { supabaseAdmin } from '@/lib/supabase';
@@ -14,19 +15,22 @@ export default async function SocialPreview({ params }: { params: { id: string }
   if (!/^[0-9a-f-]{36}$/.test(params.id)) notFound();
   const { data: post } = await supabaseAdmin.from('social_posts').select('*').eq('id', params.id).maybeSingle<SocialPostRow>();
   if (!post) notFound();
+  // Slayt görselleri değişmez diye kalıcı önbellekte; gönderi yeniden üretilirse adres değişsin diye içerik özeti eklenir.
+  const v = createHash('sha1').update(JSON.stringify(post.slides)).digest('hex').slice(0, 8);
+  const img = (i: number) => `/api/social/${post.id}/${i + 1}.png?v=${v}`;
   return (
     <main className="min-h-screen bg-slate-50 pt-24 pb-16">
       <div className="max-w-6xl mx-auto px-4">
         <h1 className="text-2xl md:text-3xl font-black text-slate-900">{post.title}</h1>
         <p className="text-sm text-slate-500 mt-1">{post.kind} · {post.slides.length} slayt · durum: {post.status}</p>
         <div className="mt-4">
-          <ShareButton urls={post.slides.map((_, i) => `/api/social/${post.id}/${i + 1}.png`)} caption={post.caption} />
+          <ShareButton urls={post.slides.map((_, i) => img(i))} caption={post.caption} />
         </div>
         <div className="flex gap-4 overflow-x-auto py-6 snap-x">
           {post.slides.map((_, i) => (
-            <a key={i} href={`/api/social/${post.id}/${i + 1}.png`} target="_blank" rel="noreferrer" className="shrink-0 snap-start">
+            <a key={i} href={img(i)} target="_blank" rel="noreferrer" className="shrink-0 snap-start">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/api/social/${post.id}/${i + 1}.png`} alt={`Slayt ${i + 1}`} width={324} height={405} className="w-[324px] h-[405px] rounded-2xl border border-slate-200 bg-white" />
+              <img src={img(i)} alt={`Slayt ${i + 1}`} width={324} height={405} className="w-[324px] h-[405px] rounded-2xl border border-slate-200 bg-white" />
             </a>
           ))}
         </div>
