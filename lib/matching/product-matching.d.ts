@@ -53,3 +53,6 @@ export function matchOrCreateProduct(
   ctx: { brandsCache: BrandRow[] }
 ): Promise<{ productId: string; slug: string | null; created: boolean; method: string | null; brandId: number | null }>;
 export function isAccessoryTitle(title: string | null | undefined): boolean;
+export type TitleSpecs = { gpu: Set<string>; cpu: Set<string>; ml: Set<string> };
+export function extractSpecs(title: string): TitleSpecs;
+export function specConflict(a: string | TitleSpecs, b: string | TitleSpecs): 'gpu' | 'cpu' | 'ml' | null;
