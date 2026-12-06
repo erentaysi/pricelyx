@@ -1,6 +1,7 @@
 import { supabaseAdmin } from '@/lib/supabase';
 import { GUIDE_TOPICS } from '@/lib/guides/topics';
 import { getGuideProducts } from '@/lib/guides/data';
+import { sameListing } from '@/lib/social/listing-match';
 
 /**
  * Günlük sosyal medya gönderisi: gerçek fiyat verisinden carousel slaytları + açıklama metni.
@@ -65,9 +66,19 @@ export function kindForDate(iso: string): SocialKind {
 }
 
 async function gapItems(): Promise<ItemSlide[]> {
-  const { data, error } = await supabaseAdmin.rpc('social_gap_picks', { p_limit: ITEMS });
-  if (error) throw new Error(`social_gap_picks: ${error.message}`);
-  return (data || []).map((r: any, i: number) => ({
+  const { data, error } = await supabaseAdmin.rpc('social_gap_candidates', { p_limit: 300 });
+  if (error) throw new Error(`social_gap_candidates: ${error.message}`);
+  // Yalnızca iki mağaza linkinde aynı model kodu olanlar (farklı modeli birleştiren eşleşmeler elenir);
+  // her kategoriden en büyük farklı tek ürün.
+  const seen = new Set<string>();
+  const picks = (data || []).filter((r: any) => {
+    if (!sameListing(r.cheapest_url, r.dearest_url)) return false;
+    const key = r.category_id == null ? r.slug : String(r.category_id);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).slice(0, ITEMS);
+  return picks.map((r: any, i: number) => ({
     type: 'item', rank: i + 1, title: shortTitle(r.title), image: httpsImage(r.image_url), slug: r.slug,
     price: Number(r.min_price), store: r.cheapest_store, refPrice: Number(r.max_price), refStore: r.dearest_store,
     pct: r.gap_pct, storeCount: r.store_count,

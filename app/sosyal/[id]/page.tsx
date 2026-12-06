@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { supabaseAdmin } from '@/lib/supabase';
 import type { SocialPostRow } from '@/lib/social/build';
 import CopyButton from './CopyButton';
+import ShareButton from './ShareButton';
 
 // Gönderi önizlemesi: slayt görselleri ve açıklama metni (paylaşmadan önce kontrol, elle paylaşım için indirme).
 export const dynamic = 'force-dynamic';
@@ -18,6 +19,9 @@ export default async function SocialPreview({ params }: { params: { id: string }
       <div className="max-w-6xl mx-auto px-4">
         <h1 className="text-2xl md:text-3xl font-black text-slate-900">{post.title}</h1>
         <p className="text-sm text-slate-500 mt-1">{post.kind} · {post.slides.length} slayt · durum: {post.status}</p>
+        <div className="mt-4">
+          <ShareButton urls={post.slides.map((_, i) => `/api/social/${post.id}/${i + 1}.png`)} caption={post.caption} />
+        </div>
         <div className="flex gap-4 overflow-x-auto py-6 snap-x">
           {post.slides.map((_, i) => (
             <a key={i} href={`/api/social/${post.id}/${i + 1}.png`} target="_blank" rel="noreferrer" className="shrink-0 snap-start">
