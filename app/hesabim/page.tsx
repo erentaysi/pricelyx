@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase';
+// Çerezli istemci: oturum sunucuya da gider (middleware, /admin, /profil girişi görür). Eskiden yalnız tarayıcı hafızasına yazılıyordu.
+import { createClient } from '@/lib/supabase/client';
+const supabase = createClient();
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';

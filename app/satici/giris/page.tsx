@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { supabase } from '@/lib/supabase';
+// Çerezli istemci: oturum sunucuya da gider (middleware, /admin, /profil girişi görür). Eskiden yalnız tarayıcı hafızasına yazılıyordu.
+import { createClient } from '@/lib/supabase/client';
+const supabase = createClient();
 import { Mail, ArrowRight, Store } from 'lucide-react';
 
 export default function VendorLoginPage() {
