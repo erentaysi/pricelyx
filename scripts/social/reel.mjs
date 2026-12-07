@@ -6,7 +6,7 @@
  *
  * postId verilmezse en son gönderi alınır. --upload: videoyu Storage'a (social/reels/<id>.mp4) yükler ve
  * social_posts.video_url'e yazar. --skip-existing: gönderinin videosu zaten varsa hiçbir şey yapmaz. Çıktı: social-video/out/<postId>/ (HyperFrames projesi + reel.mp4).
- * Rakamlar gönderi satırından gelir: carousel ile aynı, o sabah mağaza sitelerinden alınan fiyatlar.
+ * Rakamlar gönderi satırından gelir (reel_slides: carousel'den farklı ürünler), o sabah mağaza sitelerinden alınan fiyatlar.
  * Ses: Gemini TTS (GEMINI_API_KEY). Ses efektleri: social-video/sfx (Pixabay lisansı).
  * Gerekli ortam değişkenleri: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY
  * (yerelde .env.local'dan okunur).
@@ -56,12 +56,17 @@ async function loadPost() {
   const url = need('NEXT_PUBLIC_SUPABASE_URL');
   const key = need('SUPABASE_SERVICE_ROLE_KEY');
   const q = postIdArg ? `id=eq.${postIdArg}` : 'order=created_at.desc&limit=1';
-  const res = await fetch(`${url}/rest/v1/social_posts?select=id,post_date,kind,title,slides,video_url&${q}`, {
+  const res = await fetch(`${url}/rest/v1/social_posts?select=id,post_date,kind,title,slides,reel_slides,video_url&${q}`, {
     headers: { apikey: key, Authorization: `Bearer ${key}` },
   });
   if (!res.ok) throw new Error(`social_posts okunamadı: ${res.status} ${(await res.text()).slice(0, 200)}`);
   const [post] = await res.json();
   if (!post) throw new Error('gönderi bulunamadı');
+  // Reels carousel'den farklı ürünler gösterir (kendi slaytları, türü kapakta); eski gönderilerde carousel slaytları.
+  if (post.reel_slides?.length) {
+    post.slides = post.reel_slides;
+    post.kind = post.reel_slides[0].kind;
+  }
   return post;
 }
 

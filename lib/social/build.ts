@@ -36,11 +36,14 @@ export type SocialPostRow = {
   caption: string;
   status: string;
   video_url?: string | null;
+  reel_slides?: Slide[] | null;
+  reel_caption?: string | null;
   created_at: string;
 };
 
 const ITEMS = 5;
 const MIN_ITEMS = 3;
+const REEL_ITEMS = 3; // Reels kısa: carousel'den farklı 3 ürün
 
 export const trTL = (n: number) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: n < 100 ? 2 : 0 }).format(n) + ' TL';
 
@@ -65,22 +68,22 @@ export function kindForDate(iso: string): SocialKind {
   return 'fiyat-farki';
 }
 
-async function gapItems(): Promise<ItemSlide[]> {
+async function gapItems(limit: number, exclude: Set<string>): Promise<ItemSlide[]> {
   const { data, error } = await supabaseAdmin.rpc('social_gap_candidates', { p_limit: 300 });
   if (error) throw new Error(`social_gap_candidates: ${error.message}`);
   // Yalnızca iki mağaza linkinde aynı model kodu olanlar (farklı modeli birleştiren eşleşmeler elenir);
   // her kategoriden en büyük farklı tek ürün.
   // Kategori az çıkarsa (ör. yalnız spor ürünleri) liste doğrulanmış diğer ürünlerle tamamlanır.
-  const verified = (data || []).filter((r: any) => sameListing(r.cheapest_url, r.dearest_url));
+  const verified = (data || []).filter((r: any) => !exclude.has(r.slug) && sameListing(r.cheapest_url, r.dearest_url));
   const seen = new Set<string>();
   const picks = verified.filter((r: any) => {
     const key = r.category_id == null ? r.slug : String(r.category_id);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
-  }).slice(0, ITEMS);
+  }).slice(0, limit);
   for (const r of verified) {
-    if (picks.length >= ITEMS) break;
+    if (picks.length >= limit) break;
     if (!picks.includes(r)) picks.push(r);
   }
   picks.sort((x: any, y: any) => Number(y.gap) - Number(x.gap));
@@ -91,24 +94,26 @@ async function gapItems(): Promise<ItemSlide[]> {
   }));
 }
 
-async function dropItems(): Promise<ItemSlide[]> {
-  const { data, error } = await supabaseAdmin.rpc('social_drop_picks', { p_limit: ITEMS });
+async function dropItems(limit: number, exclude: Set<string>): Promise<ItemSlide[]> {
+  const { data, error } = await supabaseAdmin.rpc('social_drop_picks', { p_limit: 20 });
   if (error) throw new Error(`social_drop_picks: ${error.message}`);
-  return (data || []).map((r: any, i: number) => ({
+  return (data || []).filter((r: any) => !exclude.has(r.slug)).slice(0, limit).map((r: any, i: number) => ({
     type: 'item', rank: i + 1, title: shortTitle(r.title), image: httpsImage(r.image_url), slug: r.slug,
     price: Number(r.new_price), store: r.store, refPrice: Number(r.old_price), pct: r.drop_pct,
   }));
 }
 
-async function guideItems(iso: string) {
+/** skip: atlanacak konu sayısı (Reels, carousel'in konusunu atlayıp sıradakini alır). */
+async function guideItems(iso: string, limit: number, skip = 0) {
   // Konu, yılın gününe göre sırayla döner (aynı konu 15 günde bir).
   const dayOfYear = Math.floor((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${iso.slice(0, 4)}-01-01T00:00:00Z`)) / 86_400_000);
+  let found = 0;
   for (let k = 0; k < GUIDE_TOPICS.length; k++) {
     const topic = GUIDE_TOPICS[(dayOfYear + k) % GUIDE_TOPICS.length];
     const products = await getGuideProducts(topic);
     if (!products) throw new Error(`rehber verisi alınamadı: ${topic.slug}`);
-    const picks = products.filter((p) => p.cheapest_store).sort((a, b) => a.min_price - b.min_price).slice(0, ITEMS);
-    if (picks.length >= MIN_ITEMS) {
+    const picks = products.filter((p) => p.cheapest_store).sort((a, b) => a.min_price - b.min_price).slice(0, limit);
+    if (picks.length >= MIN_ITEMS && found++ >= skip) {
       const items: ItemSlide[] = picks.map((p, i) => ({
         type: 'item', rank: i + 1, title: shortTitle(p.title), image: httpsImage(p.image_url), slug: p.slug,
         price: p.min_price, store: p.cheapest_store!, storeCount: p.store_count,
@@ -122,7 +127,13 @@ async function guideItems(iso: string) {
 
 const HASHTAGS = '#piinti #fiyatkarşılaştırma #indirim #fırsat #alışveriş #enucuz';
 
-export async function buildPost(iso: string, kind: SocialKind = kindForDate(iso)) {
+type Content = { kind: SocialKind; title: string; slides: Slide[]; caption: string };
+
+/**
+ * Tek bir ürün seti (carousel ya da Reels). Yeterli ürün yoksa null.
+ * exclude: gösterilmeyecek ürünler (Reels carousel'dekileri tekrar etmesin). guideSkip: rehberde atlanacak konu sayısı.
+ */
+async function buildContent(iso: string, kind: SocialKind, limit: number, exclude: Set<string>, guideSkip = 0): Promise<Content | null> {
   const date = trLongDate(iso);
   let items: ItemSlide[] = [];
   let headline = '';
@@ -130,35 +141,25 @@ export async function buildPost(iso: string, kind: SocialKind = kindForDate(iso)
   let title = '';
   let intro = '';
   let lines: string[] = [];
-  let finalKind = kind;
 
   if (kind === 'fiyat-dususu') {
-    items = await dropItems();
-    if (items.length < MIN_ITEMS) finalKind = 'fiyat-farki'; // yeterli doğrulanmış düşüş yoksa farka geç
-    else {
-      headline = 'Fiyatı düşenler';
-      sub = `Son günlerde en çok ucuzlayan ${items.length} ürün`;
-      title = `Fiyatı düşenler · ${date}`;
-      intro = `📉 Son günlerde fiyatı en çok düşen ${items.length} ürün:`;
-      lines = items.map((it) => `${it.rank}. ${it.title}: ${trTL(it.refPrice!)} → ${trTL(it.price)} (%${it.pct} düşüş, ${it.store})`);
-    }
-  }
-
-  if (finalKind === 'rehber') {
-    const g = await guideItems(iso);
-    if (!g) finalKind = 'fiyat-farki';
-    else {
-      items = g.items;
-      headline = `En ucuz ${g.topic.name.toLocaleLowerCase('tr-TR')}`;
-      sub = `Güncel fiyatlarla ${items.length} seçenek`;
-      title = `En ucuz ${g.topic.name.toLocaleLowerCase('tr-TR')} · ${date}`;
-      intro = `🔎 Bugünün en ucuz ${g.topic.plural.toLocaleLowerCase('tr-TR')}:`;
-      lines = items.map((it) => `${it.rank}. ${it.title}: ${trTL(it.price)} (${it.store})`);
-    }
-  }
-
-  if (finalKind === 'fiyat-farki') {
-    items = await gapItems();
+    items = await dropItems(limit, exclude);
+    headline = 'Fiyatı düşenler';
+    sub = `Son günlerde en çok ucuzlayan ${items.length} ürün`;
+    title = `Fiyatı düşenler · ${date}`;
+    intro = `📉 Son günlerde fiyatı en çok düşen ${items.length} ürün:`;
+    lines = items.map((it) => `${it.rank}. ${it.title}: ${trTL(it.refPrice!)} → ${trTL(it.price)} (%${it.pct} düşüş, ${it.store})`);
+  } else if (kind === 'rehber') {
+    const g = await guideItems(iso, limit, guideSkip);
+    if (!g) return null;
+    items = g.items;
+    headline = `En ucuz ${g.topic.name.toLocaleLowerCase('tr-TR')}`;
+    sub = `Güncel fiyatlarla ${items.length} seçenek`;
+    title = `En ucuz ${g.topic.name.toLocaleLowerCase('tr-TR')} · ${date}`;
+    intro = `🔎 Bugünün en ucuz ${g.topic.plural.toLocaleLowerCase('tr-TR')}:`;
+    lines = items.map((it) => `${it.rank}. ${it.title}: ${trTL(it.price)} (${it.store})`);
+  } else {
+    items = await gapItems(limit, exclude);
     headline = 'Aynı ürün, farklı fiyat';
     sub = `Mağazalar arasında en büyük ${items.length} fiyat farkı`;
     title = `Aynı ürün, farklı fiyat · ${date}`;
@@ -169,7 +170,7 @@ export async function buildPost(iso: string, kind: SocialKind = kindForDate(iso)
   if (items.length < MIN_ITEMS) return null;
 
   const slides: Slide[] = [
-    { type: 'cover', kind: finalKind, headline, sub, date },
+    { type: 'cover', kind, headline, sub, date },
     ...items,
     { type: 'outro', line: 'Satın almadan önce fiyatı karşılaştır' },
   ];
@@ -182,8 +183,25 @@ export async function buildPost(iso: string, kind: SocialKind = kindForDate(iso)
     '',
     HASHTAGS,
   ].join('\n');
+  return { kind, title, slides, caption };
+}
 
-  return { post_date: iso, kind: finalKind, title, slides, caption };
+const itemSlugs = (c: Content) => new Set(c.slides.flatMap((s) => (s.type === 'item' ? [s.slug] : [])));
+
+export async function buildPost(iso: string, kind: SocialKind = kindForDate(iso)) {
+  const none = new Set<string>();
+  // Carousel: günün türü; yeterli doğrulanmış veri yoksa fiyat farkına geçilir.
+  const post = (kind !== 'fiyat-farki' ? await buildContent(iso, kind, ITEMS, none) : null)
+    ?? await buildContent(iso, 'fiyat-farki', ITEMS, none);
+  if (!post) return null;
+  // Reels: aynı türde, carousel'de olmayan ürünler (rehberde sıradaki konu); yetmezse carousel dışı fiyat farkları.
+  const shown = itemSlugs(post);
+  const reel = (await buildContent(iso, post.kind, REEL_ITEMS, shown, 1))
+    ?? (post.kind !== 'fiyat-farki' ? await buildContent(iso, 'fiyat-farki', REEL_ITEMS, shown) : null);
+  return {
+    post_date: iso, kind: post.kind, title: post.title, slides: post.slides, caption: post.caption,
+    reel_slides: reel?.slides ?? null, reel_caption: reel?.caption ?? null,
+  };
 }
 
 /** Günün gönderisini üretir; o gün için zaten varsa (force değilse) dokunmaz. */

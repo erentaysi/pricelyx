@@ -41,11 +41,20 @@ export default async function SocialPreview({ params }: { params: { id: string }
               <a href={post.video_url} download className="text-sm font-bold text-blue-600 hover:underline">İndir</a>
             </div>
             <video src={post.video_url} controls playsInline preload="metadata" className="w-[270px] h-[480px] rounded-2xl bg-black" />
+            {post.reel_caption && (
+              <div className="mt-4">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="font-bold text-slate-900">Reels açıklama metni</h3>
+                  <CopyButton text={post.reel_caption} />
+                </div>
+                <pre className="whitespace-pre-wrap text-sm text-slate-700 font-sans">{post.reel_caption}</pre>
+              </div>
+            )}
           </div>
         )}
         <div className="bg-white rounded-2xl border border-slate-200 p-5">
           <div className="flex items-center justify-between mb-3">
-            <h2 className="font-black text-slate-900">Açıklama metni</h2>
+            <h2 className="font-black text-slate-900">{post.video_url ? 'Carousel açıklama metni' : 'Açıklama metni'}</h2>
             <CopyButton text={post.caption} />
           </div>
           <pre className="whitespace-pre-wrap text-sm text-slate-700 font-sans">{post.caption}</pre>
