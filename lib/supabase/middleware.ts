@@ -53,5 +53,5 @@ export async function updateSession(request: NextRequest, response: NextResponse
   // refreshing the auth token
   const { data: { user } } = await supabase.auth.getUser();
 
-  return { supabaseResponse, user };
+  return { supabaseResponse, user, supabase };
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
+import { userIsAdmin } from '@/lib/admin';
 import { loadVendorItems, type VendorRow } from '@/lib/feeds/sync-vendor';
 import { normalizeShopifyUrl } from '@/lib/feeds/feed-formats';
 
@@ -8,11 +9,10 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 // middleware.ts ile aynı kural: /api yolları middleware'den geçmediği için burada tekrar kontrol edilir.
-const ADMIN_EMAIL = 'admin@piinti.com';
-
 async function isAdmin(): Promise<boolean> {
-  const { data: { user } } = await createClient().auth.getUser();
-  return Boolean(user && user.email === ADMIN_EMAIL);
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  return userIsAdmin(supabase, user);
 }
 
 const STATUSES = ['approved', 'suspended', 'pending'] as const;
