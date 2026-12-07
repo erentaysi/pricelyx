@@ -70,14 +70,20 @@ async function gapItems(): Promise<ItemSlide[]> {
   if (error) throw new Error(`social_gap_candidates: ${error.message}`);
   // Yalnızca iki mağaza linkinde aynı model kodu olanlar (farklı modeli birleştiren eşleşmeler elenir);
   // her kategoriden en büyük farklı tek ürün.
+  // Kategori az çıkarsa (ör. yalnız spor ürünleri) liste doğrulanmış diğer ürünlerle tamamlanır.
+  const verified = (data || []).filter((r: any) => sameListing(r.cheapest_url, r.dearest_url));
   const seen = new Set<string>();
-  const picks = (data || []).filter((r: any) => {
-    if (!sameListing(r.cheapest_url, r.dearest_url)) return false;
+  const picks = verified.filter((r: any) => {
     const key = r.category_id == null ? r.slug : String(r.category_id);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   }).slice(0, ITEMS);
+  for (const r of verified) {
+    if (picks.length >= ITEMS) break;
+    if (!picks.includes(r)) picks.push(r);
+  }
+  picks.sort((x: any, y: any) => Number(y.gap) - Number(x.gap));
   return picks.map((r: any, i: number) => ({
     type: 'item', rank: i + 1, title: shortTitle(r.title), image: httpsImage(r.image_url), slug: r.slug,
     price: Number(r.min_price), store: r.cheapest_store, refPrice: Number(r.max_price), refStore: r.dearest_store,
