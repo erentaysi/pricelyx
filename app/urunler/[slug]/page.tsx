@@ -44,7 +44,9 @@ import { generateSeoMetadata, generateProductSchema } from '@/lib/seo';
 import { FeatureFlags } from '@/lib/feature-flags';
 import { getVerifiedRating, formatRatingSource } from '@/lib/ratings';
 
-export const revalidate = 3600;
+// 12 saat: mağaza feed'leri günde iki kez (06:00, 18:00) gelir; saatlik yenileme aynı fiyatı 12 kez yeniden yazıyor,
+// Vercel ISR yazma/CPU ücretini şişiriyordu. /api/ingest fiyatı değişen ürünü yine anında yeniler.
+export const revalidate = 43200;
 export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
 // generateStaticParams olmadan Next 14 bu dinamik rotayı her istekte render eder (revalidate yok sayılır).
 // Boş liste: sayfa ilk istekte üretilir, sonra ISR ile önbellekten servis edilir.
