@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { userIsAdmin } from '@/lib/admin';
 import { generateDailyPost, trDate } from '@/lib/social/build';
+import { igCaption } from '@/lib/instagram/publish';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -13,13 +14,14 @@ async function isAdmin(): Promise<boolean> {
   return userIsAdmin(supabase, user);
 }
 
-/** GET: son 5 sosyal gönderi (tarih, tür, video var mı). */
+/** GET: son 5 sosyal gönderi (tarih, tür, video, Instagram açıklaması). */
 export async function GET() {
   if (!(await isAdmin())) return NextResponse.json({ error: 'Yetkisiz erişim.' }, { status: 403 });
   const { data, error } = await supabaseAdmin.from('social_posts')
-    .select('id, post_date, kind, title, video_url').order('post_date', { ascending: false }).limit(5);
+    .select('id, post_date, kind, title, video_url, reel_caption').order('post_date', { ascending: false }).limit(5);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ today: trDate(), posts: data || [] });
+  const posts = (data || []).map(({ reel_caption, ...p }: any) => ({ ...p, caption: igCaption({ ...p, reel_caption }) }));
+  return NextResponse.json({ today: trDate(), posts });
 }
 
 /** POST: bugünün gönderisini üretir (cron ile aynı iş). Bugün zaten varsa dokunmaz. */

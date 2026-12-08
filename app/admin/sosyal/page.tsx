@@ -2,7 +2,51 @@
 
 import { useEffect, useState } from 'react';
 
-type Post = { id: string; post_date: string; kind: string; title: string; video_url: string | null };
+type Post = { id: string; post_date: string; kind: string; title: string; video_url: string | null; caption: string };
+
+/** Telefonda paylaşım menüsünü açar (Instagram seçilebilir); olmazsa videoyu indirir. */
+function ManualShare({ post }: { post: Post }) {
+  const [note, setNote] = useState('');
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(post.caption);
+      setNote('Açıklama kopyalandı.');
+    } catch {
+      setNote('Kopyalanamadı, metni elle seç.');
+    }
+  };
+  const download = async () => {
+    setNote('Video hazırlanıyor…');
+    try {
+      const blob = await (await fetch(post.video_url!)).blob();
+      const file = new File([blob], `piinti-${post.post_date}.mp4`, { type: 'video/mp4' });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file] });
+        setNote('');
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file);
+      a.download = file.name;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      setNote('Video indirildi.');
+    } catch (e: any) {
+      if (e?.name === 'AbortError') return setNote('');
+      window.open(post.video_url!, '_blank');
+      setNote('Video yeni sekmede açıldı, oradan kaydet.');
+    }
+  };
+  return (
+    <div className="mt-2">
+      <div className="flex flex-wrap gap-2">
+        <button onClick={download} className="px-3 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold">Videoyu indir</button>
+        <button onClick={copy} className="px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold">Açıklamayı kopyala</button>
+      </div>
+      {note && <p className="mt-1 text-xs text-slate-600">{note}</p>}
+    </div>
+  );
+}
 type IgPost = { post_date: string; video_url: string | null; ig_container_id: string | null; ig_media_id: string | null; ig_error: string | null; telegram_message_id: number | null };
 type Ig = { account: { username: string; expires_at: string } | null; posts: IgPost[] };
 
@@ -118,6 +162,7 @@ export default function SocialAdminPage() {
           <li key={p.id} className="text-sm bg-white rounded-xl border border-slate-200 p-3">
             <a href={`/sosyal/${p.id}`} target="_blank" rel="noreferrer" className="font-medium hover:underline">{p.title}</a>
             <div className="text-slate-600 mt-1">{p.post_date} · {p.kind} · {p.video_url ? 'video hazır' : 'video yok'}</div>
+            {p.video_url && <ManualShare post={p} />}
           </li>
         ))}
       </ul>
