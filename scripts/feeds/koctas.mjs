@@ -13,6 +13,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import os from 'node:os';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -73,10 +75,28 @@ async function loadSiteIndex() {
 }
 
 async function feedLines(feedUrl) {
-  if (localFile) return readline.createInterface({ input: fs.createReadStream(localFile, 'utf8'), crlfDelay: Infinity });
-  const res = await fetch(feedUrl, { headers: { 'User-Agent': UA, 'Accept-Encoding': 'gzip' }, signal: AbortSignal.timeout(40 * 60_000) });
-  if (!res.ok || !res.body) throw new Error(`feed indirilemedi: ${res.status}`);
-  return readline.createInterface({ input: Readable.fromWeb(res.body), crlfDelay: Infinity });
+  const file = localFile || await downloadFeed(feedUrl);
+  return readline.createInterface({ input: fs.createReadStream(file, 'utf8'), crlfDelay: Infinity });
+}
+
+// Feed önce diske tamamen indirilir, sonra okunur. Okurken indirmek, yavaş veritabanı yazmaları akışı beklettiği için
+// ~14 dakikada sunucunun bağlantıyı koparmasına yol açıyordu (8 Aralık). Kopan indirme 3 kez denenir.
+async function downloadFeed(feedUrl) {
+  const file = path.join(os.tmpdir(), 'koctas-feed.xml');
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const t = Date.now();
+      const res = await fetch(feedUrl, { headers: { 'User-Agent': UA, 'Accept-Encoding': 'gzip' }, signal: AbortSignal.timeout(30 * 60_000) });
+      if (!res.ok || !res.body) throw new Error(`feed indirilemedi: ${res.status}`);
+      await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(file));
+      console.log(`feed indirildi: ${Math.round(fs.statSync(file).size / 1e6)} MB, ${Math.round((Date.now() - t) / 1000)} sn`);
+      return file;
+    } catch (e) {
+      if (attempt >= 3) throw e;
+      console.log(`indirme ${attempt}. denemede koptu (${e?.message || e}), yeniden deneniyor`);
+      await new Promise((r) => setTimeout(r, 30_000));
+    }
+  }
 }
 
 async function log(vendorId, status, details, processed, rejected) {
