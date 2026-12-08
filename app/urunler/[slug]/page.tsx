@@ -454,20 +454,22 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                     href={buildOutboundLink(bestLink.vendors?.name || '', bestLink.product_url, { productAffiliateUrl: bestLink.affiliate_url }).url}
                     productId={bestLink.product_id || product.id}
                     vendorId={bestLink.vendor_id || bestLink.vendors?.id}
-                    className="inline-flex items-center justify-center gap-1.5 h-12 px-6 rounded-lg bg-accent hover:bg-accent-dark text-white font-semibold transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 h-12 px-6 rounded-lg bg-accent hover:bg-accent-dark text-white font-semibold whitespace-nowrap transition-colors"
                   >
                     En ucuz mağazaya git <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </OutboundLink>
                 )}
                 {rawPrices.length > 1 && (
-                  <a href="#fiyatlar" className="inline-flex items-center justify-center h-12 px-6 rounded-lg border border-slate-300 bg-white text-slate-800 font-semibold hover:border-primary hover:text-primary transition-colors">
+                  <a href="#fiyatlar" className="inline-flex items-center justify-center h-12 px-6 rounded-lg border border-slate-300 bg-white text-slate-800 font-semibold whitespace-nowrap hover:border-primary hover:text-primary transition-colors">
                     Tüm fiyatları gör
                   </a>
                 )}
-                {FeatureFlags.ENABLE_PRICE_ALERTS && (
-                  <PriceAlertModal productId={product.id} productTitle={product.title} currentPrice={lowestPrice} />
-                )}
               </div>
+              {FeatureFlags.ENABLE_PRICE_ALERTS && lowestPrice > 0 && (
+                <div className="mt-3">
+                  <PriceAlertModal productId={product.id} productTitle={product.title} currentPrice={lowestPrice} />
+                </div>
+              )}
             </div>
 
             <div className="mt-3">

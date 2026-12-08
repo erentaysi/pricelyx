@@ -127,15 +127,16 @@ export default function PriceAlertModal({ productId, productTitle, currentPrice 
     <>
       <button 
         onClick={() => setIsOpen(true)}
-        className="flex items-center gap-2 bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-600 hover:to-emerald-700 text-white px-5 py-2.5 rounded-xl font-bold transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5"
+        type="button"
+        className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline underline-offset-4"
       >
-        <Bell size={18} />
-        Zile Bas, İndirimi Kaçırma!
+        <Bell size={16} aria-hidden="true" />
+        Fiyat düşünce haber ver
       </button>
 
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden relative animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden relative animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
             {/* Header */}
             <div className="bg-slate-50 border-b border-slate-100 p-6 pt-8 pb-5 relative">
               <button 
