@@ -92,6 +92,20 @@ mağazada. Kullanıcı Piinti'ye "hangi mağaza ucuz" diye gelir; tek mağazalı
 
 ---
 
+## 1.2 için ilk bulgular (9 Aralık)
+
+2+ mağazalı 5.014 üründen 84'ünde en pahalı mağaza en ucuzun 2 katından fazla, 20'sinde 3 katından fazla.
+Anasayfadaki "mağazalar arası fark" listesi %50'nin üstünü zaten göstermiyor, yani bu ürünler sitede iddia olarak
+görünmüyor; ama ürün sayfasında yan yana duruyorlar. Üç ayrı neden var:
+
+- **Saçma fiyat:** Koçtaş'ta pazar yeri satıcısının 5 ürünü 1–2 milyon TL (nevresim takımı 2.014.755 TL).
+  Çözüm: aynı üründeki diğer mağazaların 10 katından pahalı fiyatları hiç yazmamak.
+- **Farklı ürün birleşmiş:** Nascita cımbız / kirpik kıvırıcı / kağıt törpü; tekli ve "2'li paket" deodorant;
+  Hepsiburada'da "tüm modeller için aksesuar seti" ile buharlı temizlik makinesi. Çözüm: başlıkta paket adedi,
+  "aksesuar/yedek parça/uyumlu" ve ürün türü farklıysa birleştirmeyi geri alma (yedekli, sahibinin onayıyla).
+- **Gerçek ama şüpheli fark:** aynı Dreame robot süpürge Trendyol'da 13.499, Hepsiburada'da 64.599 TL.
+  Böyle farklarda ürün sayfasında "Fiyatlar arasında büyük fark var, mağazada kontrol edin" notu.
+
 ## Sıra (önümüzdeki 4 hafta)
 
 1. **Hafta 1:** 1.2 yanlış eşleşme denetimi → 1.1 sneaker/spor model kodu eşleştirme → 6.3 hata uyarısı.
