@@ -76,7 +76,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
     brands${brand ? '!inner' : ''}(name),
     categories!inner(name, slug),
     product_prices!inner(price, vendor_id, last_updated_at, updated_at, vendors(id, name))
-  `, { count: 'exact' }).is('canonical_id', null).neq('product_prices.product_url', ''); // kopya ürünler ve linksiz fiyatlar listelenmez
+  `, { count: q ? 'exact' : 'estimated' }).is('canonical_id', null).neq('product_prices.product_url', ''); // kopya ürünler ve linksiz fiyatlar listelenmez
 
   // Önerilen: önce daha çok mağazada güncel fiyatı olanlar, sonra ucuz olan; fiyata göre sıralamada fiyatsızlar dışarıda.
   if (sort === 'price_asc' || sort === 'price_desc') {
