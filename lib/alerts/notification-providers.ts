@@ -14,6 +14,7 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { INotificationProvider, AlertNotification } from './types';
 import { SITE_URL, routes } from '@/lib/routes';
+import { SUPPORT_EMAIL } from '@/lib/contact';
 
 function linkSecret(): string | null {
   return process.env.ALERT_LINK_SECRET || null;
@@ -90,6 +91,8 @@ export class ResendEmailProvider implements INotificationProvider {
       body: JSON.stringify({
         from: process.env.ALERT_FROM_EMAIL,
         to: [notification.email],
+        // Kullanıcı e-postayı yanıtlarsa destek kutusuna düşsün (gönderen adres yanıt almıyor olabilir).
+        reply_to: process.env.ALERT_REPLY_TO || SUPPORT_EMAIL,
         subject: mail.subject,
         html: mail.html,
         text: mail.text,

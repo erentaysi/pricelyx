@@ -1,5 +1,6 @@
 import { ListingHeader } from './Listing';
-import { Instagram, Send } from 'lucide-react';
+import { Instagram, Send, Mail } from 'lucide-react';
+import { SUPPORT_EMAIL } from '@/lib/contact';
 
 /** Sabit sayfaların (hakkımızda, iletişim, SSS...) ortak çerçevesi: başlık + dar beyaz içerik alanı. */
 export default function StaticPage({ title, description, crumb, children }: {
@@ -25,11 +26,14 @@ export function Card({ title, children }: { title?: string; children: React.Reac
   );
 }
 
-/** Gerçekten kullanılan iletişim kanalları (footer ile aynı). */
+/** Gerçekten kullanılan iletişim kanalları (footer ile aynı): destek e-postası, Instagram, Telegram. */
 export function ContactLinks() {
   const cls = 'inline-flex items-center gap-2 h-11 px-4 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:border-primary hover:text-primary transition-colors';
   return (
     <div className="flex flex-wrap gap-2">
+      <a href={`mailto:${SUPPORT_EMAIL}`} className={cls}>
+        <Mail className="w-4 h-4" aria-hidden="true" /> {SUPPORT_EMAIL}
+      </a>
       <a href="https://www.instagram.com/piinti.tr" target="_blank" rel="noopener noreferrer" className={cls}>
         <Instagram className="w-4 h-4" aria-hidden="true" /> Instagram: @piinti.tr
       </a>

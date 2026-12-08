@@ -4,14 +4,14 @@ import StaticPage, { Card, ContactLinks } from '@/app/components/StaticPage';
 
 export const metadata: Metadata = {
   title: 'İletişim',
-  description: 'Piinti ile iletişime geçin: Instagram ve Telegram üzerinden mesaj atabilirsiniz.',
+  description: 'Piinti ile iletişime geçin: e-posta, Instagram ve Telegram üzerinden bize ulaşabilirsiniz.',
 };
 
 export default function Iletisim() {
   return (
     <StaticPage title="İletişim" description="Soru, öneri ya da hatalı bir fiyat bildirimi için bize mesaj atın.">
-      <Card title="Mesaj atın">
-        <p>En hızlı Instagram ve Telegram üzerinden dönüyoruz.</p>
+      <Card title="Bize yazın">
+        <p>E-posta, Instagram ya da Telegram'dan yazabilirsiniz.</p>
         <ContactLinks />
       </Card>
       <Card title="Hatalı fiyat mı gördünüz?">

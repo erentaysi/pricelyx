@@ -3,7 +3,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Link from 'next/link';
 import Image from 'next/image';
-import { Instagram, Send } from 'lucide-react';
+import { Instagram, Send, Mail } from 'lucide-react';
+import { SUPPORT_EMAIL } from '@/lib/contact';
 import { NAV_CATEGORIES } from '@/lib/nav-categories';
 import Navbar from './components/Navbar';
 import GoogleAnalytics from './components/GoogleAnalytics';
@@ -90,9 +91,10 @@ function Footer() {
             <p className="text-[13px] text-slate-600 leading-relaxed mt-3 max-w-sm">
               Piinti aynı ürünün farklı mağazalardaki fiyatlarını ve fiyat geçmişini yan yana gösterir. Satış yapmaz; seni en ucuz mağazaya yönlendirir.
             </p>
-            <div className="flex gap-2 mt-4">
+            <div className="flex flex-wrap gap-2 mt-4">
               <a href="https://www.instagram.com/piinti.tr" target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="w-10 h-10 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-primary hover:border-primary/40 transition-colors"><Instagram className="w-4 h-4" /></a>
               <a href="https://t.me/piinti" target="_blank" rel="noopener noreferrer" aria-label="Telegram fırsat kanalı" className="h-10 px-3 rounded-lg border border-slate-200 flex items-center gap-2 text-[13px] font-semibold text-slate-600 hover:text-primary hover:border-primary/40 transition-colors"><Send className="w-4 h-4" /> Telegram fırsat kanalı</a>
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="h-10 px-3 rounded-lg border border-slate-200 flex items-center gap-2 text-[13px] font-semibold text-slate-600 hover:text-primary hover:border-primary/40 transition-colors"><Mail className="w-4 h-4" aria-hidden="true" /> {SUPPORT_EMAIL}</a>
             </div>
           </div>
 

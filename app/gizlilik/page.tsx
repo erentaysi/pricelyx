@@ -16,7 +16,7 @@ export default function Gizlilik() {
             <p className="mb-4">
               6698 sayılı Kişisel Verilerin Korunması Kanunu ("KVKK") uyarınca, web sitemizi (piinti.com) ziyaret ettiğinizde işlenen kişisel verileriniz bakımından veri sorumlusu <strong>Piinti Platformu</strong>'dur.
               <br />
-              <strong>İletişim:</strong> info@piinti.com
+              <strong>İletişim:</strong> piinti.destek@gmail.com
             </p>
 
             <h3 className="mt-6 mb-2">2. Hangi Verileri Topluyoruz ve Hangi Amaçla Kullanıyoruz?</h3>
@@ -55,7 +55,7 @@ export default function Gizlilik() {
               <li>KVKK 7. maddede öngörülen şartlar çerçevesinde silinmesini/yok edilmesini isteme haklarına sahipsiniz.</li>
             </ul>
             <p className="mb-4">
-              Bu haklarınızı kullanmak için <strong>info@piinti.com</strong> adresi üzerinden bizimle iletişime geçebilirsiniz. Talepleriniz en geç 30 gün içinde ücretsiz olarak sonuçlandırılacaktır.
+              Bu haklarınızı kullanmak için <strong>piinti.destek@gmail.com</strong> adresi üzerinden bizimle iletişime geçebilirsiniz. Talepleriniz en geç 30 gün içinde ücretsiz olarak sonuçlandırılacaktır.
             </p>
 
             <h3 className="mt-6 mb-2">5. Satış Ortaklığı (Affiliate) Programları ve Üçüncü Taraf Bağlantıları</h3>
