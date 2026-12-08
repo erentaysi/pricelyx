@@ -73,11 +73,11 @@ export default function VendorApplicationPage() {
   if (status === 'success') {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white rounded-3xl p-10 text-center shadow-xl border border-slate-100">
+        <div className="max-w-md w-full bg-white rounded-xl p-10 text-center border border-slate-200">
           <div className="w-20 h-20 bg-emerald-100 text-emerald-500 rounded-full flex items-center justify-center mx-auto mb-6">
             <CheckCircle2 className="w-10 h-10" />
           </div>
-          <h2 className="text-3xl font-black text-slate-900 mb-4 tracking-tight">Başvurunuz Alındı!</h2>
+          <h2 className="text-3xl font-bold text-slate-900 mb-4 tracking-tight">Başvurunuz Alındı!</h2>
           <p className="text-slate-500 mb-8 leading-relaxed">
             Mağaza bilgileriniz ve XML entegrasyon talebiniz sistemimize ulaştı. Yöneticilerimiz verilerinizi inceledikten sonra mağazanız onaylanacaktır.
           </p>
@@ -90,22 +90,21 @@ export default function VendorApplicationPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 py-20 px-6">
-      <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-16 items-center">
+    <div className="min-h-screen bg-slate-50 py-8 md:py-12 px-4">
+      <div className="max-w-5xl mx-auto grid md:grid-cols-2 gap-8 md:gap-12 items-start">
         
         {/* Sol Taraf - Bilgi */}
         <div>
-          <div className="w-16 h-16 bg-primary/10 text-primary rounded-2xl flex items-center justify-center mb-8">
-            <Store className="w-8 h-8" />
+          <div className="w-12 h-12 bg-primary/10 text-primary rounded-xl flex items-center justify-center mb-4">
+            <Store className="w-6 h-6" aria-hidden="true" />
           </div>
-          <h1 className="text-5xl font-black text-slate-900 mb-6 tracking-tight leading-tight">
-            Satıcı Ağımıza<br />
-            <span className="text-primary">Katılın.</span>
+          <h1 className="text-2xl md:text-3xl font-bold text-slate-900 mb-3 leading-tight">
+            Mağazanızı Piinti&apos;de listeleyin
           </h1>
-          <p className="text-lg text-slate-500 mb-10 leading-relaxed">
-            Binlerce ürünü analiz eden akıllı fiyat karşılaştırma motorumuz Piinti'ye mağazanızı ekleyin. Satışlarınızı artırmak için otomatik XML entegrasyonu ile ürünlerinizi hemen listeleyin.
+          <p className="text-base text-slate-600 mb-6 leading-relaxed">
+            Mağazanızı Piinti'ye ekleyin: ürün listenizi (XML) paylaşın, ürünleriniz diğer mağazalarla aynı sayfada fiyatıyla görünsün.
           </p>
-          <ul className="space-y-6">
+          <ul className="space-y-4">
             <li className="flex items-start gap-4">
               <div className="w-8 h-8 bg-emerald-100 text-emerald-600 rounded-lg flex items-center justify-center shrink-0 mt-1">
                 <CheckCircle2 className="w-4 h-4" />
@@ -128,8 +127,8 @@ export default function VendorApplicationPage() {
         </div>
 
         {/* Sağ Taraf - Form */}
-        <div className="bg-white p-10 rounded-[2rem] shadow-2xl border border-slate-100">
-          <h3 className="text-2xl font-black text-slate-900 mb-8">Mağaza Başvuru Formu</h3>
+        <div className="bg-white p-10 rounded-xl border border-slate-200">
+          <h3 className="text-2xl font-bold text-slate-900 mb-8">Mağaza Başvuru Formu</h3>
           
           {status === 'error' && (
             <div className="bg-rose-50 text-rose-600 p-4 rounded-xl mb-6 text-sm font-bold border border-rose-100">
@@ -190,7 +189,7 @@ export default function VendorApplicationPage() {
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3 mt-4 bg-slate-50 p-4 rounded-xl border border-slate-100">
+                <div className="flex items-start gap-3 mt-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
                   <div className="flex items-center h-5">
                     <input required id="terms" type="checkbox" checked={formData.acceptedTerms} onChange={e => setFormData({...formData, acceptedTerms: e.target.checked})} className="w-4 h-4 border border-slate-300 rounded bg-white checked:bg-primary checked:border-primary focus:ring-2 focus:ring-primary/20 cursor-pointer" />
                   </div>
@@ -204,7 +203,7 @@ export default function VendorApplicationPage() {
             <button 
               type="submit" 
               disabled={status === 'loading'}
-              className="w-full bg-primary text-white font-black py-4 rounded-xl mt-6 hover:bg-primary/90 transition-all flex items-center justify-center gap-2 uppercase tracking-widest shadow-lg shadow-primary/20 disabled:opacity-70"
+              className="w-full bg-primary text-white font-bold py-4 rounded-xl mt-6 hover:bg-primary/90 transition-all flex items-center justify-center gap-2 uppercase tracking-widest disabled:opacity-70"
             >
               {status === 'loading' ? 'İşleniyor...' : (isLoginMode ? 'Giriş Yap' : 'Başvuruyu Gönder')} <ArrowRight className="w-5 h-5" />
             </button>

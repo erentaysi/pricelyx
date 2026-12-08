@@ -36,12 +36,12 @@ export default function VendorLoginPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6">
-      <div className="w-16 h-16 bg-primary/10 text-primary rounded-2xl flex items-center justify-center mb-8">
+      <div className="w-16 h-16 bg-primary/10 text-primary rounded-xl flex items-center justify-center mb-8">
         <Store className="w-8 h-8" />
       </div>
       
-      <div className="max-w-md w-full bg-white rounded-3xl p-10 shadow-2xl border border-slate-100">
-        <h2 className="text-3xl font-black text-slate-900 mb-2 text-center tracking-tight">Mağazaya Giriş Yap</h2>
+      <div className="max-w-md w-full bg-white rounded-xl p-10 border border-slate-200">
+        <h2 className="text-3xl font-bold text-slate-900 mb-2 text-center tracking-tight">Mağazaya Giriş Yap</h2>
         <p className="text-slate-500 text-sm text-center mb-8 font-medium">Satıcı paneline erişmek için bilgilerinizi girin.</p>
         
         {status === 'error' && (
@@ -69,7 +69,7 @@ export default function VendorLoginPage() {
           <button 
             type="submit" 
             disabled={status === 'loading'}
-            className="w-full bg-primary text-white font-black py-4 rounded-xl mt-6 hover:bg-primary/90 transition-all flex items-center justify-center gap-2 uppercase tracking-widest shadow-lg shadow-primary/20 disabled:opacity-70"
+            className="w-full bg-primary text-white font-bold py-4 rounded-xl mt-6 hover:bg-primary/90 transition-all flex items-center justify-center gap-2 uppercase tracking-widest disabled:opacity-70"
           >
             {status === 'loading' ? 'Giriş Yapılıyor...' : 'Giriş Yap'} <ArrowRight className="w-5 h-5" />
           </button>

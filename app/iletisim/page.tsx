@@ -1,16 +1,30 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import StaticPage, { Card, ContactLinks } from '@/app/components/StaticPage';
 
-// İçerik henüz yok ("çok yakında"): ince sayfa indekslenmesin.
 export const metadata: Metadata = {
   title: 'İletişim',
-  robots: { index: false, follow: true },
+  description: 'Piinti ile iletişime geçin: Instagram ve Telegram üzerinden mesaj atabilirsiniz.',
 };
 
 export default function Iletisim() {
   return (
-    <div className="container mx-auto px-4 py-20 min-h-[50vh] text-center">
-      <h1 className="text-4xl font-bold mb-4">İletişim</h1>
-      <p className="text-gray-600">Bu sayfa çok yakında aktif edilecektir.</p>
-    </div>
+    <StaticPage title="İletişim" description="Soru, öneri ya da hatalı bir fiyat bildirimi için bize mesaj atın.">
+      <Card title="Mesaj atın">
+        <p>En hızlı Instagram ve Telegram üzerinden dönüyoruz.</p>
+        <ContactLinks />
+      </Card>
+      <Card title="Hatalı fiyat mı gördünüz?">
+        <p>
+          Ürün sayfasının linkini ve mağazada gördüğünüz fiyatı gönderin; kontrol edip düzeltiriz. Fiyatlar mağazalardan
+          otomatik alındığı için arada kısa süreli farklar olabilir.
+        </p>
+      </Card>
+      <Card title="Mağaza misiniz?">
+        <p>
+          Ürünlerinizin Piinti&apos;de listelenmesi için <Link href="/satici/basvuru" className="text-primary font-semibold hover:underline">mağaza başvurusu</Link> yapabilirsiniz.
+        </p>
+      </Card>
+    </StaticPage>
   );
 }

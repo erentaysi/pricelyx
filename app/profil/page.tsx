@@ -94,7 +94,7 @@ export default async function ProfilePage() {
       <div className="container mx-auto px-4 max-w-5xl">
         
         {/* Profil Kartı */}
-        <div className="mb-8 p-8 bg-white border border-slate-100 rounded-3xl shadow-sm flex flex-col md:flex-row items-center md:items-start gap-6 relative overflow-hidden">
+        <div className="mb-8 p-8 bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col md:flex-row items-center md:items-start gap-6 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-64 h-64 bg-teal-400/5 rounded-full blur-[80px] pointer-events-none"></div>
           
           <div className="w-24 h-24 bg-gradient-to-tr from-slate-100 to-slate-200 rounded-full flex items-center justify-center p-1 shadow-inner relative z-10">
@@ -104,17 +104,17 @@ export default async function ProfilePage() {
           </div>
           
           <div className="flex-1 text-center md:text-left relative z-10">
-             <h1 className="text-2xl font-black tracking-tight text-slate-800">
+             <h1 className="text-2xl font-bold tracking-tight text-slate-800">
                 {user.user_metadata?.full_name || 'Piinti Üyesi'}
              </h1>
              <p className="text-slate-500 font-medium mb-4">{user.email}</p>
              
              <div className="flex flex-wrap gap-3 justify-center md:justify-start">
-                 <div className="bg-slate-50 border border-slate-100 px-4 py-2 rounded-xl flex items-center gap-2">
+                 <div className="bg-slate-50 border border-slate-200 px-4 py-2 rounded-xl flex items-center gap-2">
                      <Heart className="w-4 h-4 text-rose-500" />
                      <span className="text-sm font-bold text-slate-700">{favCount} Favori</span>
                  </div>
-                 <div className="bg-slate-50 border border-slate-100 px-4 py-2 rounded-xl flex items-center gap-2">
+                 <div className="bg-slate-50 border border-slate-200 px-4 py-2 rounded-xl flex items-center gap-2">
                      <BellRing className="w-4 h-4 text-amber-500" />
                      <span className="text-sm font-bold text-slate-700">{alertCount} Aktif Alarm</span>
                  </div>
@@ -133,16 +133,16 @@ export default async function ProfilePage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {/* Favoriler */}
-            <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
+            <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
                 <div className="flex justify-between items-center mb-6">
-                    <h2 className="text-lg font-black flex items-center gap-2 text-slate-800">
+                    <h2 className="text-lg font-bold flex items-center gap-2 text-slate-800">
                        <Heart className="w-5 h-5 text-rose-500 fill-rose-500" /> Favorilerim
                     </h2>
                     <Link href="/urunler" className="text-sm font-bold text-teal-600 hover:underline">Ürünleri Keşfet</Link>
                 </div>
                 
                 {favCount === 0 ? (
-                    <div className="text-center py-12 px-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-slate-400">
+                    <div className="text-center py-12 px-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-slate-400">
                         <Heart className="w-10 h-10 opacity-20 mx-auto mb-3" />
                         <p className="text-sm font-bold">Henüz kalbini çalan bir ürün yok.</p>
                         <p className="text-xs mt-1">Hemen fırsatları aramaya başla!</p>
@@ -157,9 +157,9 @@ export default async function ProfilePage() {
                                 <Link 
                                   href={p ? `/urun/${generateProductSlug(p.title, p.id)}` : '/urunler'} 
                                   key={fav.id} 
-                                  className="flex items-center gap-4 p-3 rounded-2xl hover:bg-slate-50 border border-transparent hover:border-slate-100 transition-colors group"
+                                  className="flex items-center gap-4 p-3 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200 transition-colors group"
                                 >
-                                    <div className="w-16 h-16 bg-white rounded-xl border border-slate-100 overflow-hidden flex-shrink-0 relative">
+                                    <div className="w-16 h-16 bg-white rounded-xl border border-slate-200 overflow-hidden flex-shrink-0 relative">
                                         {p?.image_url ? (
                                             <Image src={p.image_url} alt={p?.title || 'Ürün'} fill className="object-contain p-1" sizes="64px" />
                                         ) : (
@@ -185,16 +185,16 @@ export default async function ProfilePage() {
             </div>
 
             {/* Fiyat Alarmları */}
-            <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm">
+            <div className="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
                 <div className="flex justify-between items-center mb-6">
-                    <h2 className="text-lg font-black flex items-center gap-2 text-slate-800">
+                    <h2 className="text-lg font-bold flex items-center gap-2 text-slate-800">
                        <BellRing className="w-5 h-5 text-amber-500" /> Fiyat Kapanları
                     </h2>
                     <span className="text-xs font-bold text-slate-400 bg-slate-50 px-3 py-1 rounded-lg">{alertCount} Alarm</span>
                 </div>
                 
                 {alertCount === 0 ? (
-                    <div className="text-center py-12 px-4 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-slate-400">
+                    <div className="text-center py-12 px-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-slate-400">
                         <BellRing className="w-10 h-10 opacity-20 mx-auto mb-3" />
                         <p className="text-sm font-bold">Gözcümüz uyuyor.</p>
                         <p className="text-xs mt-1">Ürünlerdeki zil ikonuna tıklayarak alarm kurabilirsin.</p>
@@ -208,9 +208,9 @@ export default async function ProfilePage() {
                                 <Link 
                                   href={p ? `/urun/${generateProductSlug(p.title, p.id)}` : '/urunler'} 
                                   key={alert.id} 
-                                  className="flex items-center gap-4 p-3 rounded-2xl hover:bg-slate-50 border border-transparent hover:border-slate-100 transition-colors group"
+                                  className="flex items-center gap-4 p-3 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200 transition-colors group"
                                 >
-                                    <div className="w-16 h-16 bg-white rounded-xl border border-slate-100 overflow-hidden flex-shrink-0 relative">
+                                    <div className="w-16 h-16 bg-white rounded-xl border border-slate-200 overflow-hidden flex-shrink-0 relative">
                                         {p?.image_url ? (
                                             <Image src={p.image_url} alt={p?.title || 'Ürün'} fill className="object-contain p-1" sizes="64px" />
                                         ) : (
