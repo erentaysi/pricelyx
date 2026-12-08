@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { Metadata } from 'next';
-import { ShieldAlert, Users, Activity, LogOut, Settings, Send } from 'lucide-react';
+import { ShieldAlert, Users, Activity, LogOut, Settings, Send, Megaphone } from 'lucide-react';
 
 export const metadata: Metadata = {
   title: 'Admin Panel',
@@ -34,6 +34,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </Link>
           <Link href="/admin/telegram" className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/10 transition-colors text-sm font-medium text-slate-300 hover:text-white">
             <Send className="w-4 h-4" /> Telegram
+          </Link>
+          <Link href="/admin/sosyal" className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/10 transition-colors text-sm font-medium text-slate-300 hover:text-white">
+            <Megaphone className="w-4 h-4" /> Sosyal
           </Link>
           <Link href="/admin/settings" className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-white/10 transition-colors text-sm font-medium text-slate-300 hover:text-white">
             <Settings className="w-4 h-4" /> Ayarlar
