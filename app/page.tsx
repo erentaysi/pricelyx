@@ -36,12 +36,13 @@ export default async function Home() {
     { data: vendorsWithPrices },
     { count: priceCount },
     { data: dbCategories },
-    { data: allProducts }
+    { data: allProducts, error: productsError }
   ] = await Promise.all([
-    supabase.from('products').select('*', { count: 'exact', head: true }).is('canonical_id', null),
+    // Sayaçlar "+" ile gösterilir: tam sayım (yoğun saatte 5 sn) yerine planlayıcı tahmini yeterli.
+    supabase.from('products').select('*', { count: 'estimated', head: true }).is('canonical_id', null),
     // Mağaza sayısı: sitede en az bir (linkli) fiyatı gösterilen mağazalar. Test ve fiyatsız kayıtlar sayılmaz.
     supabase.from('vendors').select('id, product_prices!inner(id)').neq('product_prices.product_url', '').limit(1, { referencedTable: 'product_prices' }),
-    supabase.from('product_prices').select('*', { count: 'exact', head: true }).neq('product_url', ''),
+    supabase.from('product_prices').select('*', { count: 'estimated', head: true }).neq('product_url', ''),
     supabase.from('categories').select('id, name, slug'),
     supabase
       .from('products')
@@ -55,6 +56,11 @@ export default async function Home() {
       .order('created_at', { ascending: false })
       .limit(500)
   ]);
+  // Ürün sorgusu düşerse ürünsüz sayfa 1 saat önbellekte kalıyordu (8 Aralık). Hata fırlatınca ISR önceki dolu sayfayı
+  // sunmaya devam eder. Derleme sırasında fırlatılmaz: deploy, veritabanının o anki yavaşlığı yüzünden düşmesin.
+  if (productsError && process.env.NEXT_PHASE !== 'phase-production-build') {
+    throw new Error(`ana sayfa ürünleri alınamadı: ${productsError.message}`);
+  }
   const vendorCount = (vendorsWithPrices || []).length;
 
   // Sadece en az 1 fiyatı olan (fiyatı toplanmış) ürünleri listele
