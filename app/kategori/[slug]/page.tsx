@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { routes } from '@/lib/routes';
 import { brandSlug } from '@/lib/brands';
-import ProductCard from '@/app/components/ProductCard';
+import { ListingHeader, ChipLinks, ProductGrid } from '@/app/components/Listing';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
@@ -138,52 +138,23 @@ export default async function CategoryPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd).replace(/</g, '\\u003c') }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionLd).replace(/</g, '\\u003c') }} />
 
-      <div className="bg-slate-50 min-h-screen py-12">
-        <div className="container mx-auto px-4 max-w-7xl">
-          
-          {/* SEO Header */}
-          <div className="bg-white rounded-3xl p-8 mb-8 shadow-sm border border-slate-100 fade-in">
-            <h1 className="text-3xl md:text-5xl font-black text-slate-900 tracking-tight mb-4">
-              {category.name} <span className="text-primary">Fiyatları</span>
-            </h1>
-            <p className="text-slate-600 max-w-3xl leading-relaxed text-lg">
-              {routes.seoContent.getCategoryDescription(category.name)}
-            </p>
+      <div className="bg-slate-50 min-h-screen">
+        <ListingHeader
+          crumbs={[{ name: 'Ana sayfa', href: '/' }, { name: 'Tüm ürünler', href: '/urunler' }, { name: category.name }]}
+          title={`${category.name} fiyatları`}
+          description={routes.seoContent.getCategoryDescription(category.name)}
+        />
+        <div className="container mx-auto px-4 py-5 space-y-5">
+          <ChipLinks label="Markalar:" links={brandSlugs.map((bs, idx) => ({ name: String(brands[idx]), href: routes.categoryBrand(category.slug, bs as string) }))} />
+          <ProductGrid products={products} />
+          <div className="text-center">
+            <Link href={`/urunler?cat=${category.slug}`} className="inline-flex h-11 px-6 items-center rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:border-primary hover:text-primary transition-colors">
+              Tüm {category.name} ürünlerini filtrele ve sırala
+            </Link>
           </div>
-
-          {/* Internal Links (Brands in Category) */}
-          {brands.length > 0 && (
-            <div className="mb-8 flex flex-wrap gap-2">
-              <span className="text-sm font-bold text-slate-400 py-2 mr-2 uppercase tracking-widest">Popüler Markalar:</span>
-              {brandSlugs.map((bs, idx) => (
-                <Link key={idx} href={routes.categoryBrand(category.slug, bs as string)} className="bg-white px-4 py-2 rounded-xl text-sm font-bold text-slate-700 hover:text-primary hover:shadow-md transition-all border border-slate-200">
-                  {brands[idx]} {category.name}
-                </Link>
-              ))}
-            </div>
-          )}
-
-          {/* Product Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-
-          {/* Related Categories (Internal Linking) */}
           {relatedCategories && relatedCategories.length > 0 && (
-            <div className="mt-16 bg-white rounded-3xl p-8 shadow-sm border border-slate-100">
-              <h3 className="text-xl font-black text-slate-900 mb-6 uppercase tracking-tight">Benzer Kategorileri İncele</h3>
-              <div className="flex flex-wrap gap-3">
-                {relatedCategories.map((rc) => (
-                  <Link key={rc.slug} href={routes.category(rc.slug)} className="bg-slate-50 hover:bg-primary/5 text-slate-600 hover:text-primary border border-slate-200 px-4 py-2 rounded-xl text-sm font-bold transition-colors">
-                    {rc.name}
-                  </Link>
-                ))}
-              </div>
-            </div>
+            <ChipLinks label="Benzer kategoriler:" links={relatedCategories.map((rc) => ({ name: rc.name, href: routes.category(rc.slug) }))} />
           )}
-
         </div>
       </div>
     </>

@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { routes } from '@/lib/routes';
 import { findBrandBySlug, brandSlug } from '@/lib/brands';
-import ProductCard from '@/app/components/ProductCard';
+import { ListingHeader, ChipLinks, ProductGrid } from '@/app/components/Listing';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
@@ -117,48 +117,16 @@ export default async function CategoryBrandPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionLd) }} />
 
-      <div className="bg-slate-50 min-h-screen py-12">
-        <div className="container mx-auto px-4 max-w-7xl">
-          
-          <div className="bg-white rounded-3xl p-8 mb-8 shadow-sm border border-slate-100 fade-in flex items-center justify-between flex-wrap gap-6">
-            <div>
-              <h1 className="text-3xl md:text-5xl font-black text-slate-900 tracking-tight mb-4">
-                En Ucuz {brand.name} <span className="text-primary">{category.name}</span> Fiyatları
-              </h1>
-              <p className="text-slate-600 max-w-2xl leading-relaxed text-lg">
-                {routes.seoContent.getCategoryBrandDescription(category.name, brand.name)}
-              </p>
-            </div>
-          </div>
-
-          <div className="mb-8 flex flex-wrap gap-2">
-            <Link href={routes.category(category.slug)} className="bg-white px-4 py-2 rounded-xl text-sm font-bold text-slate-500 hover:text-slate-900 transition-all border border-slate-200 flex items-center gap-2">
-              <span className="text-lg">←</span> Tüm {category.name} Modelleri
-            </Link>
-            <Link href={routes.brand(brand.slug)} className="bg-white px-4 py-2 rounded-xl text-sm font-bold text-slate-500 hover:text-slate-900 transition-all border border-slate-200">
-              Tüm {brand.name} Ürünleri
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-
-          {relatedBrandsMap.size > 0 && (
-            <div className="mt-16 bg-white rounded-3xl p-8 shadow-sm border border-slate-100">
-              <h3 className="text-xl font-black text-slate-900 mb-6 uppercase tracking-tight">Alternatif Markalar İncele</h3>
-              <div className="flex flex-wrap gap-3">
-                {Array.from(relatedBrandsMap.entries()).slice(0, 15).map(([bSlug, bName]) => (
-                  <Link key={bSlug} href={routes.categoryBrand(category.slug, bSlug)} className="bg-slate-50 hover:bg-primary/5 text-slate-600 hover:text-primary border border-slate-200 px-4 py-2 rounded-xl text-sm font-bold transition-colors">
-                    {bName} {category.name}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
-
+      <div className="bg-slate-50 min-h-screen">
+        <ListingHeader
+          crumbs={[{ name: 'Ana sayfa', href: '/' }, { name: category.name, href: routes.category(category.slug) }, { name: brand.name }]}
+          title={`En ucuz ${brand.name} ${category.name} fiyatları`}
+          description={routes.seoContent.getCategoryBrandDescription(category.name, brand.name)}
+        />
+        <div className="container mx-auto px-4 py-5 space-y-5">
+          <ChipLinks label="Daha fazla:" links={[{ name: `Tüm ${category.name}`, href: routes.category(category.slug) }, { name: `Tüm ${brand.name} ürünleri`, href: routes.brand(brand.slug) }]} />
+          <ProductGrid products={products} />
+          <ChipLinks label="Diğer markalar:" links={Array.from(relatedBrandsMap.entries()).slice(0, 15).map(([bSlug, bName]) => ({ name: `${bName} ${category.name}`, href: routes.categoryBrand(category.slug, bSlug) }))} />
         </div>
       </div>
     </>

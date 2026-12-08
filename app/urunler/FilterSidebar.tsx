@@ -1,342 +1,200 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { ChevronDown, SlidersHorizontal, X, Check } from "lucide-react";
+import type { FilterBrand, FilterCategory } from "@/lib/listing-filters";
 
-export default function FilterSidebar({ 
-  categories, 
-  brands, 
-  currentCat, 
-  currentBrand, 
-  currentQ,
-  currentMinPrice,
-  currentMaxPrice,
-  currentSort
-}: { 
-  categories: any[], 
-  brands: any[], 
-  currentCat?: string, 
-  currentBrand?: string,
-  currentQ?: string,
-  currentMinPrice?: string,
-  currentMaxPrice?: string,
-  currentSort?: string
+import { listingUrl, type Current } from "@/lib/listing-url";
+
+const OPEN_EVENT = "piinti:open-filters";
+
+/** Telefonda sonuç listesinin üstündeki "Filtrele" düğmesi. */
+export function MobileFilterButton({ active }: { active: number }) {
+  return (
+    <button
+      onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}
+      className="md:hidden h-10 px-3 inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 cursor-pointer"
+    >
+      <SlidersHorizontal className="w-4 h-4" aria-hidden="true" /> Filtrele
+      {active > 0 && <span className="min-w-5 h-5 px-1 rounded-full bg-primary text-white text-[11px] flex items-center justify-center">{active}</span>}
+    </button>
+  );
+}
+
+/** Sıralama seçimi (veritabanında best_price / store_count ile sıralanır). */
+export function SortSelect({ current }: { current: Current }) {
+  const router = useRouter();
+  return (
+    <label className="inline-flex items-center gap-2 text-sm text-slate-600">
+      <span className="hidden sm:inline">Sırala:</span>
+      <select
+        value={current.sort || "recommended"}
+        onChange={(e) => router.push(listingUrl(current, { sort: e.target.value }))}
+        className="h-10 rounded-lg border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-800 cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary/30"
+        aria-label="Sıralama"
+      >
+        <option value="recommended">Önerilen</option>
+        <option value="price_asc">En düşük fiyat</option>
+        <option value="price_desc">En yüksek fiyat</option>
+      </select>
+    </label>
+  );
+}
+
+function Option({ selected, label, onClick, count }: { selected: boolean; label: string; onClick: () => void; count?: number }) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={selected}
+      className={`w-full flex items-center gap-2.5 px-2 py-2 rounded-md text-left text-sm transition-colors cursor-pointer ${selected ? "text-primary font-semibold bg-primary/5" : "text-slate-700 hover:bg-slate-50"}`}
+    >
+      <span className={`w-4 h-4 shrink-0 rounded border flex items-center justify-center ${selected ? "bg-primary border-primary" : "border-slate-300 bg-white"}`}>
+        {selected && <Check className="w-3 h-3 text-white" strokeWidth={3} aria-hidden="true" />}
+      </span>
+      <span className="flex-1 truncate">{label}</span>
+      {count !== undefined && <span className="text-xs text-slate-400">{count}</span>}
+    </button>
+  );
+}
+
+export default function FilterSidebar({ categories, brands, current }: {
+  categories: FilterCategory[];
+  brands: FilterBrand[];
+  current: Current;
 }) {
   const router = useRouter();
-  const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [openCategories, setOpenCategories] = useState<Record<number, boolean>>({});
+  const [open, setOpen] = useState(false);
   const [showAllBrands, setShowAllBrands] = useState(false);
+  const [brandQuery, setBrandQuery] = useState("");
+  const activeMain = categories.find((m) => m.slug === current.cat || m.subs.some((s) => s.slug === current.cat));
+  const [expanded, setExpanded] = useState<number | null>(activeMain?.id ?? null);
 
-  // Fiyat state'i
-  const [minPrice, setMinPrice] = useState(currentMinPrice || "");
-  const [maxPrice, setMaxPrice] = useState(currentMaxPrice || "");
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener(OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_EVENT, onOpen);
+  }, []);
+  useEffect(() => {
+    document.body.style.overflow = open ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
+  }, [open]);
 
-  const toggleCategory = (id: number) => {
-    setOpenCategories(prev => ({
-      ...prev,
-      [id]: !prev[id]
-    }));
+  const go = (change: Partial<Current>) => {
+    setOpen(false);
+    router.push(listingUrl(current, change));
   };
 
-  const updateFilters = (key: string, value: string | null) => {
-    const params = new URLSearchParams();
-    if (currentQ) params.set('q', currentQ);
-    if (currentCat) params.set('cat', currentCat);
-    if (currentBrand) params.set('brand', currentBrand);
-    if (currentMinPrice) params.set('min_price', currentMinPrice);
-    if (currentMaxPrice) params.set('max_price', currentMaxPrice);
-    if (currentSort) params.set('sort', currentSort);
+  const filteredBrands = brands.filter((b) => b.name.toLocaleLowerCase("tr").includes(brandQuery.toLocaleLowerCase("tr")));
+  const shownBrands = showAllBrands || brandQuery ? filteredBrands : filteredBrands.slice(0, 12);
+  const hasFilters = !!(current.cat || current.brand || current.q);
 
-    if (value) {
-      params.set(key, value);
-    } else {
-      params.delete(key);
-    }
+  const panel = (
+    <div className="divide-y divide-slate-100">
+      {hasFilters && (
+        <div className="pb-4">
+          <div className="flex flex-wrap gap-2">
+            {current.q && <Chip label={`"${current.q}"`} onRemove={() => go({ q: undefined })} />}
+            {current.cat && <Chip label={activeMain?.slug === current.cat ? activeMain.name : activeMain?.subs.find((s) => s.slug === current.cat)?.name || current.cat} onRemove={() => go({ cat: undefined })} />}
+            {current.brand && <Chip label={current.brand} onRemove={() => go({ brand: undefined })} />}
+          </div>
+          <button onClick={() => go({ q: undefined, cat: undefined, brand: undefined })} className="mt-3 text-sm font-semibold text-primary hover:underline cursor-pointer">
+            Tüm filtreleri temizle
+          </button>
+        </div>
+      )}
 
-    router.push(`/urunler?${params.toString()}`);
-  };
+      <section className={hasFilters ? "py-4" : "pb-4"}>
+        <h2 className="text-sm font-bold text-slate-900 mb-2">Kategori</h2>
+        <div className="space-y-0.5">
+          {categories.map((m) => {
+            const isOpen = expanded === m.id;
+            return (
+              <div key={m.id}>
+                <button
+                  onClick={() => (m.subs.length ? setExpanded(isOpen ? null : m.id) : go({ cat: m.slug }))}
+                  aria-expanded={m.subs.length ? isOpen : undefined}
+                  className={`w-full flex items-center justify-between px-2 py-2 rounded-md text-sm text-left cursor-pointer transition-colors ${activeMain?.id === m.id ? "text-primary font-semibold" : "text-slate-800 hover:bg-slate-50"}`}
+                >
+                  <span className="truncate">{m.name}</span>
+                  {m.subs.length > 0 && <ChevronDown className={`w-4 h-4 shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />}
+                </button>
+                {isOpen && (
+                  <div className="ml-2 pl-2 border-l border-slate-200 my-1">
+                    {m.hasProducts && <Option selected={current.cat === m.slug} label={`Tüm ${m.name}`} onClick={() => go({ cat: m.slug })} />}
+                    {m.subs.map((s) => (
+                      <Option key={s.id} selected={current.cat === s.slug} label={s.name} onClick={() => go({ cat: current.cat === s.slug ? undefined : s.slug })} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
-  const applyPriceFilter = () => {
-    const params = new URLSearchParams();
-    if (currentQ) params.set('q', currentQ);
-    if (currentCat) params.set('cat', currentCat);
-    if (currentBrand) params.set('brand', currentBrand);
-    
-    if (minPrice) params.set('min_price', minPrice);
-    if (maxPrice) params.set('max_price', maxPrice);
-
-    router.push(`/urunler?${params.toString()}`);
-    if (isMobileOpen) setIsMobileOpen(false);
-  };
-
-  const clearAllFilters = () => {
-    router.push('/urunler');
-    setIsMobileOpen(false);
-    setMinPrice("");
-    setMaxPrice("");
-  };
-
-  const displayedBrands = showAllBrands ? brands : brands.slice(0, 10);
+      {brands.length > 0 && (
+        <section className="py-4">
+          <h2 className="text-sm font-bold text-slate-900 mb-2">Marka</h2>
+          {brands.length > 12 && (
+            <input
+              type="search"
+              value={brandQuery}
+              onChange={(e) => setBrandQuery(e.target.value)}
+              placeholder="Marka ara"
+              aria-label="Marka ara"
+              className="w-full h-9 mb-2 px-3 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          )}
+          <div className="space-y-0.5">
+            {shownBrands.map((b) => (
+              <Option key={b.name} selected={current.brand === b.name} label={b.name} onClick={() => go({ brand: current.brand === b.name ? undefined : b.name })} />
+            ))}
+            {brandQuery && shownBrands.length === 0 && <p className="text-sm text-slate-500 px-2 py-2">Marka bulunamadı</p>}
+          </div>
+          {!brandQuery && filteredBrands.length > 12 && (
+            <button onClick={() => setShowAllBrands((v) => !v)} className="mt-2 px-2 text-sm font-semibold text-primary hover:underline cursor-pointer">
+              {showAllBrands ? "Daha az göster" : `Tüm markalar (${filteredBrands.length})`}
+            </button>
+          )}
+        </section>
+      )}
+    </div>
+  );
 
   return (
     <>
-      {/* Mobil Filtre Butonu */}
-      <div className="md:hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-40">
-        <button 
-          onClick={() => setIsMobileOpen(true)}
-          className="bg-slate-900 text-white px-8 py-3 rounded-full font-bold shadow-xl shadow-slate-900/20 flex items-center gap-2"
-        >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" /></svg>
-          Filtrele
-        </button>
-      </div>
-
-      {/* Mobil Arkaplan Karartma */}
-      {isMobileOpen && (
-        <div className="md:hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50" onClick={() => setIsMobileOpen(false)}></div>
-      )}
-
-      {/* Sidebar / Modal */}
-      <aside className={`
-        fixed md:sticky top-0 md:top-24 bottom-0 left-0 right-0 md:right-auto z-50 md:z-10
-        w-full md:w-72 flex-shrink-0 bg-white md:bg-transparent
-        transform transition-transform duration-300 ease-in-out
-        ${isMobileOpen ? 'translate-y-0 mt-20 rounded-t-3xl shadow-2xl' : 'translate-y-full md:translate-y-0'}
-      `}>
-        <div className="bg-white md:shadow-lg md:rounded-2xl p-6 h-full md:h-auto overflow-y-auto border-t md:border border-slate-100 hide-scrollbar pb-32 md:pb-6">
-          
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="font-black text-xl text-slate-800 flex items-center gap-2">
-              <svg className="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
-              Filtreler
-            </h2>
-            <div className="flex items-center gap-2">
-              {(currentCat || currentBrand || currentMinPrice || currentMaxPrice || currentQ) && (
-                <button onClick={clearAllFilters} className="text-xs font-bold text-red-500 hover:text-red-700 bg-red-50 px-2 py-1 rounded">Temizle</button>
-              )}
-              <button onClick={() => setIsMobileOpen(false)} className="md:hidden p-2 text-slate-400 hover:text-slate-600 bg-slate-100 rounded-full">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
-              </button>
-            </div>
-          </div>
-          
-          {currentQ && (
-            <div className="mb-6 p-3 bg-blue-50 text-blue-800 text-sm rounded-lg flex items-center justify-between border border-blue-100">
-               <span>Arama: <b>{currentQ}</b></span>
-               <button onClick={() => updateFilters('q', null)} className="text-xl font-bold leading-none hover:text-red-500">&times;</button>
-            </div>
-          )}
-
-          {/* Kategori Accordion */}
-          <div className="mb-8 border-b border-slate-100 pb-6">
-            <h3 className="font-bold mb-4 text-slate-800 flex items-center justify-between">
-              Kategori
-            </h3>
-            <div className="space-y-1">
-              <label className={`flex items-center gap-3 cursor-pointer p-2 rounded-lg transition-colors ${!currentCat ? 'bg-primary/5 text-primary' : 'hover:bg-slate-50 text-slate-600'}`}>
-                <input 
-                  type="radio" 
-                  name="kategori" 
-                  className="hidden"
-                  onChange={() => updateFilters('cat', null)}
-                  checked={!currentCat}
-                />
-                <div className={`w-4 h-4 rounded border flex items-center justify-center ${!currentCat ? 'border-primary bg-primary' : 'border-slate-300'}`}>
-                  {!currentCat && <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" /></svg>}
-                </div>
-                <span className="text-sm font-semibold">Tüm Kategoriler</span>
-              </label>
-
-              {categories.map(main => {
-                const isOpen = openCategories[main.id];
-                const hasActiveSub = main.subs?.some((sub: any) => sub.slug === currentCat);
-                const hasSubs = main.subs && main.subs.length > 0;
-                
-                return (
-                  <div key={main.id} className="pt-1">
-                    <button 
-                      onClick={() => {
-                        if (hasSubs) {
-                           toggleCategory(main.id);
-                        } else {
-                           updateFilters('cat', main.slug);
-                           if (isMobileOpen) setIsMobileOpen(false);
-                        }
-                      }}
-                      className={`w-full flex items-center justify-between p-2 rounded-lg text-sm font-semibold transition-all ${hasActiveSub || currentCat === main.slug ? 'text-primary bg-primary/5' : 'text-slate-700 hover:bg-slate-50'}`}
-                    >
-                      <span className="flex items-center gap-2">
-                        <span>{main.icon}</span> {main.name}
-                      </span>
-                      {hasSubs && (
-                        <svg className={`w-4 h-4 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" /></svg>
-                      )}
-                    </button>
-                    
-                    {isOpen && main.subs && (
-                      <div className="pl-6 pr-2 mt-1 space-y-1 border-l-2 border-slate-100 ml-4 py-1">
-                        {main.subs.map((sub: any) => (
-                          <label key={sub.slug} className={`flex items-center gap-3 cursor-pointer p-2 rounded-lg transition-colors ${currentCat === sub.slug ? 'bg-slate-100 text-slate-900' : 'hover:bg-slate-50 text-slate-500'}`}>
-                            <input 
-                              type="radio" 
-                              name="kategori" 
-                              className="hidden"
-                              onChange={() => {
-                                updateFilters('cat', sub.slug);
-                                if (isMobileOpen) setIsMobileOpen(false);
-                              }}
-                              checked={currentCat === sub.slug}
-                            />
-                            <div className={`w-3 h-3 rounded-full flex items-center justify-center ${currentCat === sub.slug ? 'border-4 border-primary' : 'border-2 border-slate-300'}`}>
-                            </div>
-                            <span className={`text-sm ${currentCat === sub.slug ? 'font-bold' : 'font-medium'}`}>{sub.name}</span>
-                          </label>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Marka Filtresi */}
-          <div className="mb-8 border-b border-slate-100 pb-6">
-            <h3 className="font-bold mb-4 text-slate-800">Marka</h3>
-            <div className="space-y-1">
-              <label className={`flex items-center gap-3 cursor-pointer p-2 rounded-lg transition-colors ${!currentBrand ? 'bg-primary/5 text-primary' : 'hover:bg-slate-50 text-slate-600'}`}>
-                <input 
-                  type="radio" 
-                  name="marka" 
-                  className="hidden"
-                  onChange={() => updateFilters('brand', null)}
-                  checked={!currentBrand}
-                />
-                <div className={`w-4 h-4 rounded border flex items-center justify-center ${!currentBrand ? 'border-primary bg-primary' : 'border-slate-300'}`}>
-                  {!currentBrand && <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" /></svg>}
-                </div>
-                <span className="text-sm font-semibold">Tümü</span>
-              </label>
-              
-              {displayedBrands.map(brand => (
-                <label key={brand.name} className={`flex items-center gap-3 cursor-pointer p-2 rounded-lg transition-colors ${currentBrand === brand.name ? 'bg-slate-100 text-slate-900' : 'hover:bg-slate-50 text-slate-500'}`}>
-                  <input 
-                    type="radio" 
-                    name="marka" 
-                    className="hidden"
-                    onChange={() => {
-                      updateFilters('brand', brand.name);
-                      if (isMobileOpen) setIsMobileOpen(false);
-                    }}
-                    checked={currentBrand === brand.name}
-                  />
-                  <div className={`w-3 h-3 rounded-full flex items-center justify-center ${currentBrand === brand.name ? 'border-4 border-primary' : 'border-2 border-slate-300'}`}>
-                  </div>
-                  <span className={`text-sm ${currentBrand === brand.name ? 'font-bold' : 'font-medium'}`}>{brand.name}</span>
-                </label>
-              ))}
-            </div>
-            
-            {brands.length > 10 && (
-              <button 
-                onClick={() => setShowAllBrands(!showAllBrands)}
-                className="mt-3 text-sm font-bold text-primary hover:text-primary/80 flex items-center gap-1 w-full p-2"
-              >
-                {showAllBrands ? 'Daha Az Göster' : `Tümünü Gör (${brands.length})`}
-              </button>
-            )}
-          </div>
-
-          {/* Fiyat Aralığı Filtresi - DB seviyesinde min_price kolonu eklenene kadar şimdilik gizlendi */}
-          {/*
-          <div>
-            <h3 className="font-bold mb-4 text-slate-800">Fiyat Aralığı</h3>
-            <div className="flex items-center gap-2 mb-3">
-              <div className="relative flex-1">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm">₺</span>
-                <input 
-                  type="number" 
-                  placeholder="En Az"
-                  value={minPrice}
-                  onChange={(e) => setMinPrice(e.target.value)}
-                  className="w-full pl-7 pr-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                />
-              </div>
-              <span className="text-slate-400">-</span>
-              <div className="relative flex-1">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm">₺</span>
-                <input 
-                  type="number" 
-                  placeholder="En Çok"
-                  value={maxPrice}
-                  onChange={(e) => setMaxPrice(e.target.value)}
-                  className="w-full pl-7 pr-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
-                />
-              </div>
-            </div>
-            <button 
-              onClick={applyPriceFilter}
-              className="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2 rounded-xl text-sm transition-colors"
-            >
-              Uygula
-            </button>
-          </div>
-          */}
-
-          {/* Sıralama */}
-          <div className="pt-6 mt-6 border-t border-slate-100">
-            <h3 className="font-bold mb-4 text-slate-800">Sıralama</h3>
-            <div className="flex flex-col gap-2">
-              <label className={`flex items-center gap-3 cursor-pointer p-2 rounded-lg transition-colors ${(!currentSort || currentSort === 'recommended') ? 'bg-slate-100 text-slate-900' : 'hover:bg-slate-50 text-slate-500'}`}>
-                <input 
-                  type="radio" 
-                  name="sort" 
-                  className="hidden"
-                  onChange={() => {
-                    updateFilters('sort', 'recommended');
-                    if (isMobileOpen) setIsMobileOpen(false);
-                  }}
-                  checked={!currentSort || currentSort === 'recommended'}
-                />
-                <div className={`w-3 h-3 rounded-full flex items-center justify-center ${(!currentSort || currentSort === 'recommended') ? 'border-4 border-primary' : 'border-2 border-slate-300'}`}></div>
-                <span className={`text-sm ${(!currentSort || currentSort === 'recommended') ? 'font-bold' : 'font-medium'}`}>Önerilen (çok mağazalı önce)</span>
-              </label>
-              
-              {/* Fiyata göre sıralama: products.best_price (veritabanında) */}
-              <label className={`flex items-center gap-3 cursor-pointer p-2 rounded-lg transition-colors ${currentSort === 'price_asc' ? 'bg-slate-100 text-slate-900' : 'hover:bg-slate-50 text-slate-500'}`}>
-                <input 
-                  type="radio" 
-                  name="sort" 
-                  className="hidden"
-                  onChange={() => {
-                    updateFilters('sort', 'price_asc');
-                    if (isMobileOpen) setIsMobileOpen(false);
-                  }}
-                  checked={currentSort === 'price_asc'}
-                />
-                <div className={`w-3 h-3 rounded-full flex items-center justify-center ${currentSort === 'price_asc' ? 'border-4 border-primary' : 'border-2 border-slate-300'}`}></div>
-                <span className={`text-sm ${currentSort === 'price_asc' ? 'font-bold' : 'font-medium'}`}>Artan Fiyat (En Ucuz)</span>
-              </label>
-
-              <label className={`flex items-center gap-3 cursor-pointer p-2 rounded-lg transition-colors ${currentSort === 'price_desc' ? 'bg-slate-100 text-slate-900' : 'hover:bg-slate-50 text-slate-500'}`}>
-                <input 
-                  type="radio" 
-                  name="sort" 
-                  className="hidden"
-                  onChange={() => {
-                    updateFilters('sort', 'price_desc');
-                    if (isMobileOpen) setIsMobileOpen(false);
-                  }}
-                  checked={currentSort === 'price_desc'}
-                />
-                <div className={`w-3 h-3 rounded-full flex items-center justify-center ${currentSort === 'price_desc' ? 'border-4 border-primary' : 'border-2 border-slate-300'}`}></div>
-                <span className={`text-sm ${currentSort === 'price_desc' ? 'font-bold' : 'font-medium'}`}>Azalan Fiyat (En Pahalı)</span>
-              </label>
-            </div>
-          </div>
-
+      <aside className="hidden md:block w-60 shrink-0">
+        <div className="sticky top-20 bg-white rounded-xl border border-slate-200 p-4 max-h-[calc(100vh-6rem)] overflow-y-auto">
+          {panel}
         </div>
       </aside>
+
+      {open && (
+        <div className="md:hidden fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label="Filtreler">
+          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setOpen(false)} />
+          <div className="absolute inset-x-0 bottom-0 max-h-[85vh] bg-white rounded-t-2xl flex flex-col">
+            <div className="flex items-center justify-between px-4 h-14 border-b border-slate-100">
+              <h2 className="text-base font-bold text-slate-900">Filtrele</h2>
+              <button onClick={() => setOpen(false)} className="w-11 h-11 -mr-2 flex items-center justify-center rounded-lg hover:bg-slate-100 cursor-pointer" aria-label="Kapat">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="overflow-y-auto px-4 py-4">{panel}</div>
+          </div>
+        </div>
+      )}
     </>
+  );
+}
+
+function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1 h-8 pl-3 pr-1 rounded-full bg-primary/10 text-primary text-[13px] font-semibold">
+      <span className="truncate max-w-[160px]">{label}</span>
+      <button onClick={onRemove} className="w-6 h-6 rounded-full flex items-center justify-center hover:bg-primary/20 cursor-pointer" aria-label={`${label} filtresini kaldır`}>
+        <X className="w-3.5 h-3.5" />
+      </button>
+    </span>
   );
 }

@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { routes } from '@/lib/routes';
 import { findBrandBySlug } from '@/lib/brands';
-import ProductCard from '@/app/components/ProductCard';
+import { ListingHeader, ChipLinks, ProductGrid } from '@/app/components/Listing';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
@@ -115,42 +115,15 @@ export default async function BrandPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd).replace(/</g, '\\u003c') }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionLd).replace(/</g, '\\u003c') }} />
 
-      <div className="bg-slate-50 min-h-screen py-12">
-        <div className="container mx-auto px-4 max-w-7xl">
-          
-          <div className="bg-white rounded-3xl p-8 mb-8 shadow-sm border border-slate-100 fade-in flex items-center justify-between flex-wrap gap-6">
-            <div>
-              <h1 className="text-3xl md:text-5xl font-black text-slate-900 tracking-tight mb-4">
-                {brand.name} <span className="text-primary">Ürünleri</span>
-              </h1>
-              <p className="text-slate-600 max-w-2xl leading-relaxed text-lg">
-                {routes.seoContent.getBrandDescription(brand.name)}
-              </p>
-            </div>
-            {/* Marka Logosu Gelebilir */}
-            <div className="w-24 h-24 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-center">
-               <span className="text-3xl font-black text-slate-300">{brand.name.substring(0,2).toUpperCase()}</span>
-            </div>
-          </div>
-
-          {/* Internal Links (Categories of this Brand) */}
-          {categoriesMap.size > 0 && (
-            <div className="mb-8 flex flex-wrap gap-2">
-              <span className="text-sm font-bold text-slate-400 py-2 mr-2 uppercase tracking-widest">Marka Kategorileri:</span>
-              {Array.from(categoriesMap.entries()).map(([catSlug, catName]) => (
-                <Link key={catSlug} href={routes.categoryBrand(catSlug, brand.slug)} className="bg-white px-4 py-2 rounded-xl text-sm font-bold text-slate-700 hover:text-primary hover:shadow-md transition-all border border-slate-200">
-                  {brand.name} {catName}
-                </Link>
-              ))}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {products.map((product) => (
-              <ProductCard key={product.id} product={product} />
-            ))}
-          </div>
-
+      <div className="bg-slate-50 min-h-screen">
+        <ListingHeader
+          crumbs={[{ name: 'Ana sayfa', href: '/' }, { name: 'Tüm ürünler', href: '/urunler' }, { name: brand.name }]}
+          title={`${brand.name} ürünleri ve fiyatları`}
+          description={routes.seoContent.getBrandDescription(brand.name)}
+        />
+        <div className="container mx-auto px-4 py-5 space-y-5">
+          <ChipLinks label="Kategoriler:" links={Array.from(categoriesMap.entries()).map(([catSlug, catName]) => ({ name: `${brand.name} ${catName}`, href: routes.categoryBrand(catSlug, brand.slug) }))} />
+          <ProductGrid products={products} />
         </div>
       </div>
     </>
