@@ -3,22 +3,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Link from 'next/link';
 import Image from 'next/image';
-import { 
-  Info, 
-  Phone, 
-  Briefcase, 
-  HelpCircle, 
-  FileText, 
-  ShieldCheck, 
-  Mail,
-  MapPin,
-  Instagram,
-  Twitter,
-  Linkedin,
-  Facebook,
-  BookOpen,
-  Store
-} from 'lucide-react';
+import { Instagram, Send } from 'lucide-react';
+import { NAV_CATEGORIES } from '@/lib/nav-categories';
 import Navbar from './components/Navbar';
 import GoogleAnalytics from './components/GoogleAnalytics';
 import ServiceWorkerRegister from './components/ServiceWorkerRegister';
@@ -92,78 +78,62 @@ export default function RootLayout({
 
 
 function Footer() {
+  const col = 'text-[13px] text-slate-600 hover:text-primary transition-colors';
   return (
-    <footer className="bg-slate-900 text-white pt-20 pb-10">
-        <div className="container mx-auto px-4">
-            <div className="grid md:grid-cols-4 gap-12 mb-16">
-                <div className="col-span-1 md:col-span-1">
-                    <Link href="/" className="inline-block mb-6 relative w-[140px] h-[45px]">
-                      <Image 
-                        src="/logo.png" 
-                        alt="Piinti Logo" 
-                        fill 
-                        className="object-contain filter brightness-0 invert opacity-90"
-                      />
-                    </Link>
-                    <p className="text-slate-300 text-sm leading-relaxed mb-8">
-                      Piinti, farklı mağazalardaki fiyatları ve fiyat geçmişini bir arada göstererek alışveriş kararınızı kolaylaştırır.
-                    </p>
-                    <div className="flex gap-4">
-                        <a href="#" aria-label="Twitter" className="w-10 h-10 rounded-full border border-slate-700 flex items-center justify-center hover:bg-white hover:text-slate-900 transition-all duration-300"><Twitter className="w-4 h-4" /></a>
-                        <a href="#" aria-label="Instagram" className="w-10 h-10 rounded-full border border-slate-700 flex items-center justify-center hover:bg-white hover:text-slate-900 transition-all duration-300"><Instagram className="w-4 h-4" /></a>
-                        <a href="#" aria-label="Linkedin" className="w-10 h-10 rounded-full border border-slate-700 flex items-center justify-center hover:bg-white hover:text-slate-900 transition-all duration-300"><Linkedin className="w-4 h-4" /></a>
-                    </div>
-                </div>
-                
-                <div>
-                    <h4 className="font-bold mb-6 text-white text-lg tracking-tight">Hızlı Linkler</h4>
-                    <ul className="space-y-4">
-                        <li><Link href="/hakkimizda" className="text-slate-300 hover:text-white transition-colors flex items-center gap-3 text-sm underline-offset-4 hover:underline"><Info className="w-4 h-4" /> Hakkımızda</Link></li>
-                        <li><Link href="/iletisim" className="text-slate-300 hover:text-white transition-colors flex items-center gap-3 text-sm underline-offset-4 hover:underline"><Mail className="w-4 h-4" /> İletişim</Link></li>
-                        <li><Link href="/kariyer" className="text-slate-300 hover:text-white transition-colors flex items-center gap-3 text-sm underline-offset-4 hover:underline"><Briefcase className="w-4 h-4" /> Kariyer</Link></li>
-                        <li><Link href="/blog" className="text-slate-300 hover:text-white transition-colors flex items-center gap-3 text-sm underline-offset-4 hover:underline"><BookOpen className="w-4 h-4" /> Rehber & Blog</Link></li>
-                        <li className="pt-2"><Link href="/satici/basvuru" className="text-emerald-400 hover:text-emerald-300 transition-colors flex items-center gap-3 text-sm font-bold underline-offset-4 hover:underline"><Store className="w-4 h-4" /> Mağaza Açın</Link></li>
-                        <li><Link href="/satici/giris" className="text-emerald-400 hover:text-emerald-300 transition-colors flex items-center gap-3 text-sm font-bold underline-offset-4 hover:underline"><Store className="w-4 h-4" /> Mağaza Girişi</Link></li>
-                    </ul>
-                </div>
-                
-                <div>
-                    <h4 className="font-bold mb-6 text-white text-lg tracking-tight">Yardım & Destek</h4>
-                    <ul className="space-y-4">
-                        <li><Link href="/sss" className="text-slate-300 hover:text-white transition-colors flex items-center gap-3 text-sm underline-offset-4 hover:underline"><HelpCircle className="w-4 h-4" /> SSS</Link></li>
-                        <li><Link href="/sartlar" className="text-slate-300 hover:text-white transition-colors flex items-center gap-3 text-sm underline-offset-4 hover:underline"><FileText className="w-4 h-4" /> Kullanım Koşulları</Link></li>
-                        <li><Link href="/gizlilik" className="text-slate-300 hover:text-white transition-colors flex items-center gap-3 text-sm underline-offset-4 hover:underline"><ShieldCheck className="w-4 h-4" /> Gizlilik Politikası</Link></li>
-                    </ul>
-                </div>
+    <footer className="bg-white border-t border-slate-200">
+      <div className="container mx-auto px-4 pt-10 pb-6">
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="lg:col-span-2">
+            <Link href="/" aria-label="Piinti anasayfa" className="inline-block">
+              <Image src="/brand/piinti-logo.png" alt="Piinti" width={358} height={160} className="h-9 w-auto" />
+            </Link>
+            <p className="text-[13px] text-slate-600 leading-relaxed mt-3 max-w-sm">
+              Piinti aynı ürünün farklı mağazalardaki fiyatlarını ve fiyat geçmişini yan yana gösterir. Satış yapmaz; seni en ucuz mağazaya yönlendirir.
+            </p>
+            <div className="flex gap-2 mt-4">
+              <a href="https://www.instagram.com/piinti.tr" target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="w-10 h-10 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-primary hover:border-primary/40 transition-colors"><Instagram className="w-4 h-4" /></a>
+              <a href="https://t.me/piinti" target="_blank" rel="noopener noreferrer" aria-label="Telegram fırsat kanalı" className="h-10 px-3 rounded-lg border border-slate-200 flex items-center gap-2 text-[13px] font-semibold text-slate-600 hover:text-primary hover:border-primary/40 transition-colors"><Send className="w-4 h-4" /> Telegram fırsat kanalı</a>
+            </div>
+          </div>
 
-                <div>
-                    <h4 className="font-bold mb-6 text-white text-lg tracking-tight">Merkez Ofis</h4>
-                    <ul className="space-y-4">
-                        <li className="text-slate-300 flex items-start gap-3 text-sm">
-                          <MapPin className="w-5 h-5 shrink-0 text-primary" />
-                          <span>Levent, Büyükdere Cd. No:199, 34394 Şişli/İstanbul</span>
-                        </li>
-                        <li className="text-slate-300 flex items-center gap-3 text-sm">
-                          <Phone className="w-5 h-5 shrink-0 text-primary" />
-                          <span>+90 212 999 88 77</span>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-            
-            <div className="border-t border-slate-800 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
-                <div className="flex flex-col gap-1">
-                  <p className="text-slate-500 text-xs font-medium uppercase tracking-widest">&copy; 2026 Piinti - Engineered for Excellence</p>
-                  <p className="text-slate-600 text-[10px] uppercase tracking-wider">
-                    Amazon Associates ve diğer affiliate programları katılımcısı olarak, nitelikli satın alımlardan komisyon kazanabiliriz.
-                  </p>
-                </div>
-                <div className="flex gap-6">
-                  <span className="text-[10px] text-slate-600 font-bold tracking-tighter uppercase border border-slate-700 px-2 py-1 rounded">SSL Secure</span>
-                  <span className="text-[10px] text-slate-600 font-bold tracking-tighter uppercase border border-slate-700 px-2 py-1 rounded">256-Bit Cryptography</span>
-                </div>
-            </div>
+          <div>
+            <h2 className="text-sm font-bold text-slate-900 mb-3">Popüler kategoriler</h2>
+            <ul className="space-y-2">
+              {NAV_CATEGORIES.slice(0, 7).map((c) => (
+                <li key={c.slug}><Link href={`/kategori/${c.slug}`} className={col}>{c.name}</Link></li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <h2 className="text-sm font-bold text-slate-900 mb-3">Piinti</h2>
+            <ul className="space-y-2">
+              <li><Link href="/urunler" className={col}>Tüm ürünler</Link></li>
+              <li><Link href="/kampanyalar" className={col}>Kampanyalar</Link></li>
+              <li><Link href="/blog" className={col}>Rehber & Blog</Link></li>
+              <li><Link href="/hakkimizda" className={col}>Hakkımızda</Link></li>
+              <li><Link href="/iletisim" className={col}>İletişim</Link></li>
+              <li><Link href="/kariyer" className={col}>Kariyer</Link></li>
+            </ul>
+          </div>
+
+          <div>
+            <h2 className="text-sm font-bold text-slate-900 mb-3">Yardım</h2>
+            <ul className="space-y-2">
+              <li><Link href="/sss" className={col}>Sıkça sorulan sorular</Link></li>
+              <li><Link href="/sartlar" className={col}>Kullanım koşulları</Link></li>
+              <li><Link href="/gizlilik" className={col}>Gizlilik politikası</Link></li>
+              <li><Link href="/satici/basvuru" className={col}>Mağazanı ekle</Link></li>
+              <li><Link href="/satici/giris" className={col}>Mağaza girişi</Link></li>
+            </ul>
+          </div>
         </div>
-   </footer>
-  )
+
+        <div className="border-t border-slate-200 mt-8 pt-5 text-[12px] text-slate-500 space-y-1">
+          <p>&copy; {new Date().getFullYear()} Piinti. Fiyatlar mağazaların ürün listelerinden alınır; son fiyatı mağazanın sitesinde kontrol et.</p>
+          <p>Amazon Associates ve diğer ortaklık (affiliate) programlarının katılımcısı olarak, bu linklerden yapılan uygun alışverişlerden komisyon kazanabiliriz. Bu sana ek bir maliyet getirmez.</p>
+        </div>
+      </div>
+    </footer>
+  );
 }

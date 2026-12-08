@@ -9,8 +9,9 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        primary: '#2E86AB',
-        accent: '#A23B72',
+        // Logodaki mavi ve turuncu
+        primary: { DEFAULT: '#1463D9', dark: '#0F4FB0' },
+        accent: { DEFAULT: '#F25C05', dark: '#C94A02' },
         dark: {
           DEFAULT: '#1a1a1a',
           bg: '#121212',
