@@ -121,7 +121,7 @@ export default async function BlogIndexPage() {
                 <div className="flex items-center gap-1.5 text-slate-500 text-xs mb-2">
                   <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
                   <time dateTime={blog.published_at || undefined}>
-                    {blog.published_at && new Date(blog.published_at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                    {blog.published_at && new Date(blog.published_at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul' })}
                   </time>
                 </div>
                 <h2 className="text-base md:text-lg font-bold text-slate-900 mb-2 line-clamp-2 group-hover:text-primary transition-colors">{blog.title}</h2>
