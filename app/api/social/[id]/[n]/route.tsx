@@ -26,12 +26,16 @@ const font = (origin: string, file: string) =>
 
 const tl = (n: number) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: n < 100 ? 2 : 0 }).format(n) + ' TL';
 
-// Satori yalnızca PNG/JPEG/GIF/SVG çizer; WebP/AVIF gelirse görselsiz devam edilir.
-async function imageData(url: string | null): Promise<string | null> {
+// Satori yalnızca PNG/JPEG/GIF/SVG çizer. WebP/AVIF gelirse (Casper, Gratis vb.) görsel wsrv.nl üzerinden PNG'ye
+// çevrilip bir kez daha denenir; o da olmazsa görselsiz devam edilir.
+async function imageData(url: string | null, converted = false): Promise<string | null> {
   if (!url) return null;
   try {
-    const res = await fetch(url, { headers: { 'User-Agent': 'PiintiBot/1.0 (+https://piinti.com)' }, signal: AbortSignal.timeout(6000) });
+    const res = await fetch(url, { headers: { 'User-Agent': 'PiintiBot/1.0 (+https://piinti.com)' }, signal: AbortSignal.timeout(converted ? 9000 : 6000) });
     const type = (res.headers.get('content-type') || '').split(';')[0].trim();
+    if (res.ok && !converted && /^image\/(webp|avif)$/.test(type)) {
+      return imageData(`https://wsrv.nl/?url=${encodeURIComponent(url)}&output=png&w=600`, true);
+    }
     if (!res.ok || !/^image\/(png|jpe?g|gif)$/.test(type)) return null;
     const buf = new Uint8Array(await res.arrayBuffer());
     if (buf.length > 3_000_000) return null;

@@ -16,7 +16,7 @@ export default async function SocialPreview({ params }: { params: { id: string }
   const { data: post } = await supabaseAdmin.from('social_posts').select('*').eq('id', params.id).maybeSingle<SocialPostRow>();
   if (!post) notFound();
   // Slayt görselleri değişmez diye kalıcı önbellekte; gönderi yeniden üretilirse adres değişsin diye içerik özeti eklenir.
-  const v = createHash('sha1').update(JSON.stringify(post.slides)).digest('hex').slice(0, 8);
+  const v = createHash('sha1').update(JSON.stringify(post.slides) + ':webp-png').digest('hex').slice(0, 8);
   const img = (i: number) => `/api/social/${post.id}/${i + 1}.png?v=${v}`;
   return (
     <main className="min-h-screen bg-slate-50 pt-24 pb-16">
