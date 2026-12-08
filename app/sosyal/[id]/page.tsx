@@ -19,7 +19,7 @@ export default async function SocialPreview({ params }: { params: { id: string }
   const v = createHash('sha1').update(JSON.stringify(post.slides) + ':webp-png').digest('hex').slice(0, 8);
   const img = (i: number) => `/api/social/${post.id}/${i + 1}.png?v=${v}`;
   return (
-    <main className="min-h-screen bg-slate-50 pt-24 pb-16">
+    <main className="min-h-screen bg-slate-50 pt-6 pb-12">
       <div className="max-w-6xl mx-auto px-4">
         <h1 className="text-2xl md:text-3xl font-black text-slate-900">{post.title}</h1>
         <p className="text-sm text-slate-500 mt-1">{post.kind} · {post.slides.length} slayt · durum: {post.status}</p>
