@@ -238,10 +238,10 @@ function AiSummaryPanel({ productId }: { productId: string }) {
         <button
           onClick={fetchSummary}
           id="ai-summarize-reviews-btn"
-          className="w-full sm:w-auto bg-slate-900 text-white px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest hover:-translate-y-0.5 transition-all shadow-lg shadow-slate-900/20 flex items-center gap-2 justify-center"
+          className="w-full sm:w-auto bg-primary hover:bg-primary-dark text-white px-5 h-11 rounded-lg text-sm font-semibold transition-colors flex items-center gap-2 justify-center"
         >
-          <Sparkles className="w-4 h-4 text-primary" />
-          Yapay Zeka ile Yorumları Özetle
+          <Sparkles className="w-4 h-4" aria-hidden="true" />
+          Yorumları yapay zekâ ile özetle
         </button>
       )}
     </div>
@@ -269,18 +269,16 @@ export default function ReviewSummary({ productId, reviews }: ReviewSummaryProps
   const hasReviews = reviews && reviews.length > 0;
 
   return (
-    <div className="bg-white p-8 rounded-[2rem] mb-10 border border-slate-100 shadow-xl shadow-slate-100/50 relative overflow-hidden">
-      {/* Üst sol aksan çizgisi */}
-      <div className="absolute top-0 left-0 w-2 h-full bg-primary opacity-10" />
+    <div className="bg-white p-4 md:p-5 rounded-xl border border-slate-200">
 
       {/* Başlık */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h3
             id="reviews-heading"
-            className="text-xl font-bold flex items-center gap-3 text-slate-900 leading-none mb-1"
+            className="text-base md:text-lg font-bold flex items-center gap-2 text-slate-900 mb-1"
           >
-            <MessageSquare className="w-6 h-6 text-primary" />
+            <MessageSquare className="w-5 h-5 text-primary" aria-hidden="true" />
             Kullanıcı Yorumları
           </h3>
           <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">

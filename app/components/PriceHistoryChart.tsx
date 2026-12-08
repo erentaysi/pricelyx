@@ -69,8 +69,8 @@ function CustomTooltip({ active, payload, stores }: TooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
   const row = payload[0].payload;
   return (
-    <div className="bg-white border border-slate-100 shadow-xl rounded-2xl p-4 min-w-[180px]">
-      <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-2">{formatFullDate(row.t)}</p>
+    <div className="bg-white border border-slate-200 shadow-md rounded-lg p-3 min-w-[180px]">
+      <p className="text-xs font-medium text-slate-500 mb-1.5">{formatFullDate(row.t)}</p>
       {row.min !== null && (
         <p className="text-2xl font-black text-slate-900 tabular-nums">
           {trPrice(row.min)} <span className="text-base">₺</span>
@@ -95,9 +95,9 @@ function CustomTooltip({ active, payload, stores }: TooltipProps) {
 
 function EmptyChart({ windowDays }: { windowDays: number }) {
   return (
-    <div className="w-full h-48 mt-4 bg-slate-50 border border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center text-slate-400 p-8">
-      <TrendingUp className="w-10 h-10 mb-4 opacity-20" />
-      <p className="text-sm font-bold px-4 text-center max-w-xs leading-relaxed uppercase tracking-widest opacity-40">
+    <div className="w-full h-40 mt-3 bg-slate-50 border border-dashed border-slate-200 rounded-lg flex flex-col items-center justify-center text-slate-500 p-6">
+      <TrendingUp className="w-8 h-8 mb-3 text-slate-300" aria-hidden="true" />
+      <p className="text-sm px-4 text-center max-w-sm leading-relaxed">
         Son {windowDays} günde grafik için yeterli fiyat kaydı yok. Fiyat değiştikçe bu grafik canlanacak.
       </p>
     </div>
@@ -106,7 +106,7 @@ function EmptyChart({ windowDays }: { windowDays: number }) {
 
 function WindowSelector({ value, onChange }: { value: WindowDays; onChange: (v: WindowDays) => void }) {
   return (
-    <div role="radiogroup" aria-label="Grafik dönemi" className="inline-flex bg-indigo-50 border border-indigo-100 rounded-xl p-1 gap-1">
+    <div role="radiogroup" aria-label="Grafik dönemi" className="inline-flex bg-slate-100 rounded-lg p-1 gap-1">
       {WINDOW_OPTIONS.map((d) => (
         <button
           key={d}
@@ -114,11 +114,11 @@ function WindowSelector({ value, onChange }: { value: WindowDays; onChange: (v: 
           role="radio"
           aria-checked={value === d}
           onClick={() => onChange(d)}
-          className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-colors ${
-            value === d ? 'bg-primary text-white' : 'text-primary hover:bg-indigo-100'
+          className={`px-3 min-h-[36px] rounded-md text-[13px] font-medium transition-colors ${
+            value === d ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          Son {d} Gün
+          Son {d} gün
         </button>
       ))}
     </div>

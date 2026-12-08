@@ -10,7 +10,7 @@
  */
 
 import { useMemo } from 'react';
-import { BellRing, TrendingDown, Tag, Award } from 'lucide-react';
+import { TrendingDown, Tag, Award } from 'lucide-react';
 
 // ─── Tip Tanımları ─────────────────────────────────────────────────────────────
 
@@ -89,24 +89,14 @@ function LowestInDaysBadge({
     <div
       role="status"
       aria-label={`Son ${windowDays} günün en düşük fiyatı`}
-      className="
-        inline-flex items-center gap-2
-        bg-gradient-to-r from-emerald-500 to-teal-500
-        text-white text-xs font-black px-4 py-2 rounded-full
-        shadow-lg shadow-emerald-500/30
-        animate-[fadeSlideIn_0.4s_ease-out]
-        select-none
-      "
+      className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-[13px] font-medium px-3 py-1.5 rounded-lg"
     >
       <Award className="w-3.5 h-3.5 shrink-0" />
       <span>
-        Son {windowDays} günün en ucuzu
+        Son {windowDays} günün en düşük fiyatı
         {result.savings > 1 && (
-          <span className="ml-1 font-black opacity-90">
-            — Kazancın{' '}
-            <span className="underline underline-offset-2">
-              {trPrice(result.savings)} ₺
-            </span>
+          <span className="ml-1">
+            · dönemin en yüksek fiyatından <strong>{trPrice(result.savings)} ₺</strong> az
           </span>
         )}
       </span>
@@ -153,20 +143,11 @@ function PriceDropBadge({
     <div
       role="status"
       aria-label={`Fiyat son 7 günde %${dropped.dropPercent} düştü`}
-      className="
-        inline-flex items-center gap-2
-        bg-gradient-to-r from-blue-500 to-indigo-500
-        text-white text-xs font-black px-4 py-2 rounded-full
-        shadow-lg shadow-blue-500/30
-        animate-[fadeSlideIn_0.5s_ease-out]
-        select-none
-      "
+      className="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-200 text-blue-800 text-[13px] font-medium px-3 py-1.5 rounded-lg"
     >
-      <BellRing className="w-3.5 h-3.5 shrink-0 animate-[ring_1.5s_ease-in-out_infinite]" />
-      <span className="flex items-center gap-1.5">
-        <TrendingDown className="w-3 h-3" />
-        Fiyatı Düştü! %{dropped.dropPercent} ↓{' '}
-        <span className="opacity-90">({trPrice(dropped.dropAmount)} ₺ indirim)</span>
+      <TrendingDown className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+      <span>
+        Son 7 günde %{dropped.dropPercent} düştü ({trPrice(dropped.dropAmount)} ₺)
       </span>
     </div>
   );
@@ -232,7 +213,7 @@ export default function PriceBadges({
 
   return (
     <div
-      className="flex flex-wrap items-center gap-2 my-3"
+      className="flex flex-wrap items-center gap-2"
       aria-label="Fiyat rozetleri"
     >
       <LowestInDaysBadge

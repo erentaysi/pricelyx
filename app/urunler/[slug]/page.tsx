@@ -2,11 +2,11 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { extractIdFromSlug, appendAffiliateTag, generateSeoSlug } from '@/lib/utils';
 import { routes } from '@/lib/routes';
-import SearchForm from '@/app/components/SearchForm';
 import Link from 'next/link';
 import PriceHistoryChart from '@/app/components/PriceHistoryChart';
 import dynamic from 'next/dynamic';
 const PriceAlertModal = dynamic(() => import('@/app/components/PriceAlertModal'), { ssr: false });
+import ProductRow from '@/app/components/ProductRow';
 import ReviewSummary from '@/app/components/ReviewSummary';
 import PriceBadges from '@/app/components/PriceBadges';
 import StoreListView from '@/app/components/StoreListView';
@@ -16,19 +16,9 @@ import FavoriteButton from '@/app/components/FavoriteButton';
 import AiCoachWidget from '@/app/components/AiCoachWidget';
 import ScoreWidget from '@/app/components/ScoreWidget';
 import ShareButton from '@/app/components/ShareButton';
+import { brandSlug } from '@/lib/brands';
 import { isAccessoryTitle } from '@/lib/matching/product-matching';
-import { 
-  Star, 
-  Truck, 
-  Store, 
-  LineChart, 
-  Package, 
-  ChevronRight,
-  ShieldCheck,
-  Zap,
-  ArrowRight,
-  Sparkles
-} from 'lucide-react';
+import { Star, LineChart, Package, ChevronRight, ShieldCheck, ArrowRight, Sparkles, AlertTriangle } from 'lucide-react';
 import { analyzePriceTrend } from '@/lib/analytics';
 import { 
   priceDate, 
@@ -116,7 +106,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
       *,
       asin,
       brands (name),
-      categories (name)
+      categories (name, slug)
     `)
     .eq('slug', params.slug)
     .single();
@@ -186,6 +176,8 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   const categoryName = categoryObj?.name;
   const brandObj: any = Array.isArray(product.brands) ? product.brands[0] : product.brands;
   const brandName = brandObj?.name;
+  const brandHref: string | null = brandName ? routes.brand(brandSlug(brandName)) : null;
+  const categorySlug: string | null = categoryObj?.slug || (categoryName ? generateSeoSlug(categoryName) : null);
   // Mağaza başlığında marka yoksa ("V8 Cyclone kablosuz süpürge") sayfa başlığında markayla gösterilir
   const displayTitle = brandName && !product.title.toLocaleLowerCase('tr').includes(brandName.toLocaleLowerCase('tr'))
     ? `${brandName} ${product.title}`
@@ -317,7 +309,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.homeCanonical() },
-      ...(categoryName ? [{ '@type': 'ListItem', position: 2, name: categoryName, item: routes.categoryCanonical(generateSeoSlug(categoryName)) }] : []),
+      ...(categoryName ? [{ '@type': 'ListItem', position: 2, name: categoryName, item: routes.categoryCanonical(categorySlug || generateSeoSlug(categoryName)) }] : []),
       { '@type': 'ListItem', position: categoryName ? 3 : 2, name: product.title, item: routes.productCanonical(params.slug) }
     ]
   };
@@ -354,289 +346,241 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
     ]
   };
 
+  const analytics = analyzePriceTrend(recentHistory, lowestPrice);
+  const trendTone: Record<string, string> = {
+    emerald: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    rose: 'border-rose-200 bg-rose-50 text-rose-800',
+    indigo: 'border-blue-200 bg-blue-50 text-blue-800',
+    slate: 'border-slate-200 bg-slate-50 text-slate-700',
+  };
+  const freshStoreCount = freshByVendor.size;
+  const specs = product.specs && typeof product.specs === 'object' ? Object.entries(product.specs) : [];
+  const hasImage = product.image_url && (product.image_url.startsWith('http') || product.image_url.includes('data:image'));
+  const bestLink = bestStorePrice && bestStorePrice.product_url && String(bestStorePrice.product_url).startsWith('http') ? bestStorePrice : null;
+
   return (
-    <main className="min-h-screen pb-16 bg-gray-50">
+    <main className="min-h-screen pb-12 bg-slate-50">
       <script
         type="application/ld+json"
         // Product yalnız teklif ya da doğrulanmış puan varken verilir: ikisi de yoksa Google "offers, review veya
         // aggregateRating eksik" hatası sayıyor (Search Console Ürün snippet'leri uyarıları, Eylül-Aralık 2026).
         dangerouslySetInnerHTML={{ __html: JSON.stringify([...(productLd.offers || productLd.aggregateRating ? [productLd] : []), breadcrumbLd, faqLd]).replace(/</g, '\\u003c') }}
       />
-      <div className="bg-white border-b border-slate-100 py-6 sticky top-0 z-40 shadow-sm backdrop-blur-md bg-white/90">
-        <div className="max-w-7xl mx-auto px-6">
-           <SearchForm />
-        </div>
-      </div>
 
-      <div className="max-w-7xl mx-auto px-6 mt-12">
+      <div className="container mx-auto px-4 pt-3 md:pt-4">
         {/* Breadcrumb */}
-        <div className="text-xs font-bold text-slate-400 mb-8 flex items-center gap-2 uppercase tracking-widest">
-           <Link href="/" className="hover:text-primary transition-colors">Ana Sayfa</Link>
-           <ChevronRight className="w-3 h-3" />
-           {categoryName && (
-             <>
-               <Link href={routes.category(generateSeoSlug(categoryName))} className="hover:text-primary transition-colors">{categoryName}</Link>
-               <ChevronRight className="w-3 h-3" />
-             </>
-           )}
-           <span className="text-slate-800">{product.title}</span>
-        </div>
+        <nav aria-label="Sayfa yolu" className="-my-2 flex items-center gap-1 text-[13px] text-slate-500 overflow-hidden whitespace-nowrap">
+          <Link href="/" className="shrink-0 inline-flex items-center hover:text-primary">Ana Sayfa</Link>
+          {categoryName && (
+            <>
+              <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <Link href={routes.category(categorySlug || generateSeoSlug(categoryName))} className="shrink-0 inline-flex items-center hover:text-primary">{categoryName}</Link>
+            </>
+          )}
+          <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 text-slate-700 truncate">{product.title}</span>
+        </nav>
 
-        <div className="flex flex-col lg:flex-row gap-12">
-          {/* Visual Column */}
-          <div className="w-full lg:w-1/3">
-            <div className="bg-white shadow-2xl shadow-slate-200/50 border border-slate-100 aspect-square rounded-[2.5rem] flex items-center justify-center relative p-12 overflow-hidden transition-all duration-500 hover:shadow-primary/5 group">
-                <div className="absolute inset-0 bg-gradient-to-br from-slate-50 to-white opacity-50"></div>
-               {/* "Trend" etiketi kaldırıldı: ürünlerin %86'sında işaretliydi, bilgi taşımıyordu. */}
-               <div className="w-full h-full flex items-center justify-center relative z-10">
-                 {(!product.image_url || !(product.image_url?.startsWith('http') || product.image_url?.includes('data:image'))) ? (
-                    <div className="relative w-full h-full opacity-60 mix-blend-multiply transition-opacity duration-700 hover:opacity-100">
-                      <Image src="/logo.jpg" alt="Görsel Bekleniyor" fill priority className="object-contain p-8" />
-                    </div>
-                 ) : (
-                    <div className="relative w-full h-full">
-                      <Image 
-                        src={product.image_url.replace('http://', 'https://')} 
-                        alt={`${product.title} - Piinti Fiyat Karşılaştırması`}
-                        fill
-                        priority
-                        sizes="(max-width: 640px) 100vw, 400px"
-                        className="object-contain group-hover:scale-105 transition-transform duration-700" 
-                      />
-                    </div>
-                  )}
-               </div>
-               
-               <div className="absolute top-6 right-6 flex flex-col gap-3 z-10">
-                 <FavoriteButton productId={product.id} />
-                 <ShareButton title={product.title} />
-               </div>
+        {/* Üst bölüm: görsel + başlık + en ucuz fiyat */}
+        <section className="mt-3 bg-white border border-slate-200 rounded-xl p-4 md:p-6 grid gap-5 md:gap-8 md:grid-cols-[minmax(0,320px)_1fr] lg:grid-cols-[minmax(0,380px)_1fr]">
+          <div className="relative aspect-square w-full max-w-[240px] sm:max-w-[320px] md:max-w-[380px] mx-auto">
+            <Image
+              src={hasImage ? product.image_url.replace('http://', 'https://') : '/brand/piinti-logo.png'}
+              alt={product.title}
+              fill
+              priority
+              sizes="(max-width: 768px) 90vw, 380px"
+              className="object-contain"
+            />
+            <div className="absolute top-0 right-0 flex flex-col gap-2">
+              <FavoriteButton productId={product.id} />
+              <ShareButton title={product.title} />
             </div>
-            
-
-
           </div>
 
-          {/* Details Column */}
-          <div className="w-full lg:w-2/3">
-            {brandName && (
-              <div className="mb-4 flex items-center gap-2">
-                <span className="bg-primary/10 text-primary text-[11px] font-black px-3 py-1 rounded-full uppercase tracking-tighter border border-primary/20">{brandName}</span>
-              </div>
-            )}
-
-          <h1 className="text-4xl md:text-5xl font-black text-slate-900 mb-6 leading-tight tracking-tighter">
-            {displayTitle} <span className="text-slate-400 font-medium">Fiyatları</span>
-          </h1>
-            
-            {/* Puan yalnızca kaynağıyla gösterilir (bkz. lib/ratings.ts). Kaynağı doğrulanamayan puan,
-                "doğrulanmış yorum" ve "%100 orijinal ürün" iddiaları kaldırıldı. */}
-            {verifiedRating ? (
-              <div className="flex flex-wrap items-center gap-6 mb-10 pb-10 border-b border-dashed border-slate-200">
-                <div className="flex items-center gap-2 bg-amber-50 text-amber-700 px-4 py-2 rounded-2xl text-sm font-black border border-amber-100">
-                  <Star className="w-4 h-4 fill-amber-500 text-amber-500" /> {verifiedRating.rating.toFixed(1)}
-                </div>
-                <span className="text-slate-400 text-sm font-bold tracking-tight">{formatRatingSource(verifiedRating)}</span>
-              </div>
+          <div className="min-w-0 flex flex-col">
+            {brandName && (brandHref ? (
+              <Link href={brandHref} className="self-start inline-flex items-center text-sm font-semibold text-primary hover:underline">
+                {brandName}
+              </Link>
             ) : (
-              <div className="mb-10 pb-10 border-b border-dashed border-slate-200" />
+              <span className="text-sm font-semibold text-slate-600">{brandName}</span>
+            ))}
+            <h1 className="text-xl md:text-2xl font-bold text-slate-900 leading-snug">
+              {displayTitle} <span className="font-normal text-slate-500">fiyatları</span>
+            </h1>
+
+            {/* Puan yalnızca kaynağıyla gösterilir (bkz. lib/ratings.ts) */}
+            {verifiedRating && (
+              <div className="mt-2 flex items-center gap-2 text-sm text-slate-600">
+                <Star className="w-4 h-4 fill-amber-400 text-amber-400" aria-hidden="true" />
+                <span className="font-semibold">{verifiedRating.rating.toFixed(1)}</span>
+                <span className="text-slate-500">{formatRatingSource(verifiedRating)}</span>
+              </div>
             )}
 
-            {/* Tüm Fiyatlar 30 Günden Eskiyse Uyarı Notu */}
             {allPricesStale && (
-              <div className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-center gap-3 text-amber-800 text-sm font-semibold">
-                <span className="text-xl">⚠️</span>
-                <span>Bu fiyatlar {minDaysDiff} gün önce güncellendi, mağazadaki güncel fiyat farklı olabilir.</span>
-              </div>
+              <p className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+                Bu fiyatlar {minDaysDiff} gün önce güncellendi, mağazadaki güncel fiyat farklı olabilir.
+              </p>
             )}
 
-            {/* Lowest Price Banner */}
-            <div className="bg-slate-900 p-8 rounded-[2rem] mb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between shadow-2xl shadow-slate-900/10 border border-slate-800 gap-8">
-              <div>
-                <p className="text-xs font-bold text-slate-500 mb-2 uppercase tracking-widest">En Rekabetçi Fiyat</p>
-                <p className="text-5xl font-black text-white tracking-tighter">{lowestPrice > 0 ? trPrice(lowestPrice) : 'Fiyat Yok'}</p>
-              </div>
-              <div className="flex flex-col items-center gap-4 w-full sm:w-auto">
+            <div className="mt-4 md:mt-auto rounded-xl border border-slate-200 bg-slate-50 p-4">
+              {lowestPrice > 0 && bestStorePrice ? (
+                <>
+                  <p className="text-[13px] text-slate-600">
+                    {freshStoreCount > 1 ? `${freshStoreCount} mağaza içinde en ucuz` : 'Güncel fiyat'}
+                    {bestStorePrice.vendors?.name && <> · <span className="font-semibold text-slate-800">{bestStorePrice.vendors.name}</span></>}
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-end gap-x-3 gap-y-1">
+                    <span className="text-3xl font-bold text-slate-900">{trPrice(lowestPrice)}</span>
+                    {highestPrice > lowestPrice && (
+                      <span className="pb-1 text-sm text-slate-500">en pahalısı {trPrice(highestPrice)}</span>
+                    )}
+                  </div>
+                  {bestStorePrice.timeAgoText && <p className="mt-1 text-xs text-slate-500">Güncellendi: {bestStorePrice.timeAgoText}</p>}
+                </>
+              ) : (
+                <>
+                  <p className="text-[13px] text-slate-600">Güncel fiyat</p>
+                  <p className="mt-1 text-lg font-semibold text-slate-700">Son 30 günde güncellenmiş fiyat yok</p>
+                </>
+              )}
+
+              <div className="mt-4 flex flex-col sm:flex-row gap-2">
+                {bestLink && (
+                  <OutboundLink
+                    href={buildOutboundLink(bestLink.vendors?.name || '', bestLink.product_url, { productAffiliateUrl: bestLink.affiliate_url }).url}
+                    productId={bestLink.product_id || product.id}
+                    vendorId={bestLink.vendor_id || bestLink.vendors?.id}
+                    className="inline-flex items-center justify-center gap-1.5 h-12 px-6 rounded-lg bg-accent hover:bg-accent-dark text-white font-semibold transition-colors"
+                  >
+                    En ucuz mağazaya git <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </OutboundLink>
+                )}
+                {rawPrices.length > 1 && (
+                  <a href="#fiyatlar" className="inline-flex items-center justify-center h-12 px-6 rounded-lg border border-slate-300 bg-white text-slate-800 font-semibold hover:border-primary hover:text-primary transition-colors">
+                    Tüm fiyatları gör
+                  </a>
+                )}
                 {FeatureFlags.ENABLE_PRICE_ALERTS && (
                   <PriceAlertModal productId={product.id} productTitle={product.title} currentPrice={lowestPrice} />
                 )}
-                {bestStorePrice && bestStorePrice.product_url && bestStorePrice.product_url.startsWith('http') && (
-                  <OutboundLink
-                    href={buildOutboundLink(bestStorePrice.vendors?.name || '', bestStorePrice.product_url, { productAffiliateUrl: bestStorePrice.affiliate_url }).url}
-                    productId={bestStorePrice.product_id || product.id}
-                    vendorId={bestStorePrice.vendor_id || bestStorePrice.vendors?.id}
-                    className="bg-white hover:bg-slate-100 text-slate-900 font-black h-14 px-10 rounded-2xl shadow-xl transition-all duration-300 hover:-translate-y-1 w-full sm:w-auto flex items-center justify-center gap-3 group"
-                  >
-                    Mağazaya İlerle <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                  </OutboundLink>
-                )}
               </div>
             </div>
 
-            {/* Dinamik Fiyat Rozetleri — price_history'den gerçek hesaplama */}
-            <PriceBadges
-              priceHistory={recentHistory}
-              currentPrice={lowestPrice}
-              windowDays={30}
-            />
-
-            {/* FİYAT GEÇMİŞİ */}
-            <div className="bg-white p-8 rounded-[2rem] mb-10 border border-slate-100 shadow-xl shadow-slate-100/50 relative overflow-hidden">
-                <div className="absolute top-0 left-0 w-2 h-full bg-primary opacity-10"></div>
-                <div className="flex items-center justify-between mb-8">
-                  <div>
-                    <h3 className="text-xl font-bold flex items-center gap-3 text-slate-900 leading-none mb-2">
-                      <LineChart className="w-6 h-6 text-primary" /> Fiyat Geçmişi Analizi
-                    </h3>
-                    
-                  </div>
-                </div>
-                
-
-                
-                <PriceHistoryChart historyData={chartHistory} productName={product.title} />
+            <div className="mt-3">
+              <PriceBadges priceHistory={recentHistory} currentPrice={lowestPrice} windowDays={30} />
             </div>
+          </div>
+        </section>
 
-            {/* AI PREDICTOR / BEKLENTİ ANALİZİ */}
-            {(() => {
-              const analytics = analyzePriceTrend(recentHistory, lowestPrice);
-
-              if (analytics.trend === 'insufficient_data') {
-                return (
-                  <div className="bg-slate-900/5 border border-slate-200/80 p-6 rounded-[2rem] mb-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-slate-600">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-2xl bg-slate-200/60 text-slate-500 flex items-center justify-center shrink-0">
-                        <Sparkles className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-black text-slate-800 uppercase tracking-tight">Fiyat değerlendirmesi: {analytics.title}</p>
-                        <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{analytics.message}</p>
-                      </div>
-                    </div>
-                    <span className="text-xs font-black uppercase tracking-widest bg-slate-200 text-slate-600 px-4 py-2 rounded-xl text-center shrink-0">
-                      Veri Toplanıyor
-                    </span>
-                  </div>
-                );
-              }
-
-              return (
-                <div className="bg-slate-900 p-8 rounded-[2rem] mb-10 border border-slate-800 shadow-2xl relative overflow-hidden group">
-                  <div className={`absolute top-0 right-0 w-64 h-64 bg-${analytics.color}-500/20 rounded-full blur-[100px] -mr-32 -mt-32 transition-colors duration-1000`}></div>
-                  
-                  <div className="flex items-center gap-2 mb-6">
-                    <div className="w-8 h-8 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center border border-indigo-500/30">
-                      <Sparkles className="w-4 h-4" />
-                    </div>
-                    <span className="text-xs font-black uppercase tracking-widest text-slate-400">Fiyat geçmişine göre değerlendirme</span>
-                  </div>
-
-                  <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-8">
-                    <div className="flex items-center gap-6">
-                      <div className={`w-20 h-20 bg-${analytics.color}-500 text-white rounded-3xl flex items-center justify-center shadow-xl shadow-${analytics.color}-500/20 border border-white/10 relative overflow-hidden`}>
-                        <div className="absolute inset-0 bg-white/20 mix-blend-overlay"></div>
-                        <LineChart className="w-9 h-9" />
-                      </div>
-                      <div>
-                        <h3 className="text-white font-black text-2xl mb-1 tracking-tight">{analytics.title}</h3>
-                        <p className="text-slate-400 text-sm font-medium leading-relaxed max-w-sm">
-                          {analytics.message}
-                        </p>
-                      </div>
-                    </div>
-                    
-                    <div className="w-full md:w-auto flex flex-col gap-3">
-                      <div className="bg-white/5 backdrop-blur border border-white/10 p-4 rounded-2xl text-center md:text-left">
-                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">Öneri</p>
-                        <p className={`text-lg font-black text-${analytics.color}-400 uppercase tracking-tighter`}>
-                          {analytics.actionText}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-
+        <div className="mt-4 grid gap-4 lg:grid-cols-3 items-start">
+          <div className="lg:col-span-2 space-y-4 min-w-0">
             <StoreListView productId={product.id} prices={sortedPrices} />
+
+            {/* Fiyat geçmişi */}
+            <section aria-labelledby="gecmis-baslik" className="bg-white border border-slate-200 rounded-xl p-4 md:p-5">
+              <h2 id="gecmis-baslik" className="text-base md:text-lg font-bold text-slate-900 flex items-center gap-2 mb-3">
+                <LineChart className="w-5 h-5 text-primary" aria-hidden="true" /> Fiyat geçmişi
+              </h2>
+              <PriceHistoryChart historyData={chartHistory} productName={product.title} />
+            </section>
+
+            {aiCoachReady && <AiCoachWidget productId={product.id} />}
+
+            {/* Teknik özellikler */}
+            {specs.length > 0 && (
+              <section aria-labelledby="ozellik-baslik" className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <h2 id="ozellik-baslik" className="px-4 md:px-5 py-3.5 border-b border-slate-200 text-base md:text-lg font-bold text-slate-900 flex items-center gap-2">
+                  <Package className="w-5 h-5 text-primary" aria-hidden="true" /> Teknik özellikler
+                </h2>
+                <dl className="divide-y divide-slate-100 text-sm">
+                  {specs.map(([key, value]) => (
+                    <div key={key} className="grid grid-cols-[40%_1fr] gap-3 px-4 md:px-5 py-2.5">
+                      <dt className="text-slate-500">{key}</dt>
+                      <dd className="text-slate-900 font-medium break-words">{typeof value === 'string' ? value : String(value)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )}
+
+            {/* Yalnız gerçek kullanıcı yorumu varsa gösterilir (bugün çok az üründe var) */}
+            {realReviews && realReviews.length > 0 && <ReviewSummary productId={product.id} reviews={realReviews} />}
           </div>
+
+          <aside className="space-y-4 min-w-0">
+            {/* Fiyat geçmişine göre değerlendirme */}
+            <section className={`rounded-xl border p-4 ${trendTone[analytics.color] || trendTone.slate}`}>
+              <p className="text-xs font-semibold uppercase tracking-wide opacity-80 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" /> Fiyat değerlendirmesi
+              </p>
+              <p className="mt-1.5 text-base font-bold">{analytics.title}</p>
+              <p className="mt-1 text-sm leading-relaxed opacity-90">{analytics.message}</p>
+              {analytics.trend !== 'insufficient_data' && analytics.actionText && (
+                <p className="mt-2 text-sm font-semibold">Öneri: {analytics.actionText}</p>
+              )}
+            </section>
+
+            <ScoreWidget productId={product.id} />
+
+            <section className="bg-white border border-slate-200 rounded-xl p-4">
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-primary" aria-hidden="true" /> Fiyatlar nasıl toplanır?
+              </h2>
+              <p className="mt-1.5 text-[13px] leading-relaxed text-slate-600">
+                Fiyatlar mağaza sitelerinden düzenli aralıklarla toplanır. Her fiyatın yanında son güncellenme zamanı yazar;
+                satın almadan önce güncel fiyatı ve stoğu mağazada kontrol edin.
+              </p>
+            </section>
+          </aside>
         </div>
+      </div>
 
-        {/* ReviewSummary — gerçek veritabanı yorumları geçilir; yorum yoksa dürüst boş durum gösterilir */}
-        <ReviewSummary productId={product.id} reviews={realReviews || []} />
+      <SimilarProducts categoryId={product.category_id} currentProductId={product.id} currentTitle={product.title} categoryName={categoryName} categorySlug={categorySlug} />
 
-        {/* Specs and Analytics Section */}
-        <div className="mt-24 border-t border-slate-200 pt-24 grid md:grid-cols-2 gap-20">
-             <section>
-                <div className="flex items-center gap-4 mb-10">
-                  <div className="w-12 h-12 bg-white shadow-xl rounded-2xl flex items-center justify-center text-primary border border-slate-100"><Package className="w-6 h-6" /></div>
-                  <h2 className="text-2xl font-black text-slate-900 tracking-tight uppercase">Teknik Özellikler</h2>
-                </div>
-                <div className="space-y-2">
-                  {product.specs && Object.keys(product.specs).length > 0 ? (
-                    Object.entries(product.specs).map(([key, value]) => (
-                      <div key={key} className="flex border-b border-slate-50 pb-4 pt-4 last:border-0 hover:bg-white hover:px-4 hover:shadow-lg hover:shadow-slate-100 transition-all duration-300 rounded-xl group">
-                        <span className="w-1/3 text-slate-400 font-bold text-xs uppercase tracking-widest group-hover:text-primary transition-colors">{key}</span>
-                        <span className="w-2/3 text-slate-800 font-bold">{typeof value === 'string' ? value : String(value)}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <p className="text-slate-400 font-medium text-sm">Bu ürün için teknik özellik bilgisi henüz yok.</p>
-                  )}
-                </div>
-             </section>
-             
-             <section className="bg-gradient-to-br from-slate-900 to-black rounded-[3rem] p-12 text-center text-white shadow-2xl relative overflow-hidden group">
-                <div className="absolute inset-0 bg-primary opacity-5 mix-blend-overlay"></div>
-                <div className="relative z-10">
-                  <div className="w-20 h-20 bg-white/10 backdrop-blur rounded-[2rem] flex items-center justify-center text-primary border border-white/10 mx-auto mb-8 shadow-2xl group-hover:scale-110 transition-transform duration-500">
-                    <ShieldCheck className="w-10 h-10" />
-                  </div>
-                  <h2 className="text-2xl font-bold mb-4 tracking-tight">Fiyatlar nasıl toplanır?</h2>
-                  <p className="text-slate-300 text-sm leading-relaxed max-w-md mx-auto">
-                    Fiyatlar mağaza sitelerinden düzenli aralıklarla toplanır. Her fiyatın yanında son güncellenme
-                    zamanı gösterilir; satın almadan önce güncel fiyatı ve stok durumunu mağazada kontrol edin.
-                  </p>
-                </div>
-             </section>
-         </div>
-
-         {/* SEO DYNAMIC CONTENT BLOCK */}
-         <div className="mt-16 bg-white p-8 rounded-[2rem] border border-slate-100 shadow-sm text-sm text-slate-600 leading-loose">
-            <h3 className="text-lg font-black text-slate-900 mb-4">{product.title} Hakkında Fiyat Bilgisi</h3>
-            <p>
-              Şu an Piinti veritabanında <strong>{product.title}</strong> için {lowestPrice > 0 && bestStorePrice ? <>en ucuz fiyat {bestStorePrice.vendors?.name} üzerinde <strong>{trPrice(lowestPrice)}</strong> olarak görüntülenmektedir.</> : "son 7 günde güncellenmiş fiyat bulunmuyor."}
-              {highestPrice > lowestPrice && lowestPrice > 0 && <> Piyasada bu ürün <strong>{trPrice(highestPrice)}</strong> seviyesine kadar çıkabilmektedir.</>} 
-              {product.price_history && product.price_history.length > 0 && <> Ayrıca, ürünün son 90 günlük <strong>fiyat geçmişi grafiğine</strong> baktığımızda piyasadaki anlık fiyat değişimlerini ve en uygun alım fırsatlarını gözlemleyebilirsiniz.</>}
-              Kullanıcı yorumları, teknik özellikleri ve mağaza güvenilirlik puanlarını inceleyerek <em>{brandName}</em> marka bu modeli en güvenli ve en uygun fiyata satın alabilirsiniz.
-            </p>
+      <div className="container mx-auto px-4 space-y-4">
+        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5">
+          <h2 className="text-base font-bold text-slate-900 mb-3">Benzer {categoryName || ''} modelleri</h2>
+          <div className="flex flex-wrap gap-2">
+            <InternalLinks categoryId={product.category_id} brandId={product.brand_id} currentProductId={product.id} currentTitle={product.title} />
           </div>
-        </div>
+        </section>
 
-        {/* AI Coach + Score Widget (Side by Side on Desktop) */}
-        <div className="mt-12 max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-3 gap-8">
-           <div className="lg:col-span-2">
-             {aiCoachReady ? (
-               <AiCoachWidget productId={product.id} />
-             ) : (
-               <div className="bg-slate-50 rounded-3xl p-6 mb-8 border border-slate-100 text-sm font-medium text-slate-500">
-                 AI Coach analizi için bu üründe henüz yeterli veri yok: en az 2 mağaza fiyatı ve fiyat geçmişi gerekiyor.
-               </div>
-             )}
-           </div>
-           <div>
-             <ScoreWidget productId={product.id} />
-           </div>
-        </div>
+        {/* SEO metni: yalnız sayfadaki gerçek veriden */}
+        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 text-sm text-slate-600 leading-relaxed">
+          <h2 className="text-base font-bold text-slate-900 mb-2">{product.title} fiyat bilgisi</h2>
+          <p>
+            Piinti&apos;de <strong>{product.title}</strong> için {lowestPrice > 0 && bestStorePrice ? <>en düşük fiyat şu an {bestStorePrice.vendors?.name} mağazasında <strong>{trPrice(lowestPrice)}</strong>.</> : 'son 30 günde güncellenmiş fiyat bulunmuyor.'}
+            {highestPrice > lowestPrice && lowestPrice > 0 && <> Aynı ürünün en pahalı fiyatı <strong>{trPrice(highestPrice)}</strong>.</>}
+            {' '}Fiyat geçmişi grafiğinden ürünün son aylardaki fiyat değişimini inceleyebilirsiniz.
+          </p>
+        </section>
+      </div>
+    </main>
+  );
+}
 
-        {/* INTERNAL LINKING (SEO) */}
-        <div className="mt-12 mb-8 pt-8 border-t border-slate-200 max-w-7xl mx-auto px-6">
-           <h3 className="text-xl font-black text-slate-900 mb-6 uppercase tracking-tight">Benzer {categoryName} Modelleri</h3>
-           <div className="flex flex-wrap gap-3">
-             <InternalLinks categoryId={product.category_id} brandId={product.brand_id} currentProductId={product.id} currentTitle={product.title} />
-           </div>
-        </div>
-      </main>
+const CARD_FIELDS = `id, title, slug, image_url, category_id, store_count,
+  brands (name),
+  product_prices!inner (price, original_price, vendor_id, last_updated_at, updated_at, vendors(id, name))`;
+
+/** Aynı kategoride, birden çok mağazada fiyatı olan ürünler: kartlı sıra. Aksesuarlar ana ürünün yanında gösterilmez. */
+async function SimilarProducts({ categoryId, currentProductId, currentTitle, categoryName, categorySlug }: { categoryId: number | null; currentProductId: string; currentTitle: string; categoryName?: string; categorySlug?: string | null }) {
+  if (categoryId == null) return null;
+  const { data } = await supabase.from('products').select(CARD_FIELDS)
+    .eq('category_id', categoryId).is('canonical_id', null).neq('id', currentProductId)
+    .not('image_url', 'is', null).neq('product_prices.product_url', '')
+    .order('store_count', { ascending: false }).limit(12);
+  const products = (data || []).filter((p: any) => isAccessoryTitle(currentTitle) || !isAccessoryTitle(p.title)).slice(0, 10);
+  return (
+    <ProductRow
+      title={categoryName ? `${categoryName} kategorisinde karşılaştırılanlar` : 'Benzer ürünler'}
+      href={categorySlug ? routes.category(categorySlug) : undefined}
+      products={products}
+    />
   );
 }
 
@@ -667,7 +611,7 @@ async function InternalLinks({ categoryId, brandId, currentProductId, currentTit
     .filter((v) => isAccessoryTitle(currentTitle) || !isAccessoryTitle(v.title))
     .slice(0, 15);
 
-  if (allLinks.length === 0) return <span className="text-sm text-slate-400 italic">Şu an benzer ürün bulunmamaktadır.</span>;
+  if (allLinks.length === 0) return <span className="text-sm text-slate-500">Şu an benzer ürün yok.</span>;
 
   return (
     <>
@@ -675,7 +619,7 @@ async function InternalLinks({ categoryId, brandId, currentProductId, currentTit
         <Link 
           key={idx} 
           href={`/urunler/${item.slug}`}
-          className="bg-white border border-slate-200 hover:border-primary text-slate-600 hover:text-primary px-4 py-2 rounded-xl text-xs font-bold transition-colors shadow-sm"
+          className="inline-flex items-center bg-white border border-slate-200 hover:border-primary text-slate-700 hover:text-primary px-3 py-1.5 rounded-lg text-[13px] transition-colors"
         >
           {item.title}
         </Link>

@@ -64,7 +64,7 @@ export default function ScoreWidget({ productId }: Props) {
 
   if (loading) {
     return (
-      <div className="bg-white rounded-3xl p-6 border border-slate-100 shadow-sm animate-pulse h-48 flex items-center justify-center">
+      <div className="bg-white rounded-xl p-5 border border-slate-200 animate-pulse h-40 flex items-center justify-center">
         <div className="flex flex-col items-center gap-2">
           <Award className="w-6 h-6 text-slate-300" />
           <span className="text-xs text-slate-400 font-bold">Skor hazırlanıyor…</span>
@@ -76,31 +76,31 @@ export default function ScoreWidget({ productId }: Props) {
   if (!data) return null;
 
   return (
-    <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
       {/* Header */}
-      <div className="p-6 pb-4 flex items-center justify-between border-b border-slate-50">
+      <div className="p-4 flex items-center justify-between border-b border-slate-100">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-slate-900 text-white rounded-xl flex items-center justify-center">
+          <div className="w-9 h-9 bg-primary/10 text-primary rounded-lg flex items-center justify-center">
             <Award className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight">Piinti Skor</h3>
-            <p className="text-[10px] text-slate-400 font-medium uppercase tracking-widest">
-              Fiyat/Performans Analizi
+            <h3 className="text-sm font-bold text-slate-900">Piinti skoru</h3>
+            <p className="text-xs text-slate-500">
+              Fiyat/performans analizi
             </p>
           </div>
         </div>
 
         {/* Ana Skor */}
         <div className="text-right">
-          <div className="text-3xl font-black text-slate-900 leading-none">{data.pricePerformanceScore}</div>
+          <div className="text-2xl font-bold text-slate-900 leading-none">{data.pricePerformanceScore}</div>
           <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">/100</div>
         </div>
       </div>
 
       {/* Rozetler */}
       {data.badges.length > 0 && (
-        <div className="px-6 pt-4 pb-2 flex flex-wrap gap-2">
+        <div className="px-4 pt-3 pb-1 flex flex-wrap gap-2">
           {data.badges.map((badge, idx) => {
             const BadgeIcon = BADGE_ICONS[badge.type] || Award;
             return (
@@ -116,7 +116,7 @@ export default function ScoreWidget({ productId }: Props) {
       )}
 
       {/* Skor Çubukları */}
-      <div className="p-6 pt-3 space-y-3">
+      <div className="p-4 pt-3 space-y-3">
         <ScoreBar label="Fiyat" score={data.priceScore} icon={<Zap className="w-3 h-3" />} />
         <ScoreBar label="Değer" score={data.valueScore} icon={<TrendingUp className="w-3 h-3" />} />
         {data.hasVerifiedRating && <ScoreBar label="Kullanıcı puanı" score={data.featureScore} icon={<Award className="w-3 h-3" />} />}
@@ -124,7 +124,7 @@ export default function ScoreWidget({ productId }: Props) {
       </div>
 
       {/* Açıklama */}
-      <div className="px-6 pb-6">
+      <div className="px-4 pb-4">
         <p className="text-xs text-slate-500 leading-relaxed bg-slate-50 rounded-xl p-3 border border-slate-100">
           {data.reasoning}
         </p>
