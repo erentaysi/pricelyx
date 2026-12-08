@@ -18,30 +18,28 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-      <div className="bg-white max-w-md w-full rounded-3xl p-8 text-center border border-slate-100 shadow-xl">
-        <div className="w-20 h-20 bg-rose-100 text-rose-500 rounded-full flex items-center justify-center mx-auto mb-6">
-          <AlertTriangle size={32} />
+    <main className="min-h-[70vh] bg-slate-50 px-4 py-10">
+      <div className="max-w-md mx-auto bg-white rounded-xl border border-slate-200 p-6 md:p-8 text-center">
+        <div className="w-12 h-12 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4">
+          <AlertTriangle className="w-6 h-6" aria-hidden="true" />
         </div>
-        <h2 className="text-2xl font-black text-slate-800 mb-3">Beklenmedik Bir Hata Oluştu</h2>
-        <p className="text-slate-500 mb-8">
-          Sistemsel bir hata meydana geldi. Ekibimiz bu durumu anında raporladı ve ilgileniyor.
-        </p>
-        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+        <h1 className="text-xl font-bold text-slate-900">Sayfa şu an yüklenemedi</h1>
+        <p className="mt-2 text-sm text-slate-600">Geçici bir sorun oluştu. Birkaç saniye sonra tekrar deneyin.</p>
+        <div className="mt-5 flex flex-col sm:flex-row gap-2 justify-center">
           <button
             onClick={() => reset()}
-            className="px-6 py-3 bg-slate-900 text-white font-bold rounded-xl hover:bg-slate-800 transition-colors"
+            className="h-11 px-5 bg-primary hover:bg-primary-dark text-white text-sm font-semibold rounded-lg transition-colors"
           >
-            Tekrar Dene
+            Tekrar dene
           </button>
           <Link
             href="/"
-            className="px-6 py-3 bg-slate-100 text-slate-700 font-bold rounded-xl hover:bg-slate-200 transition-colors"
+            className="h-11 px-5 inline-flex items-center justify-center border border-slate-300 text-slate-700 text-sm font-semibold rounded-lg hover:border-primary hover:text-primary transition-colors"
           >
-            Ana Sayfaya Dön
+            Ana sayfaya dön
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

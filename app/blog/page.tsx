@@ -1,7 +1,8 @@
 import Link from 'next/link';
+import { ListingHeader } from '@/app/components/Listing';
 import Image from 'next/image';
 import { Metadata } from 'next';
-import { ArrowRight, Calendar, BookOpen, ChevronRight } from 'lucide-react';
+import { ArrowRight, Calendar } from 'lucide-react';
 import { SITE_URL, routes } from '@/lib/routes';
 import { supabase } from '@/lib/supabase';
 import { getListedBlogs, blogUrl, jsonLd, plainExcerpt, BLOG_FALLBACK_IMAGE, PUBLISHER_LOGO } from './_lib/data';
@@ -60,57 +61,51 @@ export default async function BlogIndexPage() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-50 pt-24 pb-12">
+    <main className="min-h-screen bg-slate-50 pb-12">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd([blogLd, breadcrumbLd]) }} />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-400 mb-8">
-          <Link href="/" className="hover:text-slate-700 transition-colors">Ana Sayfa</Link>
-          <ChevronRight className="w-3 h-3" />
-          <span className="text-slate-600" aria-current="page">Blog</span>
-        </nav>
-
-        {/* Başlık Alanı */}
-        <div className="text-center max-w-3xl mx-auto mb-12">
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-100 text-emerald-700 font-bold text-sm mb-6">
-            <BookOpen className="w-4 h-4" /> REHBER & İNCELEME
-          </div>
-          <h1 className="text-4xl md:text-6xl font-black text-slate-900 mb-6 tracking-tight">Alışveriş Rehberi</h1>
-          <p className="text-lg md:text-xl text-slate-600 font-medium">
-            Paranızı çöpe atmamak için en doğru ürünleri seçmenize yardımcı olacak rehberlerimizi inceleyin.
-          </p>
-        </div>
-
+      <ListingHeader
+        crumbs={[{ name: 'Ana Sayfa', href: '/' }, { name: 'Blog' }]}
+        title="Alışveriş rehberi"
+        description="Doğru ürünü seçmenize ve fazla ödememenize yardımcı olan rehberler ve karşılaştırmalar."
+      />
+      <div className="container mx-auto px-4 pt-4">
         {categories.length > 0 && (
-          <div className="flex flex-wrap justify-center gap-2 mb-16" aria-label="Kategoriler">
+          <div className="flex gap-2 overflow-x-auto hide-scrollbar -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap mb-4" aria-label="Kategoriler">
             {categories.map((c) => (
-              <Link key={c.slug} href={routes.category(c.slug)} className="px-4 py-2 rounded-full bg-white border border-slate-200 text-sm font-bold text-slate-700 hover:border-primary hover:text-primary transition-colors">
+              <Link key={c.slug} href={routes.category(c.slug)} className="shrink-0 h-9 px-3 inline-flex items-center rounded-full bg-white border border-slate-300 text-sm text-slate-700 hover:border-primary hover:text-primary transition-colors whitespace-nowrap">
                 {c.name} fiyatları
               </Link>
             ))}
           </div>
         )}
 
-        <section aria-label="Fiyat rehberleri" className="bg-white rounded-3xl border border-slate-100 p-6 md:p-8 mb-16">
-          <div className="flex items-center justify-between gap-4 mb-4">
-            <h2 className="text-2xl font-black text-slate-900">Güncel fiyat rehberleri</h2>
-            <Link href="/en-ucuz" className="text-sm font-bold text-primary inline-flex items-center gap-1">Tümü <ArrowRight className="w-4 h-4" /></Link>
+        <section aria-label="Fiyat rehberleri" className="bg-white rounded-xl border border-slate-200 p-4 md:p-5 mb-6">
+          <div className="flex items-center justify-between gap-4 mb-3">
+            <h2 className="text-base md:text-lg font-bold text-slate-900">Güncel fiyat rehberleri</h2>
+            <Link href="/en-ucuz" className="text-sm font-semibold text-primary inline-flex items-center gap-1">Tümü <ArrowRight className="w-4 h-4" /></Link>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex gap-2 overflow-x-auto hide-scrollbar -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap">
             {GUIDE_TOPICS.map((t) => (
-              <Link key={t.slug} href={`/en-ucuz/${t.slug}`} className="px-4 py-2 rounded-full bg-slate-50 border border-slate-200 text-sm font-bold text-slate-700 hover:border-primary hover:text-primary transition-colors">
+              <Link key={t.slug} href={`/en-ucuz/${t.slug}`} className="shrink-0 whitespace-nowrap h-9 px-3 inline-flex items-center rounded-full bg-slate-50 border border-slate-200 text-sm text-slate-700 hover:border-primary hover:text-primary transition-colors">
                 En ucuz {t.name.toLocaleLowerCase('tr-TR')}
               </Link>
             ))}
           </div>
         </section>
 
+        {blogs.length === 0 && (
+          <p className="bg-white border border-slate-200 rounded-xl p-6 text-center text-sm text-slate-600">
+            Yeni yazılar hazırlanıyor. Şimdilik yukarıdaki fiyat rehberlerinden güncel en ucuz ürünlere bakabilirsiniz.
+          </p>
+        )}
+
         {/* Blog Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
           {blogs.map((blog) => (
             <Link
               key={blog.slug}
               href={`/blog/${blog.slug}`}
-              className="group bg-white rounded-3xl overflow-hidden shadow-xl shadow-slate-200/50 hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 flex flex-col"
+              className="group bg-white rounded-xl overflow-hidden border border-slate-200 hover:border-primary transition-colors flex flex-col"
             >
               <div className="aspect-[16/10] relative overflow-hidden bg-slate-100">
                 <Image
@@ -118,21 +113,21 @@ export default async function BlogIndexPage() {
                   alt={blog.title}
                   fill
                   sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                  className="object-cover group-hover:scale-105 transition-transform duration-700"
+                  className="object-cover"
                 />
               </div>
 
-              <div className="p-6 md:p-8 flex flex-col flex-grow">
-                <div className="flex items-center gap-2 text-slate-400 text-sm font-medium mb-4">
-                  <Calendar className="w-4 h-4" />
+              <div className="p-4 flex flex-col flex-grow">
+                <div className="flex items-center gap-1.5 text-slate-500 text-xs mb-2">
+                  <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
                   <time dateTime={blog.published_at || undefined}>
                     {blog.published_at && new Date(blog.published_at).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}
                   </time>
                 </div>
-                <h2 className="text-2xl font-black text-slate-900 mb-4 line-clamp-2 group-hover:text-primary transition-colors">{blog.title}</h2>
-                <p className="text-slate-600 line-clamp-3 mb-8 flex-grow">{plainExcerpt(blog, 180)}</p>
-                <div className="flex items-center gap-2 text-primary font-bold text-sm uppercase tracking-widest mt-auto group-hover:gap-4 transition-all">
-                  Devamını Oku <ArrowRight className="w-4 h-4" />
+                <h2 className="text-base md:text-lg font-bold text-slate-900 mb-2 line-clamp-2 group-hover:text-primary transition-colors">{blog.title}</h2>
+                <p className="text-sm text-slate-600 line-clamp-3 mb-4 flex-grow">{plainExcerpt(blog, 180)}</p>
+                <div className="flex items-center gap-1 text-primary font-semibold text-sm mt-auto">
+                  Devamını oku <ArrowRight className="w-4 h-4" />
                 </div>
               </div>
             </Link>

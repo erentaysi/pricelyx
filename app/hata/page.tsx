@@ -35,27 +35,27 @@ function HataIcerik() {
   };
 
   return (
-    <main className="min-h-screen bg-gray-50 flex items-center justify-center px-4">
+    <main className="min-h-[70vh] bg-slate-50 py-10 flex items-center justify-center px-4">
       <div className="max-w-lg w-full">
-        <div className="bg-white rounded-[2rem] border border-slate-100 shadow-2xl shadow-slate-200/50 p-10 text-center">
+        <div className="bg-white rounded-xl border border-slate-200 p-6 md:p-8 text-center">
           {/* İkon */}
-          <div className="w-20 h-20 bg-amber-50 border border-amber-100 rounded-[1.5rem] flex items-center justify-center mx-auto mb-6">
-            <AlertTriangle className="w-10 h-10 text-amber-500" />
+          <div className="w-12 h-12 bg-amber-50 rounded-full flex items-center justify-center mx-auto mb-6">
+            <AlertTriangle className="w-6 h-6 text-amber-600" />
           </div>
 
           {/* Başlık */}
-          <h1 className="text-2xl font-black text-slate-900 mb-3 tracking-tight">
+          <h1 className="text-2xl font-bold text-slate-900 mb-2">
             {hata.title}
           </h1>
 
           {/* Açıklama */}
-          <p className="text-slate-500 font-medium leading-relaxed mb-8">
+          <p className="text-sm text-slate-600 leading-relaxed mb-5">
             {hata.desc}
           </p>
 
           {/* Hata kodu (geliştirici/destek için) */}
-          <div className="bg-slate-50 border border-slate-100 rounded-xl px-4 py-2 mb-8 inline-block">
-            <span className="text-xs font-black text-slate-400 uppercase tracking-widest">
+          <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 mb-8 inline-block">
+            <span className="text-xs text-slate-500">
               Hata Kodu: {kod}
             </span>
           </div>
@@ -65,7 +65,7 @@ function HataIcerik() {
             {urunId ? (
               <Link
                 href={`/urun/${urunId}`}
-                className="flex items-center justify-center gap-2 bg-slate-900 text-white font-black px-6 py-3.5 rounded-xl text-sm uppercase tracking-widest hover:-translate-y-0.5 transition-all shadow-lg shadow-slate-900/20"
+                className="flex items-center justify-center gap-2 bg-primary hover:bg-primary-dark text-white font-semibold px-5 h-11 rounded-lg text-sm transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" />
                 Ürün Sayfasına Dön
@@ -73,7 +73,7 @@ function HataIcerik() {
             ) : null}
             <Link
               href="/"
-              className="flex items-center justify-center gap-2 bg-white border border-slate-200 text-slate-700 font-black px-6 py-3.5 rounded-xl text-sm uppercase tracking-widest hover:border-primary hover:text-primary transition-all"
+              className="flex items-center justify-center gap-2 bg-white border border-slate-200 text-slate-700 font-semibold px-5 h-11 rounded-lg text-sm hover:border-primary hover:text-primary transition-colors"
             >
               <Home className="w-4 h-4" />
               Ana Sayfaya Git
@@ -81,7 +81,7 @@ function HataIcerik() {
           </div>
         </div>
 
-        <p className="text-center text-xs text-slate-400 font-bold mt-6 uppercase tracking-widest">
+        <p className="text-center text-sm text-slate-500 mt-4">
           Sorun devam ederse{' '}
           <Link href="/iletisim" className="text-primary hover:underline">
             bize ulaşın
@@ -96,8 +96,8 @@ function HataIcerik() {
 export default function HataSayfasi() {
   return (
     <Suspense fallback={
-      <main className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-slate-400 font-bold uppercase tracking-widest text-sm">Yükleniyor...</div>
+      <main className="min-h-[70vh] bg-slate-50 py-10 flex items-center justify-center">
+        <div className="text-slate-400 font-bold text-sm">Yükleniyor...</div>
       </main>
     }>
       <HataIcerik />
