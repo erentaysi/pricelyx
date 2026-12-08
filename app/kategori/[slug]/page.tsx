@@ -6,6 +6,7 @@ import { ListingHeader, ChipLinks, ProductGrid } from '@/app/components/Listing'
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
+import { withTimeoutRetry } from '@/lib/db-retry';
 
 export const revalidate = 3600; // ISR (1 saat)
 export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
@@ -34,7 +35,7 @@ const getCategoryPageData = cache(async (slug: string) => {
   if (catError) throw new Error(`[kategori] Kategori okunamadı (${slug}): ${catError.message}`);
   if (!category) return null;
 
-  const { data: products, error } = await supabase
+  const { data: products, error } = await withTimeoutRetry(() => supabase
     .from('products')
     .select(`
       id, title, slug, image_url, rating, reviews_count,
@@ -47,7 +48,7 @@ const getCategoryPageData = cache(async (slug: string) => {
     .order('store_count', { ascending: false }) // önce çok mağazada güncel fiyatı olanlar
     .order('best_price', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: false })
-    .limit(40);
+    .limit(40));
 
   if (error) throw new Error(`[kategori] Ürünler okunamadı (${slug}): ${error.message}`);
 

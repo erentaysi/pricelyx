@@ -6,6 +6,7 @@ import { ListingHeader, ChipLinks, ProductGrid } from '@/app/components/Listing'
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
+import { withTimeoutRetry } from '@/lib/db-retry';
 
 const BRAND_MIN_LIVE = 3; // app/brands-sitemap.xml ile aynı eşik
 
@@ -26,7 +27,7 @@ const getBrandPageData = cache(async (slug: string) => {
   const brand = await findBrandBySlug(slug);
   if (!brand) return null;
 
-  const { data: products, error } = await supabase
+  const { data: products, error } = await withTimeoutRetry(() => supabase
     .from('products')
     .select(`
       id, title, slug, image_url, rating, reviews_count,
@@ -40,7 +41,7 @@ const getBrandPageData = cache(async (slug: string) => {
     .order('store_count', { ascending: false }) // önce çok mağazada güncel fiyatı olanlar
     .order('best_price', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: false })
-    .limit(40);
+    .limit(40));
 
   // Hata 404 değildir: fırlatılır ki ISR önceki sağlam sayfayı göstermeye devam etsin.
   if (error) throw new Error(`[marka] Ürünler okunamadı (${slug}): ${error.message}`);
