@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
 import { runDeals, sendDailyReel } from '@/lib/telegram/deals';
 import C from '@/lib/telegram/config';
+import { publishDailyReel } from '@/lib/instagram/publish';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
@@ -52,7 +53,17 @@ export async function GET(request: Request) {
         await notifyError(`Reels: ${reel.error}`);
       }
     }
-    return NextResponse.json({ ...result, reel });
+    // Instagram: günün Reels'i bağlı hesaba (kapsayıcı → işleme → yayın; her saat bir adım). Hatası ayrıca bildirilir.
+    let instagram = null;
+    if (send && !manual) {
+      try {
+        instagram = await publishDailyReel(supabaseAdmin);
+      } catch (e: any) {
+        instagram = { step: 'hata', error: String(e?.message || e) };
+        await notifyError(`Instagram: ${instagram.error}`);
+      }
+    }
+    return NextResponse.json({ ...result, reel, instagram });
   } catch (e: any) {
     const message = String(e?.message || e);
     await notifyError(message);

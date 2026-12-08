@@ -3,6 +3,71 @@
 import { useEffect, useState } from 'react';
 
 type Post = { id: string; post_date: string; kind: string; title: string; video_url: string | null };
+type IgPost = { post_date: string; video_url: string | null; ig_container_id: string | null; ig_media_id: string | null; ig_error: string | null; telegram_message_id: number | null };
+type Ig = { account: { username: string; expires_at: string } | null; posts: IgPost[] };
+
+function igState(p: IgPost) {
+  if (!p.video_url) return 'video yok';
+  if (p.ig_media_id) return 'Instagram: paylaşıldı';
+  if (p.ig_error) return `Instagram hatası: ${p.ig_error}`;
+  if (p.ig_container_id) return 'Instagram: işleniyor';
+  return 'Instagram: sırada';
+}
+
+function InstagramBox() {
+  const [ig, setIg] = useState<Ig | null>(null);
+  const [token, setToken] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = () => {
+    fetch('/api/admin/instagram').then(async (r) => {
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.status);
+      setIg(j);
+    }).catch((e) => setMsg(`Hata: ${e.message || e}`));
+  };
+  useEffect(load, []);
+  const save = async () => {
+    setBusy(true);
+    setMsg('');
+    try {
+      const r = await fetch('/api/admin/instagram', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.status);
+      setToken('');
+      setMsg(`Bağlandı: @${j.username}`);
+      load();
+    } catch (e: any) {
+      setMsg(`Hata: ${e.message || e}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-10 bg-white rounded-xl border border-slate-200 p-4">
+      <h2 className="font-bold mb-1">Instagram otomatik paylaşım</h2>
+      <p className="text-sm text-slate-600 mb-3">
+        {ig?.account
+          ? <>Bağlı hesap: <b>@{ig.account.username}</b> · anahtar {new Date(ig.account.expires_at).toLocaleDateString('tr-TR')} tarihine kadar geçerli (kendiliğinden yenilenir).</>
+          : 'Bağlı hesap yok. Meta panelinde üretilen anahtarı buraya yapıştır.'}
+      </p>
+      <textarea value={token} onChange={(e) => setToken(e.target.value)} rows={3} autoComplete="off" spellCheck={false}
+        placeholder="Instagram erişim anahtarı" className="w-full text-xs font-mono border border-slate-300 rounded-lg p-2" />
+      <button onClick={save} disabled={busy || token.trim().length < 50}
+        className="mt-2 px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-bold disabled:opacity-40">
+        {busy ? 'Kontrol ediliyor…' : ig?.account ? 'Anahtarı değiştir' : 'Bağla'}
+      </button>
+      {msg && <p className="mt-2 text-sm font-medium">{msg}</p>}
+      {ig?.posts?.length ? (
+        <ul className="mt-4 text-xs text-slate-600 space-y-1">
+          {ig.posts.map((p) => (
+            <li key={p.post_date}>{p.post_date} · {igState(p)} · Telegram: {p.telegram_message_id ? 'gönderildi' : '-'}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
 
 export default function SocialAdminPage() {
   const [posts, setPosts] = useState<Post[]>([]);
@@ -56,6 +121,7 @@ export default function SocialAdminPage() {
           </li>
         ))}
       </ul>
+      <InstagramBox />
     </div>
   );
 }
