@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase';
-import { runDeals } from '@/lib/telegram/deals';
+import { runDeals, sendDailyReel } from '@/lib/telegram/deals';
 import C from '@/lib/telegram/config';
 
 export const dynamic = 'force-dynamic';
@@ -39,8 +39,20 @@ export async function GET(request: Request) {
   const send = !preview && p.get('dry') !== '1' && (manual || C.AUTO_SEND);
   const max = manual ? Math.max(1, Math.min(Number(p.get('max') || '1'), C.MAX_PER_HOUR)) : Infinity;
   try {
-    const result = await runDeals(supabaseAdmin, { send, preview, max, token: process.env.TELEGRAM_BOT_TOKEN || null });
-    return NextResponse.json(result);
+    const token = process.env.TELEGRAM_BOT_TOKEN || null;
+    const result = await runDeals(supabaseAdmin, { send, preview, max, token });
+    // Günün Reels videosu hazırsa kanala bir kez (yalnız otomatik turda; elle deneme ve listelemede değil).
+    // Reels hatası indirim mesajlarını etkilemesin: ayrıca bildirilir.
+    let reel = null;
+    if (send && !manual) {
+      try {
+        reel = await sendDailyReel(supabaseAdmin, token);
+      } catch (e: any) {
+        reel = { sent: false, error: String(e?.message || e) };
+        await notifyError(`Reels: ${reel.error}`);
+      }
+    }
+    return NextResponse.json({ ...result, reel });
   } catch (e: any) {
     const message = String(e?.message || e);
     await notifyError(message);

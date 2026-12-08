@@ -194,9 +194,12 @@ export async function buildPost(iso: string, kind: SocialKind = kindForDate(iso)
   const post = (kind !== 'fiyat-farki' ? await buildContent(iso, kind, ITEMS, none) : null)
     ?? await buildContent(iso, 'fiyat-farki', ITEMS, none);
   if (!post) return null;
-  // Reels: aynı türde, carousel'de olmayan ürünler (rehberde sıradaki konu); yetmezse carousel dışı fiyat farkları.
+  // Reels her gün "fiyatı düşenler": tek günler 3, çift günler 5 ürün (daha az varsa en az 3), carousel'de olmayanlar.
+  // 3 düşüş bile yoksa eski kural: aynı türde carousel dışı ürünler, o da yoksa fiyat farkları.
   const shown = itemSlugs(post);
-  const reel = (await buildContent(iso, post.kind, REEL_ITEMS, shown, 1))
+  const reelN = Number(iso.slice(8, 10)) % 2 ? REEL_ITEMS : 5;
+  const reel = (await buildContent(iso, 'fiyat-dususu', reelN, shown))
+    ?? (await buildContent(iso, post.kind, REEL_ITEMS, shown, 1))
     ?? (post.kind !== 'fiyat-farki' ? await buildContent(iso, 'fiyat-farki', REEL_ITEMS, shown) : null);
   return {
     post_date: iso, kind: post.kind, title: post.title, slides: post.slides, caption: post.caption,
