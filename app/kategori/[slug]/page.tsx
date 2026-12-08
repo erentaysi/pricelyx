@@ -25,14 +25,16 @@ export async function generateStaticParams() {
 // notFound() metadata içinde çağrılır: kök loading.tsx yüzünden sayfa gövdesi akışa 200 ile
 // başladığında atılan notFound() status'u değiştiremiyor (soft 404). Metadata akıştan önce çözülür.
 const getCategoryPageData = cache(async (slug: string) => {
-  const { data: category } = await supabase
+  const { data: category, error: catError } = await supabase
     .from('categories')
     .select('id, name, slug, parent_id')
     .eq('slug', slug)
     .maybeSingle();
+  // Veritabanı hatası 404 değildir: fırlatılır ki ISR önceki sağlam sayfayı göstermeye devam etsin.
+  if (catError) throw new Error(`[kategori] Kategori okunamadı (${slug}): ${catError.message}`);
   if (!category) return null;
 
-  const { data: products } = await supabase
+  const { data: products, error } = await supabase
     .from('products')
     .select(`
       id, title, slug, image_url, rating, reviews_count,
@@ -46,6 +48,8 @@ const getCategoryPageData = cache(async (slug: string) => {
     .order('best_price', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: false })
     .limit(40);
+
+  if (error) throw new Error(`[kategori] Ürünler okunamadı (${slug}): ${error.message}`);
 
   // Eğer kategoride hiç ürün yoksa boş sayfa oluşturma (Thin Content Koruması)
   if (!products || products.length === 0) return null;

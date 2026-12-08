@@ -21,10 +21,9 @@ export async function findBrandBySlug(slug: string): Promise<{ id: number; name:
     .ilike('name', pattern)
     .limit(50);
 
-  if (error) {
-    console.error('[brands] Marka araması başarısız:', error.message);
-    return null;
-  }
+  // Veritabanı hatası 404 sayılmaz: hata fırlatılır ki ISR önbellekteki sağlam sayfayı korusun
+  // (aksi halde anlık bir zaman aşımı, markanın sayfasını bir saat boyunca 404 olarak önbelleğe alır).
+  if (error) throw new Error(`[brands] Marka araması başarısız: ${error.message}`);
 
   let match = (data || []).find((b) => brandSlug(b.name) === slug);
 

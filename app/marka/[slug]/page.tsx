@@ -26,7 +26,7 @@ const getBrandPageData = cache(async (slug: string) => {
   const brand = await findBrandBySlug(slug);
   if (!brand) return null;
 
-  const { data: products } = await supabase
+  const { data: products, error } = await supabase
     .from('products')
     .select(`
       id, title, slug, image_url, rating, reviews_count,
@@ -41,6 +41,9 @@ const getBrandPageData = cache(async (slug: string) => {
     .order('best_price', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: false })
     .limit(40);
+
+  // Hata 404 değildir: fırlatılır ki ISR önceki sağlam sayfayı göstermeye devam etsin.
+  if (error) throw new Error(`[marka] Ürünler okunamadı (${slug}): ${error.message}`);
 
   // Zayıf İçerik Koruması
   if (!products || products.length === 0) return null;
