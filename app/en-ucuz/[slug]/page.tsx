@@ -1,7 +1,8 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
+import { ListingHeader } from '@/app/components/Listing';
 import type { Metadata } from 'next';
-import { ChevronRight, Store, TrendingDown, Clock, Lightbulb } from 'lucide-react';
+import { Store, TrendingDown, Clock, Lightbulb } from 'lucide-react';
 import { SITE_URL, routes } from '@/lib/routes';
 import { GUIDE_TOPICS, guideBySlug } from '@/lib/guides/topics';
 import { getGuideProducts, guideStats, trPrice, monthYear, GUIDE_MIN_PRODUCTS } from '@/lib/guides/data';
@@ -71,48 +72,40 @@ export default async function GuidePage({ params }: { params: { slug: string } }
   ];
 
   return (
-    <main className="min-h-screen bg-slate-50 pt-24 pb-16">
+    <main className="min-h-screen bg-slate-50 pb-12">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-400 mb-8">
-          <Link href="/" className="hover:text-slate-700">Ana Sayfa</Link>
-          <ChevronRight className="w-3 h-3" />
-          <Link href="/en-ucuz" className="hover:text-slate-700">Fiyat Rehberleri</Link>
-          <ChevronRight className="w-3 h-3" />
-          <span className="text-slate-600" aria-current="page">{topic.name}</span>
-        </nav>
-
-        <h1 className="text-3xl md:text-5xl font-black text-slate-900 tracking-tight mb-4">
-          En Ucuz {topic.name} Fiyatları ({cap(monthYear())})
-        </h1>
-        <p className="text-lg text-slate-600 mb-8 max-w-3xl">{topic.intro}</p>
-
+      <ListingHeader
+        crumbs={[{ name: 'Ana Sayfa', href: '/' }, { name: 'Fiyat Rehberleri', href: '/en-ucuz' }, { name: topic.name }]}
+        title={`En ucuz ${topic.name.toLocaleLowerCase('tr-TR')} fiyatları (${cap(monthYear())})`}
+        description={topic.intro}
+      />
+      <div className="max-w-5xl mx-auto px-4 pt-4">
         {products.length === 0 ? (
-          <p className="bg-white rounded-2xl p-8 text-slate-500 border border-slate-100">
+          <p className="bg-white rounded-xl p-6 text-sm text-slate-500 border border-slate-200">
             Şu an bu konuda güncel fiyatı olan ürün yok. Mağazalardan fiyatlar geldikçe liste kendiliğinden dolacak.
           </p>
         ) : (
           <>
-            <section aria-label="Özet" className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-10">
-              <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-400 mb-2"><TrendingDown className="w-4 h-4" /> En düşük fiyat</div>
-                <div className="text-2xl font-black text-slate-900">{cheapest ? trPrice(cheapest.min_price) : '-'}</div>
-                {cheapest && <div className="text-sm text-slate-500 mt-1">{cheapest.cheapest_store}</div>}
+            <section aria-label="Özet" className="grid grid-cols-3 gap-2 md:gap-3 mb-6">
+              <div className="bg-white rounded-xl p-3 md:p-4 border border-slate-200 min-w-0">
+                <div className="flex items-center gap-1.5 text-xs md:text-[13px] text-slate-500 mb-1 [&>svg]:hidden md:[&>svg]:block"><TrendingDown className="w-4 h-4" /> En düşük fiyat</div>
+                <div className="text-base md:text-xl font-bold text-slate-900 truncate">{cheapest ? trPrice(cheapest.min_price) : '-'}</div>
+                {cheapest && <div className="text-xs text-slate-500 mt-1">{cheapest.cheapest_store}</div>}
               </div>
-              <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-400 mb-2"><Store className="w-4 h-4" /> Karşılaştırılan</div>
-                <div className="text-2xl font-black text-slate-900">{products.length} ürün</div>
-                <div className="text-sm text-slate-500 mt-1">{multiStore} ürün birden fazla mağazada</div>
+              <div className="bg-white rounded-xl p-3 md:p-4 border border-slate-200 min-w-0">
+                <div className="flex items-center gap-1.5 text-xs md:text-[13px] text-slate-500 mb-1 [&>svg]:hidden md:[&>svg]:block"><Store className="w-4 h-4" /> Karşılaştırılan</div>
+                <div className="text-base md:text-xl font-bold text-slate-900 truncate">{products.length} ürün</div>
+                <div className="text-xs text-slate-500 mt-1">{multiStore} ürün birden fazla mağazada</div>
               </div>
-              <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm">
-                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-400 mb-2"><Clock className="w-4 h-4" /> Son fiyat güncellemesi</div>
-                <div className="text-2xl font-black text-slate-900">{updated || '-'}</div>
-                <div className="text-sm text-slate-500 mt-1">Fiyatlar mağaza sitelerinden alınır</div>
+              <div className="bg-white rounded-xl p-3 md:p-4 border border-slate-200 min-w-0">
+                <div className="flex items-center gap-1.5 text-xs md:text-[13px] text-slate-500 mb-1 [&>svg]:hidden md:[&>svg]:block"><Clock className="w-4 h-4" /> Son fiyat güncellemesi</div>
+                <div className="text-base md:text-xl font-bold text-slate-900 truncate">{updated || '-'}</div>
+                <div className="text-xs text-slate-500 mt-1">Fiyatlar mağaza sitelerinden alınır</div>
               </div>
             </section>
 
             {biggestGap && (
-              <p className="bg-emerald-50 border border-emerald-100 text-emerald-900 rounded-2xl p-5 mb-10">
+              <p className="bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm rounded-xl p-4 mb-6">
                 <strong>Karşılaştırmanın farkı:</strong>{' '}
                 <Link href={routes.product(biggestGap.slug)} className="underline font-semibold">{biggestGap.title}</Link>{' '}
                 mağazaya göre {trPrice(biggestGap.min_price)} ile {trPrice(biggestGap.max_price)} arasında satılıyor:{' '}
@@ -120,13 +113,13 @@ export default async function GuidePage({ params }: { params: { slug: string } }
               </p>
             )}
 
-            <h2 className="text-2xl font-black text-slate-900 mb-4">Güncel {topic.name} Fiyatları</h2>
-            <ol className="space-y-3 mb-12">
+            <h2 className="text-lg font-bold text-slate-900 mb-3">Güncel {topic.name} Fiyatları</h2>
+            <ol className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100 mb-6 overflow-hidden">
               {products.map((p, i) => (
                 <li key={p.slug}>
-                  <Link href={routes.product(p.slug)} className="flex items-center gap-4 bg-white rounded-2xl p-4 border border-slate-100 hover:border-primary hover:shadow-md transition-all">
-                    <span className="w-8 text-center text-sm font-black text-slate-400 shrink-0">{i + 1}</span>
-                    <div className="w-16 h-16 rounded-xl bg-slate-50 border border-slate-100 shrink-0 overflow-hidden flex items-center justify-center">
+                  <Link href={routes.product(p.slug)} className="flex items-center gap-3 md:gap-4 p-3 md:p-4 hover:bg-slate-50 transition-colors">
+                    <span className="w-6 text-center text-sm font-semibold text-slate-400 shrink-0">{i + 1}</span>
+                    <div className="w-14 h-14 rounded-lg bg-white border border-slate-200 p-1 shrink-0 overflow-hidden flex items-center justify-center">
                       {p.image_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={p.image_url.replace('http://', 'https://')} alt={p.title} loading="lazy" className="object-contain w-full h-full" />
@@ -135,14 +128,14 @@ export default async function GuidePage({ params }: { params: { slug: string } }
                       )}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="font-bold text-slate-900 line-clamp-2">{p.title}</div>
-                      <div className="text-sm text-slate-500 mt-1">
+                      <div className="text-sm font-medium text-slate-900 line-clamp-2">{p.title}</div>
+                      <div className="text-xs text-slate-500 mt-1">
                         {p.store_count > 1 ? `${p.store_count} mağazada` : '1 mağazada'}
                         {p.store_count > 1 && p.max_price > p.min_price ? ` · en yüksek ${trPrice(p.max_price)}` : ''}
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="text-lg font-black text-slate-900">{trPrice(p.min_price)}</div>
+                      <div className="text-base md:text-lg font-bold text-slate-900">{trPrice(p.min_price)}</div>
                       <div className="text-xs text-slate-500">{p.cheapest_store}</div>
                     </div>
                   </Link>
@@ -152,12 +145,12 @@ export default async function GuidePage({ params }: { params: { slug: string } }
           </>
         )}
 
-        <section className="bg-white rounded-2xl p-6 md:p-8 border border-slate-100 mb-12">
-          <h2 className="flex items-center gap-2 text-2xl font-black text-slate-900 mb-4"><Lightbulb className="w-6 h-6 text-amber-500" /> {topic.name} alırken nelere dikkat etmeli?</h2>
-          <ul className="list-disc pl-6 space-y-2 text-slate-700">
+        <section className="bg-white rounded-xl p-4 md:p-5 border border-slate-200 mb-6">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900 mb-3"><Lightbulb className="w-5 h-5 text-amber-500" aria-hidden="true" /> {topic.name} alırken nelere dikkat etmeli?</h2>
+          <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-700">
             {topic.tips.map((t) => <li key={t}>{t}</li>)}
           </ul>
-          <p className="text-sm text-slate-500 mt-6">
+          <p className="text-[13px] text-slate-500 mt-4">
             Fiyatlar mağazaların kendi sitelerinden ve ürün listelerinden alınır; son 30 günde doğrulanmayan fiyatlar listeye girmez.
             Kargo ücreti ve sepet kampanyaları son fiyatı değiştirebilir, satın almadan önce mağaza sayfasını kontrol edin.
             {stores.size > 0 && ` Bu sayfadaki en ucuz teklifler: ${Array.from(stores).join(', ')}.`}
@@ -165,10 +158,10 @@ export default async function GuidePage({ params }: { params: { slug: string } }
         </section>
 
         <section aria-label="Diğer rehberler">
-          <h2 className="text-xl font-black text-slate-900 mb-4">Diğer fiyat rehberleri</h2>
+          <h2 className="text-base font-bold text-slate-900 mb-3">Diğer fiyat rehberleri</h2>
           <div className="flex flex-wrap gap-2">
             {others.map((t) => (
-              <Link key={t.slug} href={`/en-ucuz/${t.slug}`} className="px-4 py-2 rounded-full bg-white border border-slate-200 text-sm font-bold text-slate-700 hover:border-primary hover:text-primary">
+              <Link key={t.slug} href={`/en-ucuz/${t.slug}`} className="h-9 px-4 inline-flex items-center rounded-full bg-white border border-slate-300 text-sm text-slate-700 hover:border-primary hover:text-primary">
                 En ucuz {t.name.toLocaleLowerCase('tr-TR')}
               </Link>
             ))}

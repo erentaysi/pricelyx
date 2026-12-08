@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
-import ProductCard from './ProductCard';
+import ProductCard, { type CardBadge } from './ProductCard';
 
 /** Liste sayfalarının ortak parçaları: üst başlık, bağlantı çipleri, ürün ızgarası, sayfalama. */
 
@@ -45,10 +45,10 @@ export function ChipLinks({ label, links }: { label: string; links: { name: stri
   );
 }
 
-export function ProductGrid({ products, wide = true }: { products: any[]; wide?: boolean }) {
+export function ProductGrid({ products, wide = true, badges }: { products: any[]; wide?: boolean; badges?: Record<string, CardBadge> }) {
   return (
     <div className={`grid grid-cols-2 sm:grid-cols-3 gap-2.5 md:gap-3 ${wide ? 'lg:grid-cols-4 xl:grid-cols-5' : 'lg:grid-cols-3 xl:grid-cols-4'}`}>
-      {products.map((p) => <ProductCard key={p.id} product={p} />)}
+      {products.map((p) => <ProductCard key={p.id} product={p} badge={badges?.[p.id]} />)}
     </div>
   );
 }

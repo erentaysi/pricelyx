@@ -1,7 +1,7 @@
-import Link from 'next/link';
-import { supabase } from '@/lib/supabase';
-import ProductCard from '@/app/components/ProductCard';
-import { Tag, ExternalLink, CheckCircle2 } from 'lucide-react';
+import { supabase, supabaseAdmin } from '@/lib/supabase';
+import type { CardBadge } from '@/app/components/ProductCard';
+import { ListingHeader, ProductGrid } from '@/app/components/Listing';
+import { ExternalLink, CheckCircle2 } from 'lucide-react';
 import CopyButton from './CopyButton';
 import { generateSeoMetadata } from '@/lib/seo';
 
@@ -32,10 +32,9 @@ export default async function Kampanyalar() {
   const { data: discountedProducts } = await supabase
     .from('products')
     .select(`
-      id, title, slug, image_url, rating, reviews_count, is_trend,
+      id, title, slug, image_url, store_count,
       brands (name),
-      categories (slug),
-      product_prices!inner (price, original_price, last_updated_at)
+      product_prices!inner (price, original_price, vendor_id, last_updated_at, updated_at, vendors(id, name))
     `)
     .is('canonical_id', null) // kopya (birleştirilmiş) ürünler listelenmez
     .neq('product_prices.product_url', '') // Mağaza linki olmayan fiyat gösterilmez (uydurma veri; bkz. 20261202030000_archive_mock_prices.sql)
@@ -44,7 +43,7 @@ export default async function Kampanyalar() {
     .not('product_prices.original_price', 'is', null)
     .limit(200);
 
-  let realDeals = [];
+  let realDeals: any[] = [];
   if (discountedProducts) {
     realDeals = discountedProducts.map((p: any) => {
       const prices = p.product_prices || [];
@@ -61,7 +60,7 @@ export default async function Kampanyalar() {
       };
     }).filter(p => p.calculatedDiscount > 0)
       .sort((a, b) => b.calculatedDiscount - a.calculatedDiscount)
-      .slice(0, 8);
+      .slice(0, 10);
   }
 
   // 2. Affiliate Kampanya ve Kuponları Çek
@@ -78,6 +77,23 @@ export default async function Kampanyalar() {
     return new Date(c.date_end) > now;
   });
 
+  // Fiyatı düşenler: mağazanın kendi fiyat geçmişine göre (pg_cron'un 6 saatte bir doldurduğu önbellek; RLS: sadece sunucu).
+  const { data: dropRows } = await supabaseAdmin.from('social_drop_cache').select('slug, drop_pct').order('rn').limit(20);
+  const dropBySlug = new Map<string, number>();
+  for (const d of dropRows || []) if (!dropBySlug.has(d.slug)) dropBySlug.set(d.slug, Number(d.drop_pct));
+  let dropProducts: any[] = [];
+  if (dropBySlug.size) {
+    const { data } = await supabase.from('products').select(`id, title, slug, image_url, category_id, store_count,
+      brands (name), product_prices!inner (price, original_price, vendor_id, last_updated_at, updated_at, vendors(id, name))`)
+      .in('slug', Array.from(dropBySlug.keys())).is('canonical_id', null).neq('product_prices.product_url', '');
+    const map = new Map((data || []).map((p: any) => [p.slug, p]));
+    dropProducts = Array.from(dropBySlug.keys()).map((s) => map.get(s)).filter(Boolean).slice(0, 10);
+  }
+  const dropBadges: Record<string, CardBadge> = {};
+  for (const p of dropProducts) dropBadges[p.id] = { text: `%${dropBySlug.get(p.slug)} düştü`, tone: 'drop' };
+  const dealBadges: Record<string, CardBadge> = {};
+  for (const p of realDeals) dealBadges[p.id] = { text: `%${p.calculatedDiscount} indirim`, tone: 'gap' };
+
   const schemaData = activeCampaigns.map((camp: any) => ({
     "@context": "https://schema.org",
     "@type": "Offer",
@@ -90,123 +106,93 @@ export default async function Kampanyalar() {
     }
   }));
 
+  const jumpLinks = [
+    ...(dropProducts.length ? [{ href: '#fiyati-dusenler', name: 'Fiyatı düşenler' }] : []),
+    ...(realDeals.length ? [{ href: '#indirimdekiler', name: 'İndirimdeki ürünler' }] : []),
+    ...(activeCampaigns.length ? [{ href: '#kuponlar', name: 'Mağaza kuponları' }] : []),
+  ];
+
   return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
+    <main className="min-h-screen bg-slate-50 pb-12">
+      {schemaData.length > 0 && (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData).replace(/</g, '\\u003c') }} />
+      )}
+      <ListingHeader
+        crumbs={[{ name: 'Ana Sayfa', href: '/' }, { name: 'Kampanyalar' }]}
+        title="Fırsatlar ve kampanyalar"
+        description="Fiyatı gerçekten düşen ürünler, mağazada indirimde görünen ürünler ve mağaza kuponları. Fiyatlar mağazada değişebilir; satın almadan önce kontrol edin."
       />
-      <section className="gradient-bg text-white py-20 relative overflow-hidden">
-          <div className="absolute inset-0 bg-[url('/pattern.png')] opacity-10"></div>
-          <div className="container mx-auto px-4 text-center relative z-10">
-              <h1 className="text-5xl md:text-6xl font-black mb-6 tracking-tight text-shadow-sm">🔥 Fırsat & Kampanyalar</h1>
-              <p className="text-xl md:text-2xl text-white/90 font-medium">Fiyatı dibe vuran ürünleri saniyeler içinde yakala!</p>
-          </div>
-      </section>
 
-      <section className="py-8 bg-white border-b border-slate-100 shadow-sm sticky top-0 z-40">
-          <div className="container mx-auto px-4">
-              <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
-                  {activeCampaigns.length > 0 && (
-                    <Link href="#kuponlar" className="px-6 py-3 bg-purple-50 hover:bg-purple-100 text-purple-600 rounded-xl font-bold whitespace-nowrap transition-all flex items-center gap-2"><Tag className="w-4 h-4"/> Aktif Kuponlar</Link>
-                  )}
-                  <Link href="#urunler" className="px-6 py-3 bg-red-500 hover:bg-red-600 text-white rounded-xl font-bold whitespace-nowrap shadow-md shadow-red-500/20 transition-all flex items-center gap-2">İndirimdeki Ürünler</Link>
-                  <Link href="/kategori/cep-telefonu-aksesuar" className="px-6 py-3 bg-blue-50 text-blue-600 rounded-xl font-bold whitespace-nowrap hover:bg-blue-100 transition-colors flex items-center gap-2">📱 Telefonlar</Link>
-                  <Link href="/kategori/bilgisayar-laptop" className="px-6 py-3 bg-indigo-50 text-indigo-600 rounded-xl font-bold whitespace-nowrap hover:bg-indigo-100 transition-colors flex items-center gap-2">💻 Laptop & PC</Link>
-              </div>
-          </div>
-      </section>
+      <div className="container mx-auto px-4 pt-4 space-y-8">
+        {jumpLinks.length > 1 && (
+          <nav aria-label="Bölümler" className="flex gap-2 overflow-x-auto hide-scrollbar -mx-4 px-4 md:mx-0 md:px-0">
+            {jumpLinks.map((l) => (
+              <a key={l.href} href={l.href} className="shrink-0 h-9 px-4 inline-flex items-center rounded-full border border-slate-300 bg-white text-sm text-slate-700 hover:border-primary hover:text-primary transition-colors whitespace-nowrap">{l.name}</a>
+            ))}
+          </nav>
+        )}
 
-      {activeCampaigns.length > 0 && (
-      <section id="kuponlar" className="py-16 bg-white border-b border-slate-100">
-        <div className="container mx-auto px-4">
-          <div className="flex flex-col md:flex-row items-center justify-between mb-12 gap-4">
-            <div>
-              <h2 className="text-3xl md:text-4xl font-black tracking-tight flex items-center gap-3">
-                <Tag className="w-8 h-8 text-purple-600" /> Mağaza Kuponları & Fırsatlar
-              </h2>
-              <p className="text-slate-500 mt-2 font-medium text-lg">Anlaşmalı markalarımızın özel indirim kodları ve kampanyaları.</p>
-            </div>
-          </div>
+        {dropProducts.length > 0 && (
+          <section id="fiyati-dusenler" className="scroll-mt-28">
+            <h2 className="text-lg md:text-xl font-bold text-slate-900">Fiyatı düşenler</h2>
+            <p className="text-[13px] text-slate-500 mt-0.5 mb-3">Mağazanın kendi fiyat geçmişine göre son günlerde fiyatı düşen ürünler.</p>
+            <ProductGrid products={dropProducts} badges={dropBadges} />
+          </section>
+        )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <section id="indirimdekiler" className="scroll-mt-28">
+          <h2 className="text-lg md:text-xl font-bold text-slate-900">İndirimdeki ürünler</h2>
+          {/* Eskiden "gece yarısında son bulacak" + geri sayım vardı: fiyatların bittiği bir an yok, sahte aciliyetti. */}
+          <p className="text-[13px] text-slate-500 mt-0.5 mb-3">İndirim oranı mağazanın kendi liste fiyatına göredir (son 7 günde güncellenen fiyatlar).</p>
+          {realDeals.length === 0 ? (
+            <p className="bg-white border border-slate-200 rounded-xl p-6 text-center text-sm text-slate-500">Son 7 günde güncellenmiş fiyatlar arasında indirimde görünen ürün yok.</p>
+          ) : (
+            <ProductGrid products={realDeals} badges={dealBadges} />
+          )}
+        </section>
+
+        {activeCampaigns.length > 0 && (
+          <section id="kuponlar" className="scroll-mt-28">
+            <h2 className="text-lg md:text-xl font-bold text-slate-900">Mağaza kuponları</h2>
+            <p className="text-[13px] text-slate-500 mt-0.5 mb-3">Anlaşmalı mağazaların kampanya ve indirim kodları.</p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {activeCampaigns.map((camp: any) => {
                 const isDecathlon = camp.campaign_name.toLowerCase().includes('decathlon');
                 const hasPromo = camp.promo_code && !isDecathlon;
-
                 return (
-                  <div key={camp.id} className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col group relative overflow-hidden">
-                    <div className="absolute top-0 right-0 bg-slate-900 text-white text-xs font-black px-4 py-2 rounded-bl-2xl uppercase tracking-widest z-10">
-                      {camp.campaign_name}
-                    </div>
-                    <div className="mb-6 mt-4">
-                      <h3 className="text-xl font-black text-slate-900 mb-2 leading-tight group-hover:text-primary transition-colors pr-12">{camp.title}</h3>
-                      <p className="text-slate-500 text-sm line-clamp-2">{camp.description}</p>
-                    </div>
+                  <article key={camp.id} className="bg-white rounded-xl border border-slate-200 p-4 flex flex-col">
+                    <p className="text-xs font-semibold text-primary">{camp.campaign_name}</p>
+                    <h3 className="mt-1 text-base font-bold text-slate-900 leading-snug">{camp.title}</h3>
+                    {camp.description && <p className="mt-1 text-sm text-slate-600 line-clamp-2">{camp.description}</p>}
                     {camp.discount_info && (
-                      <div className="inline-flex items-center gap-2 bg-emerald-50 text-emerald-700 font-bold px-4 py-2 rounded-xl text-sm mb-6 self-start">
-                        <CheckCircle2 className="w-4 h-4" /> {camp.discount_info} İndirim
-                      </div>
+                      <p className="mt-3 inline-flex items-center gap-1.5 self-start bg-emerald-50 text-emerald-700 text-sm font-medium px-2.5 py-1 rounded-md">
+                        <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {camp.discount_info} indirim
+                      </p>
                     )}
-                    <div className="mt-auto pt-6 border-t border-slate-100 flex flex-col gap-3">
+                    <div className="mt-auto pt-4 flex flex-col gap-2">
                       {hasPromo ? (
                         <div className="flex gap-2">
-                          <div className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 font-mono font-bold text-slate-700 text-center flex items-center justify-center tracking-widest uppercase truncate">
+                          <div className="flex-1 bg-slate-50 border border-dashed border-slate-300 rounded-lg px-3 h-11 font-mono font-semibold text-slate-800 flex items-center justify-center tracking-wider uppercase truncate">
                             {camp.promo_code}
                           </div>
                           <CopyButton code={camp.promo_code} tracking_link={camp.tracking_link} />
                         </div>
                       ) : (
-                        <div className="bg-slate-50 border border-slate-100 rounded-xl px-4 py-3 text-center text-sm font-medium text-slate-500 italic">
-                          İndirim linke tanımlıdır, koda gerek yok.
-                        </div>
+                        <p className="text-[13px] text-slate-500">İndirim linke tanımlı, kod gerekmez.</p>
                       )}
-                      <a href={camp.tracking_link} target="_blank" rel="noopener noreferrer" className="w-full bg-slate-900 hover:bg-primary text-white font-black py-4 rounded-xl flex items-center justify-center gap-2 transition-colors uppercase tracking-widest text-sm shadow-lg shadow-slate-900/10">
-                        Kampanyaya Git <ExternalLink className="w-4 h-4" />
+                      <a href={camp.tracking_link} target="_blank" rel="noopener noreferrer sponsored" className="h-11 inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-sm font-semibold transition-colors">
+                        Kampanyaya git <ExternalLink className="w-4 h-4" aria-hidden="true" />
                       </a>
                     </div>
-                  </div>
+                  </article>
                 );
               })}
             </div>
-        </div>
-      </section>
-      )}
-
-      <section id="urunler" className="py-16 bg-gray-50">
-          <div className="container mx-auto px-4">
-              <div className="bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 rounded-[2rem] p-8 md:p-12 text-white mb-12 shadow-2xl shadow-orange-500/20 relative overflow-hidden group">
-                  <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl group-hover:scale-150 transition-transform duration-700"></div>
-                  <div className="flex flex-col md:flex-row items-center justify-between mb-2 gap-8 relative z-10">
-                      <div>
-                          {/* Eskiden "gece yarısında son bulacak" + geri sayım vardı: fiyatların bittiği bir an yok, sahte aciliyetti. */}
-                          <h2 className="text-3xl md:text-5xl font-black tracking-tight mb-4 flex items-center gap-4">İndirimdeki Ürünler</h2>
-                          <p className="text-white/90 text-lg font-medium">Mağazanın kendi liste fiyatına göre indirimde görünen ürünler. Fiyatlar mağazada değişebilir.</p>
-                      </div>
-                  </div>
-              </div>
-
-              {realDeals.length === 0 ? (
-                <div className="text-center py-20 bg-white rounded-3xl border border-slate-100 shadow-sm">
-                  <p className="text-gray-500 font-medium text-lg">Son 7 günde güncellenmiş fiyatlar arasında indirimde görünen ürün yok.</p>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                    {realDeals.map((p: any) => (
-                        <div key={p.id} className="relative group">
-                            <div className="absolute top-4 left-4 z-20 bg-red-500 text-white text-[11px] font-black px-4 py-1.5 rounded-full shadow-lg shadow-red-500/30 uppercase tracking-widest flex items-center gap-1 animate-pulse">
-                                %{p.calculatedDiscount} İNDİRİM
-                            </div>
-                            <ProductCard product={p} />
-                        </div>
-                    ))}
-                </div>
-              )}
-          </div>
-      </section>
-      
-      {/* "Günde 1 kez e-postana gönderiyoruz" bülten formu kaldırıldı: form hiçbir yere göndermiyordu ve e-posta
-          servisi yok. Fiyat alarmı e-postası açıldığında (NEXT_PUBLIC_ENABLE_PRICE_ALERTS) gerçek bir bülten eklenebilir. */}
-    </>
+          </section>
+        )}
+        {/* "Günde 1 kez e-postana gönderiyoruz" bülten formu kaldırıldı: form hiçbir yere göndermiyordu ve e-posta
+            servisi yok. Fiyat alarmı e-postası açıldığında (NEXT_PUBLIC_ENABLE_PRICE_ALERTS) gerçek bir bülten eklenebilir. */}
+      </div>
+    </main>
   );
 }

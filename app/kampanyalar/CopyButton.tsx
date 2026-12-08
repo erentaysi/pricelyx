@@ -21,16 +21,16 @@ export default function CopyButton({ code, tracking_link }: { code: string, trac
   return (
     <button 
       onClick={handleCopy}
-      className={`px-4 py-3 rounded-xl font-bold flex items-center justify-center transition-all min-w-[120px] ${
+      className={`px-3 h-11 rounded-lg text-sm font-semibold flex items-center justify-center transition-colors min-w-[120px] ${
         copied 
-          ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/20' 
-          : 'bg-primary text-white hover:bg-primary/90 shadow-md shadow-primary/20'
+          ? 'bg-emerald-500 text-white' 
+          : 'bg-primary text-white hover:bg-primary-dark'
       }`}
     >
       {copied ? (
         <span className="flex items-center gap-2"><Check className="w-4 h-4" /> Kopyalandı</span>
       ) : (
-        <span className="flex items-center gap-2"><Copy className="w-4 h-4" /> Kodu Kopyala</span>
+        <span className="flex items-center gap-2"><Copy className="w-4 h-4" /> Kodu kopyala</span>
       )}
     </button>
   );
