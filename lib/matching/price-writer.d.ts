@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export const HEARTBEAT_DAYS: number;
+export const OUTLIER_FACTOR: number;
+export function isOutlierPrice(price: number, otherPrices: Array<number | string>): boolean;
 export function parsePrice(raw: unknown): number | null;
 export function sanitizeOriginalPrice(original: unknown, price: number): number | null;
 export function shouldRecordHistory(last: { price: number | string; recorded_at: string } | null, price: number, now?: number): boolean;
