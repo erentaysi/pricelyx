@@ -21,6 +21,9 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
   const activeStoreCount = activePrices.length;
   // "En ucuz" vurgusu sadece taze satırlar arasından seçilsin
   const lowestFreshPrice = activePrices.length > 0 ? Math.min(...activePrices.map((p: any) => p.price)) : null;
+  const highestFreshPrice = activePrices.length > 0 ? Math.max(...activePrices.map((p: any) => p.price)) : null;
+  // En pahalı en ucuzun 2 katından fazlaysa, mağazalar farklı paket/model satıyor olabilir: kullanıcı uyarılır.
+  const bigSpread = activeStoreCount > 1 && lowestFreshPrice !== null && highestFreshPrice !== null && highestFreshPrice >= lowestFreshPrice * 2;
 
   return (
     <section id="fiyatlar" aria-labelledby="fiyatlar-baslik" className="bg-white border border-slate-200 rounded-xl overflow-hidden scroll-mt-28">
@@ -30,6 +33,12 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
         </h2>
         <span className="text-xs text-slate-500">Ucuzdan pahalıya</span>
       </div>
+
+      {bigSpread && (
+        <p role="note" className="px-4 md:px-5 py-2.5 text-xs text-amber-900 bg-amber-50 border-b border-amber-200">
+          Mağazalar arasındaki fiyat farkı çok büyük. Paket adedi, beden, renk ya da model farklı olabilir; almadan önce mağaza sayfasında ürün özelliklerini kontrol edin.
+        </p>
+      )}
 
       <ul className="divide-y divide-slate-100">
         {prices.map((storeConfig: any, idx: number) => {
