@@ -19,10 +19,21 @@ export async function GET(request: Request) {
   const p = new URL(request.url).searchParams;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(p.get('date') || '') ? p.get('date')! : trDate();
   const kind = (['fiyat-farki', 'fiyat-dususu', 'rehber'] as const).find((k) => k === p.get('kind')) as SocialKind | undefined;
-  try {
-    const result = await generateDailyPost(date, { force: p.get('force') === '1', kind });
-    return NextResponse.json({ date, ...result });
-  } catch (e: any) {
+  // Veritabanı sabah fiyat turu sırasında zaman aşımına düşebiliyor (7, 8 ve 9 Aralık'ta gönderi üretilemedi):
+  // 45 sn içinde birkaç kez denenir. Yine olmazsa 13:00 TR'deki yedek cron tekrar dener (vercel.json).
+  const started = Date.now();
+  let lastError: any;
+  for (let attempt = 1; attempt <= 4 && Date.now() - started < 45_000; attempt++) {
+    try {
+      const result = await generateDailyPost(date, { force: p.get('force') === '1', kind });
+      return NextResponse.json({ date, attempt, ...result });
+    } catch (e: any) {
+      lastError = e;
+      await new Promise((r) => setTimeout(r, 4000));
+    }
+  }
+  {
+    const e = lastError;
     await supabaseAdmin.from('feed_sync_logs').insert({
       vendor_id: null, status: 'error', items_processed: 0, items_rejected: 0,
       error_details: `[social-generate] ${e?.message || e}`.slice(0, 1000),
