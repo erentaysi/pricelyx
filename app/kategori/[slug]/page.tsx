@@ -15,11 +15,11 @@ type Props = {
   params: { slug: string };
 };
 
+// Boş liste: sayfalar ilk ziyarette üretilip 1 saat önbellekte tutulur (ISR). Yayın sırasında ~30 kategoriyi aynı anda
+// üretmek veritabanını zaman aşımına düşürüp yayını durduruyordu (9 Aralık 2026). Fonksiyon kalmalı: Next 14 onsuz
+// bu rotayı her istekte render eder.
 export async function generateStaticParams() {
-  const { data: categories } = await supabase.from('categories').select('slug').not('slug', 'is', null);
-  return (categories || []).map((category) => ({
-    slug: category.slug,
-  }));
+  return [];
 }
 
 // Metadata ve sayfa aynı veriyi kullanır (istek başına tek sorgu).
