@@ -19,7 +19,7 @@ export default function NotFound() {
         </p>
         <form action="/urunler" role="search" className="mt-5 flex">
           <label htmlFor="nf-q" className="sr-only">Ürün ara</label>
-          <input id="nf-q" name="q" type="search" placeholder="Ürün, marka veya model ara"
+          <input id="nf-q" name="q" type="search" placeholder="Ürün, marka, model kodu veya barkod ara"
             className="flex-1 min-w-0 h-12 px-3 rounded-l-lg border-2 border-r-0 border-primary text-[15px] focus:outline-none" />
           <button type="submit" aria-label="Ara" className="h-12 px-4 rounded-r-lg bg-primary hover:bg-primary-dark text-white">
             <Search className="w-5 h-5" aria-hidden="true" />

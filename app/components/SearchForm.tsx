@@ -20,7 +20,7 @@ export default function SearchForm() {
             type="text" 
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Ürün, marka veya kategori ara..." 
+            placeholder="Ürün, marka, model kodu veya barkod ara" 
             className="flex-1 px-6 py-4 rounded-lg text-gray-800 search-input text-lg"
         />
         <button type="submit" className="bg-accent hover:bg-accent/90 text-white px-8 py-4 rounded-lg font-semibold transition text-lg">
