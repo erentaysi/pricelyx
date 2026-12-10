@@ -111,7 +111,7 @@ export default function FilterSidebar({ categories, brands, current }: {
       <section className={hasFilters ? "py-4" : "pb-4"}>
         <Option
           selected={current.multi === "1"}
-          label="Yalnız 2+ mağazada satılanlar"
+          label="2+ mağazada satılanlar"
           onClick={() => go({ multi: current.multi === "1" ? undefined : "1" })}
         />
         <p className="px-2 mt-1 text-xs text-slate-500">Fiyatı mağazalar arasında karşılaştırılabilen ürünler.</p>
@@ -214,12 +214,14 @@ function PriceRange({ min, max, onApply }: { min?: string; max?: string; onApply
       <h2 className="text-sm font-bold text-slate-900 mb-2">Fiyat aralığı (TL)</h2>
       <form
         onSubmit={(e) => { e.preventDefault(); onApply(clean(lo), clean(hi)); }}
-        className="flex items-center gap-2"
+        className="space-y-2"
       >
-        <input inputMode="numeric" value={lo} onChange={(e) => setLo(e.target.value)} placeholder="En az" aria-label="En düşük fiyat" className={input} />
-        <span className="text-slate-400" aria-hidden="true">–</span>
-        <input inputMode="numeric" value={hi} onChange={(e) => setHi(e.target.value)} placeholder="En çok" aria-label="En yüksek fiyat" className={input} />
-        <button type="submit" className="h-10 px-3 shrink-0 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary-dark cursor-pointer">Uygula</button>
+        <div className="flex items-center gap-2">
+          <input inputMode="numeric" value={lo} onChange={(e) => setLo(e.target.value)} placeholder="En az" aria-label="En düşük fiyat" className={input} />
+          <span className="text-slate-400" aria-hidden="true">–</span>
+          <input inputMode="numeric" value={hi} onChange={(e) => setHi(e.target.value)} placeholder="En çok" aria-label="En yüksek fiyat" className={input} />
+        </div>
+        <button type="submit" className="w-full h-10 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary-dark cursor-pointer">Fiyatı uygula</button>
       </form>
     </section>
   );
