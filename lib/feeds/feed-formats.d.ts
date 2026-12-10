@@ -13,8 +13,6 @@ export interface FeedItem {
   affiliateUrl?: string | null;
   /** Varyant grubu (g:item_group_id): beden/renk satırlarını tek ürüne indirmek için. */
   groupId?: string | null;
-  /** Kaynaktan okunan teknik özellikler (lib/specs.js). */
-  specs?: Record<string, string>;
 }
 export interface FeedFormat {
   name: string;

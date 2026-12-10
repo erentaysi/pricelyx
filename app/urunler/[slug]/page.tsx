@@ -19,7 +19,6 @@ import ScoreWidget from '@/app/components/ScoreWidget';
 import ShareButton from '@/app/components/ShareButton';
 import { brandSlug } from '@/lib/brands';
 import { isAccessoryTitle } from '@/lib/matching/product-matching';
-import { specsFromTitle, mergeSpecs } from '@/lib/specs';
 import { Star, LineChart, Package, ChevronRight, ShieldCheck, ArrowRight, Sparkles, AlertTriangle } from 'lucide-react';
 import { analyzePriceTrend } from '@/lib/analytics';
 import { 
@@ -356,11 +355,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
     slate: 'border-slate-200 bg-slate-50 text-slate-700',
   };
   const freshStoreCount = freshByVendor.size;
-  // Teknik özellikler: mağazadan okunan kayıtlı değerler + ürün adında açıkça yazanlar (lib/specs.js). Tahmin yok.
-  const titleSpecs = specsFromTitle(product.title, { accessory: isAccessoryTitle(product.title) });
-  const storedSpecs = product.specs && typeof product.specs === 'object' && !Array.isArray(product.specs) ? product.specs : {};
-  const specs = Object.entries(mergeSpecs(storedSpecs, titleSpecs));
-  const specsFromName = Object.keys(storedSpecs).length === 0;
+  const specs = product.specs && typeof product.specs === 'object' ? Object.entries(product.specs) : [];
   const hasImage = product.image_url && (product.image_url.startsWith('http') || product.image_url.includes('data:image'));
   const bestLink = bestStorePrice && bestStorePrice.product_url && String(bestStorePrice.product_url).startsWith('http') ? bestStorePrice : null;
 
@@ -517,9 +512,6 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                     </div>
                   ))}
                 </dl>
-                <p className="px-4 md:px-5 py-2.5 border-t border-slate-100 text-xs text-slate-500">
-                  {specsFromName ? 'Kaynak: ürün adı. Satın almadan önce mağaza sayfasından kontrol et.' : 'Kaynak: mağaza bilgileri ve ürün adı. Satın almadan önce mağaza sayfasından kontrol et.'}
-                </p>
               </section>
             )}
 
