@@ -30,6 +30,8 @@ export const TOPICS: Topic[] = [
 
 // Mağaza/genel adlar: marka olarak link verilmez.
 const MIN_BRAND_PRODUCTS = 5;
+// Ana ürün değil aksesuar/yedek parça olan başlıklar (küçük harfe çevrilmiş başlıkta aranır)
+const ACCESSORY_RE = /temizle|kılıf|kordon|koruyucu|ekran koruma|yedek|aparat|şarj kablosu|şarj aleti|askı|stand\b|tutucu/;
 const BRAND_DENYLIST =new Set(['genel markalar', 'nothing', 'e-bebek', 'robotyedek', 'toyzz shop', 'game garaj']);
 
 export type LinkedCategory = { name: string; href: string };
@@ -103,7 +105,7 @@ export async function getBlogLinks(title: string, content: string): Promise<Blog
   );
   const matchedBrands = nameMatches.filter((_, i) => (brandCounts[i].count || 0) >= MIN_BRAND_PRODUCTS).slice(0, 3);
 
-  const productSelect = 'title, slug, image_url, reviews_count, brand_id, brands(name), product_prices(price, last_updated_at, updated_at)';
+  const productSelect = 'title, slug, image_url, reviews_count, store_count, brand_id, brands(name), product_prices(price, last_updated_at, updated_at)';
   const queries: PromiseLike<{ data: any[] | null }>[] = [];
   if (matchedBrands.length) {
     queries.push(
@@ -133,10 +135,13 @@ export async function getBlogLinks(title: string, content: string): Promise<Blog
   const seen = new Set<string>();
   const products: LinkedProduct[] = candidates
     .filter((p) => (seen.has(p.slug) ? false : (seen.add(p.slug), true)))
+    // "Akıllı saat" rehberinde "...Akıllı Saat Temizleme Seti" gibi aksesuarlar çıkmasın
+    .filter((p) => !ACCESSORY_RE.test(lower(p.title || '')))
     .map((p) => {
       const overlap = Array.from(tokens(p.title)).filter((w) => titleTokens.has(w)).length;
       const minPrice = minFreshPrice(p.product_prices);
-      return { p, minPrice, score: overlap * 10 + (minPrice ? 5 : 0) + Math.min(p.reviews_count || 0, 1000) / 1000 };
+      const multiStore = (p.store_count || 0) >= 2 ? 8 : 0; // karşılaştırılabilen ürün öne
+      return { p, minPrice, score: overlap * 10 + multiStore + (minPrice ? 5 : 0) + Math.min(p.reviews_count || 0, 1000) / 1000 };
     })
     .sort((a, b) => b.score - a.score)
     .slice(0, 4)
