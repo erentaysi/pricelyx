@@ -152,9 +152,12 @@ export default async function CategoryPage({ params }: Props) {
         <div className="container mx-auto px-4 py-5 space-y-5">
           <ChipLinks label="Markalar:" links={brandSlugs.map((bs, idx) => ({ name: String(brands[idx]), href: routes.categoryBrand(category.slug, bs as string) }))} />
           <ProductGrid products={products} />
-          <div className="text-center">
+          <div className="flex flex-wrap justify-center gap-2">
             <Link href={`/urunler?cat=${category.slug}`} className="inline-flex h-11 px-6 items-center rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:border-primary hover:text-primary transition-colors">
               Tüm {category.name} ürünlerini filtrele ve sırala
+            </Link>
+            <Link href={`/urunler?cat=${category.slug}&multi=1`} className="inline-flex h-11 px-6 items-center rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:border-primary hover:text-primary transition-colors">
+              Yalnız 2+ mağazada satılanlar
             </Link>
           </div>
           {relatedCategories && relatedCategories.length > 0 && (

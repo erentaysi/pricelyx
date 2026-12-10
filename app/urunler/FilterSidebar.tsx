@@ -87,7 +87,9 @@ export default function FilterSidebar({ categories, brands, current }: {
 
   const filteredBrands = brands.filter((b) => b.name.toLocaleLowerCase("tr").includes(brandQuery.toLocaleLowerCase("tr")));
   const shownBrands = showAllBrands || brandQuery ? filteredBrands : filteredBrands.slice(0, 12);
-  const hasFilters = !!(current.cat || current.brand || current.q);
+  const hasFilters = !!(current.cat || current.brand || current.q || current.min || current.max || current.multi);
+  const tl = (v: string) => new Intl.NumberFormat("tr-TR").format(Number(v)) + " TL";
+  const priceLabel = current.min && current.max ? `${tl(current.min)} – ${tl(current.max)}` : current.min ? `${tl(current.min)} üstü` : current.max ? `${tl(current.max)} altı` : "";
 
   const panel = (
     <div className="divide-y divide-slate-100">
@@ -97,14 +99,27 @@ export default function FilterSidebar({ categories, brands, current }: {
             {current.q && <Chip label={`"${current.q}"`} onRemove={() => go({ q: undefined })} />}
             {current.cat && <Chip label={activeMain?.slug === current.cat ? activeMain.name : activeMain?.subs.find((s) => s.slug === current.cat)?.name || current.cat} onRemove={() => go({ cat: undefined })} />}
             {current.brand && <Chip label={current.brand} onRemove={() => go({ brand: undefined })} />}
+            {priceLabel && <Chip label={priceLabel} onRemove={() => go({ min: undefined, max: undefined })} />}
+            {current.multi && <Chip label="2+ mağazada" onRemove={() => go({ multi: undefined })} />}
           </div>
-          <button onClick={() => go({ q: undefined, cat: undefined, brand: undefined })} className="mt-3 text-sm font-semibold text-primary hover:underline cursor-pointer">
+          <button onClick={() => go({ q: undefined, cat: undefined, brand: undefined, min: undefined, max: undefined, multi: undefined })} className="mt-3 text-sm font-semibold text-primary hover:underline cursor-pointer">
             Tüm filtreleri temizle
           </button>
         </div>
       )}
 
       <section className={hasFilters ? "py-4" : "pb-4"}>
+        <Option
+          selected={current.multi === "1"}
+          label="Yalnız 2+ mağazada satılanlar"
+          onClick={() => go({ multi: current.multi === "1" ? undefined : "1" })}
+        />
+        <p className="px-2 mt-1 text-xs text-slate-500">Fiyatı mağazalar arasında karşılaştırılabilen ürünler.</p>
+      </section>
+
+      <PriceRange key={`${current.min || ""}-${current.max || ""}`} min={current.min} max={current.max} onApply={(min, max) => go({ min, max })} />
+
+      <section className="py-4">
         <h2 className="text-sm font-bold text-slate-900 mb-2">Kategori</h2>
         <div className="space-y-0.5">
           {categories.map((m) => {
@@ -185,6 +200,28 @@ export default function FilterSidebar({ categories, brands, current }: {
         </div>
       )}
     </>
+  );
+}
+
+/** En düşük / en yüksek fiyat kutuları; "Uygula" ile adrese yazılır (en ucuz güncel mağaza fiyatına göre). */
+function PriceRange({ min, max, onApply }: { min?: string; max?: string; onApply: (min?: string, max?: string) => void }) {
+  const [lo, setLo] = useState(min || "");
+  const [hi, setHi] = useState(max || "");
+  const clean = (v: string) => v.replace(/[^\d]/g, "") || undefined;
+  const input = "w-full h-10 px-3 rounded-md border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30";
+  return (
+    <section className="py-4">
+      <h2 className="text-sm font-bold text-slate-900 mb-2">Fiyat aralığı (TL)</h2>
+      <form
+        onSubmit={(e) => { e.preventDefault(); onApply(clean(lo), clean(hi)); }}
+        className="flex items-center gap-2"
+      >
+        <input inputMode="numeric" value={lo} onChange={(e) => setLo(e.target.value)} placeholder="En az" aria-label="En düşük fiyat" className={input} />
+        <span className="text-slate-400" aria-hidden="true">–</span>
+        <input inputMode="numeric" value={hi} onChange={(e) => setHi(e.target.value)} placeholder="En çok" aria-label="En yüksek fiyat" className={input} />
+        <button type="submit" className="h-10 px-3 shrink-0 rounded-md bg-primary text-white text-sm font-semibold hover:bg-primary-dark cursor-pointer">Uygula</button>
+      </form>
+    </section>
   );
 }
 

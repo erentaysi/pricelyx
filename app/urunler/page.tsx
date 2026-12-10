@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import FilterSidebar, { MobileFilterButton, SortSelect } from "./FilterSidebar";
-import { listingUrl } from "@/lib/listing-url";
+import { listingUrl, parsePriceParam } from "@/lib/listing-url";
 import { NAV_CATEGORIES } from "@/lib/nav-categories";
 import { getListingFilters } from "@/lib/listing-filters";
 import { ListingHeader, ProductGrid, Pagination, EmptyState } from "@/app/components/Listing";
@@ -11,6 +11,7 @@ import Image from "next/image";
 import { generateProductSlug } from "@/lib/utils";
 import { routes, SITE_URL } from "@/lib/routes";
 import { brandSlug } from "@/lib/brands";
+import { withTimeoutRetry } from "@/lib/db-retry";
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
@@ -59,22 +60,34 @@ export async function generateMetadata({ searchParams }: { searchParams: { [key:
   };
 }
 
-export default async function UrunlerPage({ searchParams }: { searchParams: { q?: string, cat?: string, brand?: string, min_price?: string, max_price?: string, sort?: string, page?: string } }) {
-  // Not: min_price ve max_price henüz yok sayılıyor. Sıralama products.store_count / best_price kolonlarıyla
-  // veritabanında yapılır (bkz. supabase/migrations/20261202060000_product_offer_stats.sql).
+export default async function UrunlerPage({ searchParams }: { searchParams: { q?: string, cat?: string, brand?: string, min_price?: string, max_price?: string, multi?: string, sort?: string, page?: string } }) {
+  // Sıralama ve fiyat/mağaza filtreleri products.best_price / store_count kolonlarıyla veritabanında yapılır
+  // (bkz. supabase/migrations/20261202060000_product_offer_stats.sql). best_price yalnız 30 günden taze fiyatlardır.
   const { q, cat, brand, page } = searchParams;
   const sort = searchParams.sort === 'price_asc' || searchParams.sort === 'price_desc' ? searchParams.sort : 'recommended';
+  let minPrice = parsePriceParam(searchParams.min_price);
+  let maxPrice = parsePriceParam(searchParams.max_price);
+  if (minPrice && maxPrice && minPrice > maxPrice) [minPrice, maxPrice] = [maxPrice, minPrice];
+  const multi = searchParams.multi === '1';
 
   const currentPage = Math.max(1, parseInt(page || '1', 10) || 1);
   const pageSize = 24;
   const from = (currentPage - 1) * pageSize;
   const to = from + pageSize - 1;
 
-  // Build Supabase query
+  // Kategori ve marka önce numarasıyla çözülür: products.category_id / brand_id üzerinden süzmek sıralama
+  // dizinlerini (20261209120000_listing_sort_indexes.sql) kullanır. Ad/slug ile birleştirerek süzmek 3 sn
+  // zaman aşımına düşüyordu (10 Aralık 2026, /urunler?cat=elektronik).
+  const [catRow, brandRows] = await Promise.all([
+    cat ? supabase.from('categories').select('id').eq('slug', cat).maybeSingle().then((r) => r.data) : null,
+    brand ? supabase.from('brands').select('id').eq('name', brand).then((r) => r.data || []) : null,
+  ]);
+  const unknownFilter = (cat && !catRow) || (brand && brandRows && brandRows.length === 0);
+
   let query = supabase.from('products').select(`
     *,
-    brands${brand ? '!inner' : ''}(name),
-    categories!inner(name, slug),
+    brands(name),
+    categories${cat ? '' : '!inner'}(name, slug),
     product_prices!inner(price, vendor_id, last_updated_at, updated_at, vendors(id, name))
   `, { count: q ? 'exact' : 'estimated' }).is('canonical_id', null).neq('product_prices.product_url', ''); // kopya ürünler ve linksiz fiyatlar listelenmez
 
@@ -91,17 +104,19 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
   if (q) {
     query = query.ilike('title', `%${q}%`);
   }
-  if (cat) {
-    query = query.eq('categories.slug', cat);
-  }
-  if (brand) {
-    query = query.eq('brands.name', brand);
-  }
+  if (catRow) query = query.eq('category_id', catRow.id);
+  if (brandRows && brandRows.length) query = query.in('brand_id', brandRows.map((b: any) => b.id));
+  if (minPrice) query = query.gte('best_price', minPrice);
+  if (maxPrice) query = query.lte('best_price', maxPrice);
+  if (multi) query = query.gte('store_count', 2);
 
   // Sayfalama aralığı ekle
   query = query.range(from, to);
 
-  const { data: products, error: productsError, count: totalCount } = await query;
+  // Bilinmeyen kategori/marka: sorgu atılmaz, boş liste gösterilir
+  const { data: products, error: productsError, count: totalCount } = unknownFilter
+    ? { data: [] as any[], error: null, count: 0 }
+    : await withTimeoutRetry(() => query);
 
   let hasError = false;
   if (productsError) {
@@ -141,18 +156,6 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
     });
   }
 
-  /* Şimdilik devre dışı: DB seviyesinde min_price kolonu eklenene kadar client-side filtreleme yok sayılıyor
-  if (min_price || max_price) {
-    const min = min_price ? parseFloat(min_price) : 0;
-    const max = max_price ? parseFloat(max_price) : Infinity;
-    filteredProducts = filteredProducts.filter((p: any) => {
-      const priceStr = p.product_prices?.[0]?.price || p.price_history?.[0]?.price;
-      const currentPrice = priceStr ? parseFloat(priceStr.toString().replace(/[^0-9.]/g, '')) : 0;
-      return currentPrice >= min && currentPrice <= max;
-    });
-  }
-  */
-
   const currentSort = sort;
 
   /* Şimdilik devre dışı: Fiyata göre sıralama DB seviyesine taşınana kadar gizlendi
@@ -170,7 +173,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
 
   const totalItems = totalCount ?? filteredProducts.length;
   const totalPages = Math.ceil(totalItems / pageSize);
-  const current = { q, cat, brand, sort };
+  const current = { q, cat, brand, sort, min: minPrice ? String(minPrice) : undefined, max: maxPrice ? String(maxPrice) : undefined, multi: multi ? '1' : undefined };
   const buildPageUrl = (targetPage: number) => {
     const base = listingUrl(current);
     if (targetPage <= 1) return base;
@@ -178,7 +181,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
   };
 
   const filters = await getListingFilters(cat);
-  const activeFilterCount = [cat, brand].filter(Boolean).length;
+  const activeFilterCount = [cat, brand, minPrice || maxPrice, multi].filter(Boolean).length;
 
   // Schema.org: CollectionPage & ItemList & BreadcrumbList
   const breadcrumbLd = {
