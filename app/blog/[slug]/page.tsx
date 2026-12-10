@@ -108,9 +108,25 @@ export default async function BlogDetailPage({ params }: { params: { slug: strin
     ],
   };
 
+  // Rehberde anılan ürünler: Google'a sayfadaki "Güncel fiyatları karşılaştır" listesiyle aynı sırada (ItemList özet sayfası).
+  const itemListLd = links.products.length >= 2
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name: `${blog.title}: anılan ürünler`,
+        numberOfItems: links.products.length,
+        itemListElement: links.products.map((p, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          name: p.title,
+          url: `${SITE_URL}${p.href}`,
+        })),
+      }
+    : null;
+
   return (
     <main className="min-h-screen bg-slate-50 pb-12">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd([articleLd, breadcrumbLd]) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd([articleLd, breadcrumbLd, ...(itemListLd ? [itemListLd] : [])]) }} />
 
       <div className="max-w-3xl mx-auto px-4 pt-3 md:pt-4">
         <nav aria-label="Sayfa yolu" className="-my-2 flex items-center gap-1 text-[13px] text-slate-500 overflow-hidden whitespace-nowrap">
