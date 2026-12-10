@@ -125,7 +125,17 @@ export async function getBlogLinks(title: string, content: string): Promise<Blog
         .limit(30)
     );
   }
-  const results = await Promise.all(queries);
+  // Yazının kendi bağlantı verdiği ürün sayfaları her zaman önce gelir (veri yazılarında örnek ürünler)
+  const linkedSlugs = Array.from(new Set(Array.from(content.matchAll(/\]\(\/urunler\/([a-z0-9-]+)\)/g), (m) => m[1]))).slice(0, 8);
+  const [linkedRes, ...results] = await Promise.all([
+    linkedSlugs.length
+      ? supabase.from('products').select(productSelect).in('slug', linkedSlugs).neq('product_prices.product_url', '')
+      : Promise.resolve({ data: [] as any[] }),
+    ...queries,
+  ]);
+  const linked = linkedSlugs
+    .map((slug) => (linkedRes.data || []).find((p: any) => p.slug === slug))
+    .filter(Boolean);
   const candidates = results.flatMap((r) => r.data || []);
 
   const brands: LinkedBrand[] = matchedBrands.map((b) => ({ name: b.name, href: routes.brand(brandSlug(b.name)) }));
@@ -133,7 +143,8 @@ export async function getBlogLinks(title: string, content: string): Promise<Blog
   // Başlıkla en çok kelime paylaşan ürünler önce; fiyatı güncel olanlar öne
   const titleTokens = tokens(title);
   const seen = new Set<string>();
-  const products: LinkedProduct[] = candidates
+  const linkedItems = linked.map((p: any) => (seen.add(p.slug), { p, minPrice: minFreshPrice(p.product_prices), score: Infinity }));
+  const products: LinkedProduct[] = [...linkedItems, ...candidates
     .filter((p) => (seen.has(p.slug) ? false : (seen.add(p.slug), true)))
     // "Akıllı saat" rehberinde "...Akıllı Saat Temizleme Seti" gibi aksesuarlar çıkmasın
     .filter((p) => !ACCESSORY_RE.test(lower(p.title || '')))
@@ -143,8 +154,8 @@ export async function getBlogLinks(title: string, content: string): Promise<Blog
       const multiStore = (p.store_count || 0) >= 2 ? 8 : 0; // karşılaştırılabilen ürün öne
       return { p, minPrice, score: overlap * 10 + multiStore + (minPrice ? 5 : 0) + Math.min(p.reviews_count || 0, 1000) / 1000 };
     })
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 4)
+    .sort((a, b) => b.score - a.score)]
+    .slice(0, linkedItems.length > 4 ? 6 : 4)
     .map(({ p, minPrice }) => ({
       title: p.title,
       href: routes.product(p.slug),
