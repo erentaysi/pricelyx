@@ -10,6 +10,7 @@ import ProductRow from '@/app/components/ProductRow';
 import ReviewSummary from '@/app/components/ReviewSummary';
 import PriceBadges from '@/app/components/PriceBadges';
 import StoreListView from '@/app/components/StoreListView';
+import ReportPriceButton from '@/app/components/ReportPriceButton';
 import OutboundLink from '@/app/components/OutboundLink';
 import { buildOutboundLink } from '@/lib/affiliate';
 import FavoriteButton from '@/app/components/FavoriteButton';
@@ -481,6 +482,11 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
         <div className="mt-4 grid gap-4 lg:grid-cols-3 items-start">
           <div className="lg:col-span-2 space-y-4 min-w-0">
             <StoreListView productId={product.id} prices={sortedPrices} />
+            <ReportPriceButton
+              productId={product.id}
+              offers={Array.from(new Map(sortedPrices.map((sp: any) => [String(sp.vendor_id || sp.vendors?.id || sp.vendors?.name), sp])).values())
+                .map((sp: any) => ({ vendorId: sp.vendor_id || sp.vendors?.id || null, name: sp.vendors?.name || 'Mağaza', price: Number(sp.price) }))}
+            />
 
             {/* Fiyat geçmişi */}
             <section aria-labelledby="gecmis-baslik" className="bg-white border border-slate-200 rounded-xl p-4 md:p-5">

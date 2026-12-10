@@ -106,11 +106,22 @@ async function checkPages(): Promise<Check> {
   return { name: 'Ana sayfalar', ok: !bad.length, detail: bad.length ? bad.join(', ') : `${PAGES.length} sayfa açılıyor` };
 }
 
+/** Ziyaretçilerin "Yanlış fiyat bildir" ile gönderdiği, henüz bakılmamış bildirimler. */
+async function checkPriceReports(): Promise<Check> {
+  const { count, error } = await supabaseAdmin.from('price_reports').select('id', { count: 'exact', head: true }).eq('status', 'open');
+  if (error) return { name: 'Fiyat bildirimleri', ok: false, detail: `okunamadı: ${error.message}` };
+  const n = count ?? 0;
+  return {
+    name: 'Fiyat bildirimleri', ok: n === 0,
+    detail: n ? `${n} açık bildirim var: ${SITE_URL}/admin/bildirimler` : 'açık bildirim yok',
+  };
+}
+
 export async function runHealthChecks(opts: { evening: boolean }): Promise<Check[]> {
-  const [social, sync, cron, flows, pages] = await Promise.all([
-    checkSocial(opts.evening), checkPriceSync(), checkCronErrors(), checkWorkflows(), checkPages(),
+  const [social, sync, cron, flows, pages, reports] = await Promise.all([
+    checkSocial(opts.evening), checkPriceSync(), checkCronErrors(), checkWorkflows(), checkPages(), checkPriceReports(),
   ]);
-  return [...social, sync, cron, ...flows, pages];
+  return [...social, sync, cron, ...flows, pages, reports];
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
