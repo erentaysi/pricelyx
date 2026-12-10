@@ -325,6 +325,7 @@ export async function syncVendor(
     // Sitemap'te sıra veritabanında (sitemap_queue); her tur baştan, yalnızca sıradaki linkler gelir
     const start = vendor.source_type !== 'sitemap' && vendor.sync_offset && vendor.sync_offset < items.length ? vendor.sync_offset : 0;
 
+    const specsFilled = new Set<string>(); // aynı turda bir ürüne bir kez yazılır
     const handle = async (raw: FeedItem) => {
       const isSitemap = vendor.source_type === 'sitemap' && !dryRun;
       if (isSitemap) {
@@ -376,6 +377,13 @@ export async function syncVendor(
       }
 
       if (dryRun) { result.processed++; return; }
+      // Kaynaktaki teknik özellikler (feed öznitelikleri / sayfadaki schema.org): ana üründe boşsa yazılır.
+      // Bilinen linklerde veritabanı yükü olmasın diye her ürün haftada bir gün denenir (ürün no'suna göre).
+      const specsDay = !known.has(url) || isSitemap || parseInt(productId!.slice(-2), 16) % 7 === new Date().getUTCDay();
+      if (specsDay && raw.specs && Object.keys(raw.specs).length && !specsFilled.has(productId!)) {
+        specsFilled.add(productId!);
+        await supabase.rpc('piinti_fill_specs', { pid: productId, s: raw.specs }).then(() => {}, () => {});
+      }
       const res = await upsertPriceAndHistory(supabase, productId!, vendor.id, price, url, raw.inStock, {
         originalPrice: raw.originalPrice,
         canonicalResolved: !known.has(url),
