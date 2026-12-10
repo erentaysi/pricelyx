@@ -169,6 +169,14 @@ export default async function BlogDetailPage({ params }: { params: { slug: strin
                 li: ({ node, ...props }) => <li className="leading-relaxed" {...props} />,
                 a: ({ node, ...props }) => <a className="inline text-primary font-semibold underline underline-offset-2 min-h-0 min-w-0" {...props} />,
                 strong: ({ node, ...props }) => <strong className="font-semibold text-slate-900" {...props} />,
+                // Geniş veri tabloları telefonda sayfayı taşırmasın: tablo kendi içinde yana kayar
+                table: ({ node, ...props }) => (
+                  <div className="my-5 overflow-x-auto rounded-lg border border-slate-200">
+                    <table className="min-w-full text-sm md:text-[15px] text-slate-700" {...props} />
+                  </div>
+                ),
+                th: ({ node, ...props }) => <th className="bg-slate-50 px-3 py-2 text-left font-semibold text-slate-900 whitespace-nowrap" {...props} />,
+                td: ({ node, ...props }) => <td className="border-t border-slate-100 px-3 py-2 align-top" {...props} />,
                 blockquote: ({ node, ...props }) => <blockquote className="border-l-4 border-primary pl-4 py-2 my-5 text-slate-600 bg-slate-50 rounded-r-lg" {...props} />,
               }}
             >
