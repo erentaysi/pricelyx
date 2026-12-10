@@ -15,98 +15,32 @@ const NAV_LINKS = [
   { name: 'Rehber', href: '/blog' },
 ];
 
-type Suggestion = { slug: string; title: string; price: number; stores: number };
-const tl = (n: number) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(n);
-
 function HeaderSearch({ autoFocus = false }: { autoFocus?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const [q, setQ] = useState('');
-  const [items, setItems] = useState<Suggestion[]>([]);
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(-1);
-  const boxRef = useRef<HTMLFormElement>(null);
   // Arama sayfasında kutu aranan kelimeyle dolu kalsın (useSearchParams statik sayfaları istemciye düşürür).
-  useEffect(() => { setQ(new URLSearchParams(window.location.search).get('q') || ''); setOpen(false); }, [pathname]);
-
-  // Yazarken öneri: 250 ms bekler, en çok mağazada satılan 6 ürünü getirir.
-  useEffect(() => {
-    const term = q.trim();
-    if (term.length < 2 || /^[\d\s-]+$/.test(term)) { setItems([]); return; }
-    const ctrl = new AbortController();
-    const t = setTimeout(() => {
-      fetch(`/api/search-suggest?q=${encodeURIComponent(term)}`, { signal: ctrl.signal })
-        .then((r) => r.json()).then((d) => { setItems(d.items || []); setActive(-1); }).catch(() => {});
-    }, 250);
-    return () => { clearTimeout(t); ctrl.abort(); };
-  }, [q]);
-
-  useEffect(() => {
-    const close = (e: MouseEvent) => { if (!boxRef.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
-  }, []);
-
+  useEffect(() => { setQ(new URLSearchParams(window.location.search).get('q') || ''); }, [pathname]);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    setOpen(false);
-    if (active >= 0 && items[active]) { router.push(routes.product(items[active].slug)); return; }
     const term = q.trim();
     if (term) router.push(`/urunler?q=${encodeURIComponent(term)}`);
   };
-  const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!open || !items.length) return;
-    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((i) => (i + 1) % items.length); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => (i <= 0 ? items.length - 1 : i - 1)); }
-    else if (e.key === 'Escape') setOpen(false);
-  };
-  const listId = autoFocus ? 'q-mobile-list' : 'q-desktop-list';
-  const showList = open && items.length > 0;
   return (
-    <form ref={boxRef} onSubmit={submit} role="search" className="relative flex w-full h-11 rounded-lg border-2 border-primary bg-white focus-within:ring-2 focus-within:ring-primary/20">
+    <form onSubmit={submit} role="search" className="flex w-full h-11 rounded-lg border-2 border-primary bg-white overflow-hidden focus-within:ring-2 focus-within:ring-primary/20">
       <label htmlFor={autoFocus ? 'q-mobile' : 'q-desktop'} className="sr-only">Ürün ara</label>
       <input
         id={autoFocus ? 'q-mobile' : 'q-desktop'}
         type="search"
         value={q}
-        onChange={(e) => { setQ(e.target.value); setOpen(true); }}
-        onFocus={() => setOpen(true)}
-        onKeyDown={onKey}
-        placeholder="Ürün, marka, model kodu veya barkod ara"
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="Ürün, marka veya model ara"
         autoComplete="off"
-        role="combobox"
-        aria-expanded={showList}
-        aria-controls={listId}
-        aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-        className="flex-1 min-w-0 px-4 rounded-l-md text-[15px] text-slate-900 placeholder:text-slate-400 outline-none"
+        className="flex-1 min-w-0 px-4 text-[15px] text-slate-900 placeholder:text-slate-400 outline-none"
       />
-      <button type="submit" aria-label="Ara" className="w-12 shrink-0 rounded-r-md bg-primary hover:bg-primary-dark text-white flex items-center justify-center transition-colors cursor-pointer">
+      <button type="submit" aria-label="Ara" className="w-12 shrink-0 bg-primary hover:bg-primary-dark text-white flex items-center justify-center transition-colors cursor-pointer">
         <Search className="w-5 h-5" aria-hidden="true" />
       </button>
-      {showList && (
-        <ul id={listId} role="listbox" className="absolute left-0 right-0 top-full mt-1 z-50 max-h-96 overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-          {items.map((it, i) => (
-            <li key={it.slug} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
-              <Link
-                href={routes.product(it.slug)}
-                onClick={() => setOpen(false)}
-                className={`flex items-center justify-between gap-3 px-3 py-2 text-sm ${i === active ? 'bg-slate-100' : 'hover:bg-slate-50'}`}
-              >
-                <span className="line-clamp-2 text-slate-800">{it.title}</span>
-                <span className="shrink-0 text-right">
-                  <span className="block font-semibold text-slate-900">{tl(it.price)} TL</span>
-                  <span className="block text-xs text-slate-500">{it.stores > 1 ? `${it.stores} mağaza` : '1 mağaza'}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-          <li role="option" aria-selected={false}>
-            <button type="submit" className="w-full px-3 py-2 text-left text-sm font-medium text-primary hover:bg-slate-50 cursor-pointer">
-              &quot;{q.trim()}&quot; için tüm sonuçlar
-            </button>
-          </li>
-        </ul>
-      )}
     </form>
   );
 }
