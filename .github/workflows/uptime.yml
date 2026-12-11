@@ -1,0 +1,115 @@
+name: Site çökme alarmı
+
+# Yol haritası 6.3: siteyi dışarıdan (GitHub'dan) 10 dakikada bir yoklar. Site düşerse ya da çok yavaşlarsa
+# sahibine Telegram'dan özel mesaj atar, düzelince "geri geldi" der. Site tamamen çökse de çalışır.
+# Gerekli GitHub secrets: TELEGRAM_BOT_TOKEN (Vercel'deki bot token'ı), TELEGRAM_OWNER_CHAT_ID (sahibin sohbet no'su).
+# Secret yoksa iş kırmızı biter; GitHub o zaman da repo sahibine e-posta atar.
+# Not: GitHub zamanlanmış işleri yoğunlukta birkaç dakika geciktirebilir.
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Deneme mesajı gönder (site sağlamken)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Önceki durumu al
+        uses: actions/cache/restore@v4
+        with:
+          path: uptime-state
+          key: uptime-state-${{ github.run_id }}
+          restore-keys: uptime-state-
+
+      - name: Sayfaları yokla
+        id: probe
+        shell: bash
+        run: |
+          URLS=(
+            "https://www.piinti.com/"
+            "https://www.piinti.com/urunler?q=kahve"
+            "https://www.piinti.com/kategori/ev-yasam"
+          )
+          probe() {
+            local bad=""
+            for u in "${URLS[@]}"; do
+              # Önbelleği atlamak için rastgele parametre; 20 sn içinde 200 dönmezse sorun sayılır
+              r=$(curl -s -o /dev/null -m 20 -w "%{http_code} %{time_total}" -A "piinti-uptime" "$u$( [[ $u == *\?* ]] && echo '&' || echo '?' )_up=$RANDOM" || echo "000 20")
+              code=${r% *}; t=${r#* }
+              echo "$u -> $code ${t}s"
+              if [ "$code" != "200" ]; then bad+="• $u → hata $code"$'\n'
+              elif awk "BEGIN{exit !($t > 12)}"; then bad+="• $u → çok yavaş (${t%.*} sn)"$'\n'; fi
+            done
+            printf "%s" "$bad"
+          }
+          bad=$(probe)
+          if [ -n "$bad" ]; then
+            echo "İlk denemede sorun var, 60 sn sonra tekrar deneniyor (yanlış alarm olmasın)"
+            sleep 60
+            bad=$(probe)
+          fi
+          {
+            echo "bad<<EOF"
+            printf "%s\n" "$bad"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          if [ -n "$bad" ]; then echo "state=down" >> "$GITHUB_OUTPUT"; else echo "state=up" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Gerekirse Telegram'a yaz
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.TELEGRAM_OWNER_CHAT_ID }}
+          NOW: ${{ steps.probe.outputs.state }}
+          BAD: ${{ steps.probe.outputs.bad }}
+          TEST: ${{ github.event.inputs.test }}
+        run: |
+          mkdir -p uptime-state
+          PREV=$(cat uptime-state/state 2>/dev/null || echo up)
+          SINCE=$(cat uptime-state/since 2>/dev/null || date -u +%s)
+          echo "önceki=$PREV şimdi=$NOW"
+          msg=""
+          if [ "$NOW" = "down" ] && [ "$PREV" != "down" ]; then
+            msg=$'🚨 piinti.com sorunlu\n\n'"$BAD"$'\nKontrol: '"$(TZ=Europe/Istanbul date '+%H:%M')"
+            SINCE=$(date -u +%s)
+          elif [ "$NOW" = "up" ] && [ "$PREV" = "down" ]; then
+            mins=$(( ( $(date -u +%s) - SINCE ) / 60 ))
+            msg="✅ piinti.com geri geldi (yaklaşık ${mins} dk sorunluydu)"
+          elif [ "$TEST" = "true" ]; then
+            msg="🔔 Site alarmı deneme mesajı: piinti.com şu an sağlam. Sorun olursa buradan haber vereceğim."
+          fi
+          echo "$NOW" > uptime-state/state
+          echo "$SINCE" > uptime-state/since
+          if [ -n "$msg" ]; then
+            if [ -z "$TOKEN" ] || [ -z "$CHAT" ]; then
+              echo "::error::TELEGRAM_BOT_TOKEN veya TELEGRAM_OWNER_CHAT_ID secret'ı eksik; mesaj gönderilemedi"
+              exit 1
+            fi
+            curl -s -o /dev/null -w "telegram %{http_code}\n" --fail \
+              "https://api.telegram.org/bot${TOKEN}/sendMessage" \
+              --data-urlencode "chat_id=${CHAT}" --data-urlencode "text=${msg}" \
+              --data-urlencode "disable_web_page_preview=true"
+          fi
+          # Site ilk düştüğünde iş kırmızı biter: GitHub de bir kez e-posta atar (sonraki 10 dk'larda tekrar etmez)
+          if [ "$NOW" = "down" ] && [ "$PREV" != "down" ]; then exit 1; fi
+
+      - name: Durumu kaydet
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: uptime-state
+          key: uptime-state-${{ github.run_id }}

@@ -10,8 +10,9 @@ export type FilterBrand = { name: string; count: number };
  */
 export async function getListingFilters(catSlug?: string) {
   const [{ data: cats }, { data: used }] = await Promise.all([
-    supabase.from('categories').select('id, name, slug, parent_id'),
-    supabase.from('categories').select('id, products!inner(id)').limit(1, { referencedTable: 'products' }),
+    // Yavaş veritabanında filtre listesi sayfayı bekletmesin: 5 sn'de gelmezse boş geçilir.
+    supabase.from('categories').select('id, name, slug, parent_id').abortSignal(AbortSignal.timeout(5000)),
+    supabase.from('categories').select('id, products!inner(id)').limit(1, { referencedTable: 'products' }).abortSignal(AbortSignal.timeout(5000)),
   ]);
   const usedIds = new Set((used || []).map((c: any) => c.id));
   const all = (cats || []).filter((c: any) => c.slug && c.name !== 'Piinti Market');
@@ -27,7 +28,7 @@ export async function getListingFilters(catSlug?: string) {
   const cat = catSlug ? all.find((c: any) => c.slug === catSlug) : undefined;
   let q = supabase.from('products').select('brands!inner(name)').is('canonical_id', null);
   if (cat) q = q.eq('category_id', cat.id);
-  const { data: rows } = await q.order('store_count', { ascending: false }).limit(1000);
+  const { data: rows } = await q.order('store_count', { ascending: false }).limit(1000).abortSignal(AbortSignal.timeout(5000));
   const counts = new Map<string, number>();
   for (const r of rows || []) {
     const b: any = Array.isArray((r as any).brands) ? (r as any).brands[0] : (r as any).brands;

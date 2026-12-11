@@ -124,7 +124,8 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
     if (minPrice) query = query.gte('best_price', minPrice);
     if (maxPrice) query = query.lte('best_price', maxPrice);
     if (multi) query = query.gte('store_count', 2);
-    return query.range(from, to);
+    // Veritabanı yavaşken (kota dolu) 30 sn bekleyip 504 vermek yerine 9 sn'de vazgeçip hata mesajı gösterilir.
+    return query.range(from, to).abortSignal(AbortSignal.timeout(9000));
   };
 
   // Bilinmeyen kategori/marka ya da bulunamayan barkod: sorgu atılmaz, boş liste gösterilir
@@ -135,7 +136,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
   // Hiç sonuç yoksa yazım hatası olabilir ("filips" -> Philips): benzer yazılışlarla bir daha dene.
   let fuzzy = false;
   if (!productsError && !barcodeMissing && !unknownFilter && tokens.length && (totalCount ?? 0) === 0 && currentPage === 1) {
-    const { data: near } = await supabase.rpc('piinti_search_fuzzy', { q, lim: pageSize });
+    const { data: near } = await supabase.rpc('piinti_search_fuzzy', { q, lim: pageSize }).abortSignal(AbortSignal.timeout(5000));
     const ids = (near || []).map((r: any) => r.id);
     if (ids.length) {
       const res = await withTimeoutRetry(() => buildQuery(ids));
@@ -153,7 +154,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
 
   // Aranan kelime kaydı (yalnız normalize metin + sonuç sayısı; IP, kullanıcı vb. yok). İlk sayfada, filtresiz aramada.
   if (tokens.length && currentPage === 1 && !cat && !brand && !productsError) {
-    await supabaseAdmin.from('search_log').insert({ q: tokens.join(' ').slice(0, 120), results: totalCount ?? 0, fuzzy })
+    await supabaseAdmin.from('search_log').insert({ q: tokens.join(' ').slice(0, 120), results: totalCount ?? 0, fuzzy }).abortSignal(AbortSignal.timeout(3000))
       .then(() => {}, () => {});
   }
 
@@ -178,7 +179,8 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
       .select('product_id, price, recorded_at')
       .in('product_id', productIds)
       .gte('recorded_at', thirtyDaysAgo)
-      .order('recorded_at', { ascending: false });
+      .order('recorded_at', { ascending: false })
+      .abortSignal(AbortSignal.timeout(5000));
 
     if (historyErr) {
       console.error('[UrunlerPage] Fiyat geçmişi yüklenirken hata:', historyErr);

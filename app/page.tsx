@@ -27,6 +27,11 @@ const HOME_ROWS = [
   { id: 3, slug: 'bilgisayar-laptop', title: 'Bilgisayar & Laptop' },
 ];
 
+// Veritabanı kotası dolup yavaşladığında (11 Aralık) sorgular 30 sn bekleyip sayfayı 504'e düşürüyordu.
+// Her sorgu en çok 8 sn bekler; yetişmeyen bölüm boş geçilir, sayfa yine açılır.
+const DB_WAIT_MS = 8000;
+const wait = () => AbortSignal.timeout(DB_WAIT_MS);
+
 const tl = (n: number) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(Math.round(n));
 
 /** Birden çok mağazada fiyatı olan ürünler (karşılaştırma sitesinin vitrini). */
@@ -40,7 +45,7 @@ function multiStore() {
 async function bySlugs(slugs: string[]) {
   if (!slugs.length) return [];
   const { data } = await supabase.from('products').select(CARD_FIELDS)
-    .in('slug', slugs).is('canonical_id', null).neq('product_prices.product_url', '');
+    .in('slug', slugs).is('canonical_id', null).neq('product_prices.product_url', '').abortSignal(wait());
   const map = new Map((data || []).map((p: any) => [p.slug, p]));
   return slugs.map((s) => map.get(s)).filter(Boolean) as any[];
 }
@@ -55,22 +60,22 @@ export default async function Home() {
     ...categoryRows
   ] = await Promise.all([
     // Sayaçlar "+" ile gösterilir: tam sayım (yoğun saatte 5 sn) yerine planlayıcı tahmini yeterli.
-    supabase.from('products').select('*', { count: 'estimated', head: true }).is('canonical_id', null),
+    supabase.from('products').select('*', { count: 'estimated', head: true }).is('canonical_id', null).abortSignal(wait()),
     // Mağaza sayısı: sitede en az bir (linkli) fiyatı gösterilen mağazalar.
-    supabase.from('vendors').select('id, product_prices!inner(id)').neq('product_prices.product_url', '').limit(1, { referencedTable: 'product_prices' }),
+    supabase.from('vendors').select('id, product_prices!inner(id)').neq('product_prices.product_url', '').limit(1, { referencedTable: 'product_prices' }).abortSignal(wait()),
     // Mağazalar arası fark ve fiyat düşüşü: pg_cron'un 6 saatte bir hazırladığı önbellek tabloları (RLS: sadece sunucu).
-    supabaseAdmin.from('social_gap_cache').select('slug, gap').order('rn').limit(30),
-    supabaseAdmin.from('social_drop_cache').select('slug, drop_pct').order('rn').limit(15),
-    multiStore().order('store_count', { ascending: false }).order('best_price', { ascending: true }).limit(10),
-    ...HOME_ROWS.map((r) => multiStore().eq('category_id', r.id).order('store_count', { ascending: false }).limit(10)),
+    supabaseAdmin.from('social_gap_cache').select('slug, gap').order('rn').limit(30).abortSignal(wait()),
+    supabaseAdmin.from('social_drop_cache').select('slug, drop_pct').order('rn').limit(15).abortSignal(wait()),
+    multiStore().order('store_count', { ascending: false }).order('best_price', { ascending: true }).limit(10).abortSignal(wait()),
+    ...HOME_ROWS.map((r) => multiStore().eq('category_id', r.id).order('store_count', { ascending: false }).limit(10).abortSignal(wait())),
   ]);
 
-  const failed = [mostCompared, ...categoryRows].find((r) => r.error);
-  // Ürün sorgusu düşerse ürünsüz sayfa 1 saat önbellekte kalıyordu (8 Aralık). Hata fırlatınca ISR önceki dolu sayfayı
-  // sunmaya devam eder. Derleme sırasında fırlatılmaz: deploy, veritabanının o anki yavaşlığı yüzünden düşmesin.
-  if (failed?.error && process.env.NEXT_PHASE !== 'phase-production-build') {
-    throw new Error(`ana sayfa ürünleri alınamadı: ${failed.error.message}`);
-  }
+  // Eskiden bir ürün sorgusu düşünce hata fırlatılıyordu (ISR eski dolu sayfayı sunsun diye). Ama önbellekte sayfa
+  // yoksa (deploy sonrası) bu, ziyaretçiye 504 demekti (11 Aralık). Artık hiç fırlatılmaz: gelmeyen bölüm gizlenir,
+  // kategoriler ve arama her durumda çalışır; sayfa en geç 1 saatte (revalidate) dolu haline döner.
+  const productResults = [mostCompared, ...categoryRows];
+  const failedCount = productResults.filter((r) => r.error).length;
+  if (failedCount) console.error(`[ana sayfa] ${failedCount}/${productResults.length} ürün bölümü alınamadı: ${productResults.find((r) => r.error)?.error?.message}`);
 
   // Aynı ürün önbellekte iki kez olabiliyor (birleştirilmemiş kopyalar): slug'a göre tekilleştir.
   const gapBySlug = new Map<string, number>();
