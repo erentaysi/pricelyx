@@ -21,7 +21,8 @@
     "test:series": "node --test lib/price-series.test.js",
     "test:alerts": "node --test lib/alerts/notification-providers.test.js",
     "test:marketplaces": "node --test lib/marketplaces/apify-refresh.test.js",
-    "test:social": "node --test lib/social/listing-match.test.js"
+    "test:social": "node --test lib/social/listing-match.test.js",
+    "test:variants": "node --test lib/variants.test.js"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.2",

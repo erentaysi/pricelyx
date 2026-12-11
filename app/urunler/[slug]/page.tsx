@@ -20,6 +20,8 @@ import ShareButton from '@/app/components/ShareButton';
 import { brandSlug } from '@/lib/brands';
 import { isAccessoryTitle } from '@/lib/matching/product-matching';
 import { specsFromTitle, mergeSpecs } from '@/lib/specs';
+import { variantOf, searchWords, buildVariantOptions } from '@/lib/variants';
+import { applySearchTokens } from '@/lib/search';
 import { Star, LineChart, Package, ChevronRight, ShieldCheck, ArrowRight, Sparkles, AlertTriangle } from 'lucide-react';
 import { analyzePriceTrend } from '@/lib/analytics';
 import { 
@@ -425,6 +427,8 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
               </div>
             )}
 
+            <VariantPicker product={product} />
+
             {allPricesStale && (
               <p className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                 <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
@@ -576,6 +580,51 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
         </section>
       </div>
     </main>
+  );
+}
+
+/**
+ * Aynı ürünün renk/ölçü seçenekleri (lib/variants.js). Aynı marka ve kategoride, adı yalnız renk ya da
+ * ölçüyle farklı olan ürünler. Tek indeksli sorgu; sayfa 12 saat önbellekte kaldığı için yük getirmez.
+ */
+async function VariantPicker({ product }: { product: any }) {
+  if (product.brand_id == null || product.category_id == null) return null;
+  const me = variantOf(product.title);
+  const words = searchWords(me.key);
+  if (!me.label || words.length < 2) return null;
+  let query = supabase.from('products').select('id, slug, title, best_price, store_count')
+    .eq('brand_id', product.brand_id).eq('category_id', product.category_id)
+    .is('canonical_id', null).not('best_price', 'is', null).not('slug', 'is', null);
+  query = applySearchTokens(query, words);
+  const { data, error } = await query.limit(40);
+  if (error || !data?.length) return null;
+  const options = buildVariantOptions(
+    { id: product.id, slug: product.slug, title: product.title, best_price: product.best_price, store_count: product.store_count },
+    data,
+  );
+  if (options.length < 2) return null;
+  const tl = (n: any) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(Number(n));
+  return (
+    <nav aria-label="Seçenekler" className="mt-4">
+      <p className="text-sm font-semibold text-slate-800">Seçenekler <span className="font-normal text-slate-500">({options.length})</span></p>
+      <ul className="mt-2 flex flex-wrap gap-2">
+        {options.map((o) => (
+          <li key={o.id}>
+            {o.current ? (
+              <span aria-current="true" className="flex min-h-11 flex-col justify-center rounded-lg border-2 border-primary bg-primary/5 px-3 py-1.5 text-sm">
+                <span className="font-semibold text-slate-900">{o.label}</span>
+                {o.best_price != null && <span className="text-xs text-slate-600">{tl(o.best_price)} TL</span>}
+              </span>
+            ) : (
+              <Link href={routes.product(o.slug as string)} className="flex min-h-11 flex-col justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm hover:border-primary transition-colors">
+                <span className="font-medium text-slate-800">{o.label}</span>
+                <span className="text-xs text-slate-600">{tl(o.best_price)} TL{(o.store_count || 0) > 1 ? ` · ${o.store_count} mağaza` : ''}</span>
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 
