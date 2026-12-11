@@ -144,7 +144,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
         fuzzy = true;
         // Önerilen sıralamada en benzer yazılış önce gelsin (yoksa çok mağazalı ama az benzer ürün öne çıkıyor).
         if (sort === 'recommended' && products) {
-          const rank = new Map(ids.map((id: string, i: number) => [id, i]));
+          const rank = new Map<string, number>(ids.map((id: string, i: number) => [id, i] as [string, number]));
           products = [...products].sort((a: any, b: any) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999));
         }
       }
