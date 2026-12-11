@@ -8,6 +8,8 @@ import { routes } from "@/lib/routes";
 import { analyzePriceTrend } from "@/lib/analytics";
 import { isPriceStale } from "@/lib/price-utils";
 import CompareToggle from "./CompareToggle";
+import PriceAlertModal from "./PriceAlertModal";
+import { FeatureFlags } from "@/lib/feature-flags";
 
 export type CardBadge = { text: string; tone: 'drop' | 'gap' };
 
@@ -133,8 +135,12 @@ export default function ProductCard({ product, badge }: ProductCardProps) {
       </article>
     </Link>
     {/* Karşılaştır düğmesi linkin dışında: link içinde düğme olmaz */}
-    <div className="absolute top-2 right-2 z-10">
+    <div className="absolute top-2 right-2 z-10 flex flex-col gap-1.5">
       <CompareToggle id={product.id} title={product.title} image={hasImage ? product.image_url : null} />
+      {/* Alarm yalnız güncel fiyatı olan üründe: hedef fiyat bugünkü fiyattan hesaplanır */}
+      {FeatureFlags.ENABLE_PRICE_ALERTS && minPrice > 0 && (
+        <PriceAlertModal variant="icon" productId={product.id} productTitle={product.title} currentPrice={minPrice} />
+      )}
     </div>
     </div>
   );

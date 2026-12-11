@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Bell, X, CheckCircle, Loader2, Sparkles, TrendingDown, Target, BarChart3 } from 'lucide-react';
 
 type AlertTypeOption = 'target_price' | 'percentage_drop' | 'lowest_30d' | 'lowest_90d' | 'ai_recommended';
@@ -8,6 +9,8 @@ interface Props {
   productId: string;
   productTitle: string;
   currentPrice: number;
+  /** "link": ürün sayfasındaki yazılı düğme. "icon": ürün kartının köşesindeki yuvarlak zil (2.4). */
+  variant?: 'link' | 'icon';
 }
 
 interface AiRecommendation {
@@ -17,7 +20,7 @@ interface AiRecommendation {
   basedOnDays: number;
 }
 
-export default function PriceAlertModal({ productId, productTitle, currentPrice }: Props) {
+export default function PriceAlertModal({ productId, productTitle, currentPrice, variant = 'link' }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const [email, setEmail] = useState('');
   const [alertType, setAlertType] = useState<AlertTypeOption>('target_price');
@@ -30,7 +33,9 @@ export default function PriceAlertModal({ productId, productTitle, currentPrice 
   const [aiRecommendation, setAiRecommendation] = useState<AiRecommendation | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
 
+  // Oturum yalnız pencere açılınca okunur: bir sayfada onlarca kart var.
   useEffect(() => {
+     if (!isOpen || user) return;
      const initSession = async () => {
          const { createClient } = await import('@/lib/supabase/client');
          const supabase = createClient();
@@ -41,7 +46,14 @@ export default function PriceAlertModal({ productId, productTitle, currentPrice 
          }
      };
      initSession();
-  }, []);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen]);
 
   // AI Önerisi yükle (modal açıldığında)
   useEffect(() => {
@@ -125,6 +137,17 @@ export default function PriceAlertModal({ productId, productTitle, currentPrice 
 
   return (
     <>
+      {variant === 'icon' ? (
+        <button
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); setIsOpen(true); }}
+          type="button"
+          aria-label="Fiyat düşünce haber ver"
+          title="Fiyat düşünce haber ver"
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-600 shadow-sm transition-colors hover:border-primary hover:text-primary cursor-pointer"
+        >
+          <Bell className="h-4 w-4" aria-hidden="true" />
+        </button>
+      ) : (
       <button 
         onClick={() => setIsOpen(true)}
         type="button"
@@ -133,14 +156,18 @@ export default function PriceAlertModal({ productId, productTitle, currentPrice 
         <Bell size={16} aria-hidden="true" />
         Fiyat düşünce haber ver
       </button>
+      )}
 
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+      {/* Pencere body'ye taşınır: kart içinde (kaydırmalı satır, link) kalırsa kesilir ya da tıklama karta gider. */}
+      {isOpen && typeof document !== 'undefined' && createPortal(
+        <div role="dialog" aria-modal="true" aria-label="Fiyat alarmı" onClick={(e) => { e.stopPropagation(); if (e.target === e.currentTarget) setIsOpen(false); }} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
           <div className="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden relative animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto">
             {/* Header */}
             <div className="bg-slate-50 border-b border-slate-100 p-6 pt-8 pb-5 relative">
               <button 
                 onClick={() => setIsOpen(false)}
+                type="button"
+                aria-label="Kapat"
                 className="absolute top-4 right-4 text-slate-400 hover:text-slate-700 hover:bg-slate-200 p-2 rounded-full transition-colors"
               >
                 <X size={20} />
@@ -310,7 +337,8 @@ export default function PriceAlertModal({ productId, productTitle, currentPrice 
               </form>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );
