@@ -135,13 +135,18 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
   // Hiç sonuç yoksa yazım hatası olabilir ("filips" -> Philips): benzer yazılışlarla bir daha dene.
   let fuzzy = false;
   if (!productsError && !barcodeMissing && !unknownFilter && tokens.length && (totalCount ?? 0) === 0 && currentPage === 1) {
-    const { data: near } = await supabase.rpc('piinti_search_fuzzy', { q, lim: 96 });
+    const { data: near } = await supabase.rpc('piinti_search_fuzzy', { q, lim: pageSize });
     const ids = (near || []).map((r: any) => r.id);
     if (ids.length) {
       const res = await withTimeoutRetry(() => buildQuery(ids));
       if (!res.error && res.data?.length) {
         ({ data: products, count: totalCount } = res);
         fuzzy = true;
+        // Önerilen sıralamada en benzer yazılış önce gelsin (yoksa çok mağazalı ama az benzer ürün öne çıkıyor).
+        if (sort === 'recommended' && products) {
+          const rank = new Map(ids.map((id: string, i: number) => [id, i]));
+          products = [...products].sort((a: any, b: any) => (rank.get(a.id) ?? 999) - (rank.get(b.id) ?? 999));
+        }
       }
     }
   }
