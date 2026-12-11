@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { supabase } from "@/lib/supabase";
+import { supabase, supabaseAdmin } from "@/lib/supabase";
 import FilterSidebar, { MobileFilterButton, SortSelect } from "./FilterSidebar";
 import { listingUrl, parsePriceParam } from "@/lib/listing-url";
 import { NAV_CATEGORIES } from "@/lib/nav-categories";
@@ -12,6 +12,8 @@ import { generateProductSlug } from "@/lib/utils";
 import { routes, SITE_URL } from "@/lib/routes";
 import { brandSlug } from "@/lib/brands";
 import { withTimeoutRetry } from "@/lib/db-retry";
+import { searchTokens, asBarcode, applySearchTokens } from "@/lib/search";
+import { redirect } from "next/navigation";
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
@@ -84,39 +86,71 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
   ]);
   const unknownFilter = (cat && !catRow) || (brand && brandRows && brandRows.length === 0);
 
-  let query = supabase.from('products').select(`
+  // Barkod: 8-14 haneli sayı aranırsa doğrudan ürün sayfasına gidilir; bizde yoksa açıkça söylenir.
+  const barcode = asBarcode(q);
+  let barcodeMissing = false;
+  if (barcode && !cat && !brand) {
+    const { data: hit } = await supabase.rpc('piinti_find_by_barcode', { code: barcode });
+    await supabaseAdmin.from('search_log').insert({ q: barcode, results: hit?.length ? 1 : 0, barcode: true }).then(() => {}, () => {});
+    if (hit && hit[0]?.slug) redirect(routes.product(hit[0].slug));
+    barcodeMissing = true;
+  }
+
+  // Arama: her kelime ayrı aranır, Türkçe karakter ve noktalama yok sayılır (products.search_norm, lib/search.ts).
+  const tokens = q ? searchTokens(q) : [];
+
+  const buildQuery = (ids?: string[]) => {
+    let query = supabase.from('products').select(`
     *,
     brands(name),
     categories${cat ? '' : '!inner'}(name, slug),
     product_prices!inner(price, vendor_id, last_updated_at, updated_at, vendors(id, name))
   `, { count: q ? 'exact' : 'estimated' }).is('canonical_id', null).neq('product_prices.product_url', ''); // kopya ürünler ve linksiz fiyatlar listelenmez
 
-  // Önerilen: önce daha çok mağazada güncel fiyatı olanlar, sonra ucuz olan; fiyata göre sıralamada fiyatsızlar dışarıda.
-  if (sort === 'price_asc' || sort === 'price_desc') {
-    query = query.not('best_price', 'is', null).order('best_price', { ascending: sort === 'price_asc' });
-  } else {
-    query = query
-      .order('store_count', { ascending: false })
-      .order('best_price', { ascending: true, nullsFirst: false })
-      .order('created_at', { ascending: false });
-  }
+    // Önerilen: önce daha çok mağazada güncel fiyatı olanlar, sonra ucuz olan; fiyata göre sıralamada fiyatsızlar dışarıda.
+    if (sort === 'price_asc' || sort === 'price_desc') {
+      query = query.not('best_price', 'is', null).order('best_price', { ascending: sort === 'price_asc' });
+    } else {
+      query = query
+        .order('store_count', { ascending: false })
+        .order('best_price', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: false });
+    }
 
-  if (q) {
-    query = query.ilike('title', `%${q}%`);
-  }
-  if (catRow) query = query.eq('category_id', catRow.id);
-  if (brandRows && brandRows.length) query = query.in('brand_id', brandRows.map((b: any) => b.id));
-  if (minPrice) query = query.gte('best_price', minPrice);
-  if (maxPrice) query = query.lte('best_price', maxPrice);
-  if (multi) query = query.gte('store_count', 2);
+    if (ids) query = query.in('id', ids);
+    else query = applySearchTokens(query, tokens);
+    if (catRow) query = query.eq('category_id', catRow.id);
+    if (brandRows && brandRows.length) query = query.in('brand_id', brandRows.map((b: any) => b.id));
+    if (minPrice) query = query.gte('best_price', minPrice);
+    if (maxPrice) query = query.lte('best_price', maxPrice);
+    if (multi) query = query.gte('store_count', 2);
+    return query.range(from, to);
+  };
 
-  // Sayfalama aralığı ekle
-  query = query.range(from, to);
-
-  // Bilinmeyen kategori/marka: sorgu atılmaz, boş liste gösterilir
-  const { data: products, error: productsError, count: totalCount } = unknownFilter
+  // Bilinmeyen kategori/marka ya da bulunamayan barkod: sorgu atılmaz, boş liste gösterilir
+  let { data: products, error: productsError, count: totalCount } = unknownFilter || barcodeMissing
     ? { data: [] as any[], error: null, count: 0 }
-    : await withTimeoutRetry(() => query);
+    : await withTimeoutRetry(() => buildQuery());
+
+  // Hiç sonuç yoksa yazım hatası olabilir ("filips" -> Philips): benzer yazılışlarla bir daha dene.
+  let fuzzy = false;
+  if (!productsError && !barcodeMissing && !unknownFilter && tokens.length && (totalCount ?? 0) === 0 && currentPage === 1) {
+    const { data: near } = await supabase.rpc('piinti_search_fuzzy', { q, lim: 96 });
+    const ids = (near || []).map((r: any) => r.id);
+    if (ids.length) {
+      const res = await withTimeoutRetry(() => buildQuery(ids));
+      if (!res.error && res.data?.length) {
+        ({ data: products, count: totalCount } = res);
+        fuzzy = true;
+      }
+    }
+  }
+
+  // Aranan kelime kaydı (yalnız normalize metin + sonuç sayısı; IP, kullanıcı vb. yok). İlk sayfada, filtresiz aramada.
+  if (tokens.length && currentPage === 1 && !cat && !brand && !productsError) {
+    await supabaseAdmin.from('search_log').insert({ q: tokens.join(' ').slice(0, 120), results: totalCount ?? 0, fuzzy })
+      .then(() => {}, () => {});
+  }
 
   let hasError = false;
   if (productsError) {
@@ -234,8 +268,15 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
               <SortSelect current={current} />
             </div>
 
+            {fuzzy && (
+              <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                &quot;{q}&quot; için birebir sonuç bulamadık, benzer yazılışa sahip ürünleri gösteriyoruz.
+              </p>
+            )}
             {hasError ? (
               <EmptyState title="Ürünler yüklenemedi" text="Sunucudan ürün listesi alınırken bir sorun oluştu. Sayfayı yenilemeyi dene." href={buildPageUrl(currentPage)} cta="Tekrar dene" />
+            ) : barcodeMissing ? (
+              <EmptyState title="Bu barkodu henüz takip etmiyoruz" text={`${barcode} barkodlu bir ürün listemizde yok. Ürün adını ya da model kodunu yazarak aramayı deneyebilirsin.`} href="/urunler" cta="Tüm ürünler" />
             ) : filteredProducts.length === 0 ? (
               <EmptyState title="Aradığın ürünü bulamadık" text="Bu filtrelere uyan ürün yok. Filtreleri temizleyip farklı bir arama deneyebilirsin." href="/urunler" cta="Filtreleri temizle" />
             ) : (
