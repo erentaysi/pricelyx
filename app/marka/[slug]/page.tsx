@@ -3,6 +3,8 @@ import { supabase } from '@/lib/supabase';
 import { routes } from '@/lib/routes';
 import { findBrandBySlug } from '@/lib/brands';
 import { ListingHeader, ChipLinks, ProductGrid } from '@/app/components/Listing';
+import ListingFaq from '@/app/components/ListingFaq';
+import { usableStats, summaryText, faqItems, type ListingStats } from '@/lib/listing-insights';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
@@ -53,16 +55,17 @@ const getBrandPageData = cache(async (slug: string) => {
   const liveCount = products.filter((p: any) =>
     (p.product_prices || []).some((pp: any) => new Date(pp.updated_at || pp.last_updated_at || 0).getTime() > since)
   ).length;
-  return { brand, products, liveCount };
+  const { data: stats } = await supabase.from('listing_stats').select('*').eq('kind', 'brand').eq('ref_id', brand.id).maybeSingle();
+  return { brand, products, liveCount, stats: usableStats(stats as ListingStats) ? (stats as ListingStats) : null };
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const pageData = await getBrandPageData(params.slug);
   if (!pageData) notFound();
-  const { brand, liveCount } = pageData;
+  const { brand, liveCount, stats } = pageData;
 
   const title = `${brand.name} Ürünleri, Fiyatları ve Kampanyaları`;
-  const description = routes.seoContent.getBrandDescription(brand.name);
+  const description = stats ? summaryText(brand.name, stats) : routes.seoContent.getBrandDescription(brand.name);
   const canonical = routes.brandCanonical(params.slug);
 
   return {
@@ -78,7 +81,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function BrandPage({ params }: Props) {
   const pageData = await getBrandPageData(params.slug);
   if (!pageData) notFound();
-  const { brand, products } = pageData;
+  const { brand, products, stats } = pageData;
+  const summary = stats ? summaryText(brand.name, stats) : routes.seoContent.getBrandDescription(brand.name);
+  const faqs = stats ? faqItems(brand.name, stats) : [];
 
   // Extract Categories for Internal Linking (e.g. Apple Telefonlar, Apple Tabletler)
   const categoriesMap = new Map();
@@ -123,11 +128,12 @@ export default async function BrandPage({ params }: Props) {
         <ListingHeader
           crumbs={[{ name: 'Ana sayfa', href: '/' }, { name: 'Tüm ürünler', href: '/urunler' }, { name: brand.name }]}
           title={`${brand.name} ürünleri ve fiyatları`}
-          description={routes.seoContent.getBrandDescription(brand.name)}
+          description={summary}
         />
         <div className="container mx-auto px-4 py-5 space-y-5">
           <ChipLinks label="Kategoriler:" links={Array.from(categoriesMap.entries()).map(([catSlug, catName]) => ({ name: `${brand.name} ${catName}`, href: routes.categoryBrand(catSlug, brand.slug) }))} />
           <ProductGrid products={products} />
+          <ListingFaq title={`${brand.name} hakkında sık sorulanlar`} items={faqs} />
         </div>
       </div>
     </>

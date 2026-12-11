@@ -3,6 +3,8 @@ import { supabase } from '@/lib/supabase';
 import { routes } from '@/lib/routes';
 import { brandSlug } from '@/lib/brands';
 import { ListingHeader, ChipLinks, ProductGrid } from '@/app/components/Listing';
+import ListingFaq from '@/app/components/ListingFaq';
+import { usableStats, summaryText, faqItems, type ListingStats } from '@/lib/listing-insights';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
@@ -54,16 +56,18 @@ const getCategoryPageData = cache(async (slug: string) => {
 
   // Eğer kategoride hiç ürün yoksa boş sayfa oluşturma (Thin Content Koruması)
   if (!products || products.length === 0) return null;
-  return { category, products };
+  // Gece hesaplanan özet (listing_stats). Okunamazsa sayfa eski açıklamayla açılır.
+  const { data: stats } = await supabase.from('listing_stats').select('*').eq('kind', 'category').eq('ref_id', category.id).maybeSingle();
+  return { category, products, stats: usableStats(stats as ListingStats) ? (stats as ListingStats) : null };
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const pageData = await getCategoryPageData(params.slug);
   if (!pageData) notFound();
-  const { category } = pageData;
+  const { category, stats } = pageData;
 
   const title = `${category.name} Modelleri, Fiyatları ve İndirimleri`;
-  const description = routes.seoContent.getCategoryDescription(category.name);
+  const description = stats ? summaryText(category.name, stats) : routes.seoContent.getCategoryDescription(category.name);
   const canonical = routes.categoryCanonical(params.slug);
 
   return {
@@ -89,7 +93,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CategoryPage({ params }: Props) {
   const pageData = await getCategoryPageData(params.slug);
   if (!pageData) notFound();
-  const { category, products } = pageData;
+  const { category, products, stats } = pageData;
+  const summary = stats ? summaryText(category.name, stats) : routes.seoContent.getCategoryDescription(category.name);
+  const faqs = stats ? faqItems(category.name, stats) : [];
 
   // Fetch Related Categories
   const { data: relatedCategories } = await supabase
@@ -127,7 +133,7 @@ export default async function CategoryPage({ params }: Props) {
     '@type': 'CollectionPage',
     name: category.name,
     url: routes.categoryCanonical(category.slug),
-    description: routes.seoContent.getCategoryDescription(category.name),
+    description: summary,
     mainEntity: {
       '@type': 'ItemList',
       itemListElement: products.slice(0, 20).map((p, i) => ({
@@ -147,7 +153,7 @@ export default async function CategoryPage({ params }: Props) {
         <ListingHeader
           crumbs={[{ name: 'Ana sayfa', href: '/' }, { name: 'Tüm ürünler', href: '/urunler' }, { name: category.name }]}
           title={`${category.name} fiyatları`}
-          description={routes.seoContent.getCategoryDescription(category.name)}
+          description={summary}
         />
         <div className="container mx-auto px-4 py-5 space-y-5">
           <ChipLinks label="Markalar:" links={brandSlugs.map((bs, idx) => ({ name: String(brands[idx]), href: routes.categoryBrand(category.slug, bs as string) }))} />
@@ -163,6 +169,7 @@ export default async function CategoryPage({ params }: Props) {
           {relatedCategories && relatedCategories.length > 0 && (
             <ChipLinks label="Benzer kategoriler:" links={relatedCategories.map((rc) => ({ name: rc.name, href: routes.category(rc.slug) }))} />
           )}
+          <ListingFaq title={`${category.name} hakkında sık sorulanlar`} items={faqs} />
         </div>
       </div>
     </>
