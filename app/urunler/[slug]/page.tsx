@@ -17,6 +17,7 @@ import FavoriteButton from '@/app/components/FavoriteButton';
 import AiCoachWidget from '@/app/components/AiCoachWidget';
 import ScoreWidget from '@/app/components/ScoreWidget';
 import ShareButton from '@/app/components/ShareButton';
+import CompareToggle from '@/app/components/CompareToggle';
 import { brandSlug } from '@/lib/brands';
 import { isAccessoryTitle } from '@/lib/matching/product-matching';
 import { specsFromTitle, mergeSpecs } from '@/lib/specs';
@@ -403,6 +404,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
             <div className="absolute top-0 right-0 flex flex-col gap-2">
               <FavoriteButton productId={product.id} />
               <ShareButton title={product.title} />
+              <CompareToggle id={product.id} title={product.title} image={product.image_url} />
             </div>
           </div>
 

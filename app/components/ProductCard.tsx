@@ -7,6 +7,7 @@ import { generateProductSlug } from "@/lib/utils";
 import { routes } from "@/lib/routes";
 import { analyzePriceTrend } from "@/lib/analytics";
 import { isPriceStale } from "@/lib/price-utils";
+import CompareToggle from "./CompareToggle";
 
 export type CardBadge = { text: string; tone: 'drop' | 'gap' };
 
@@ -71,6 +72,7 @@ export default function ProductCard({ product, badge }: ProductCardProps) {
   };
 
   return (
+    <div className="relative h-full">
     <Link href={href} className="group block h-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
       <article className="bg-white rounded-xl border border-slate-200 group-hover:border-slate-300 group-hover:shadow-md transition-[box-shadow,border-color] duration-200 flex flex-col h-full overflow-hidden">
         <div className="relative aspect-square bg-white p-4">
@@ -130,5 +132,10 @@ export default function ProductCard({ product, badge }: ProductCardProps) {
         </div>
       </article>
     </Link>
+    {/* Karşılaştır düğmesi linkin dışında: link içinde düğme olmaz */}
+    <div className="absolute top-2 right-2 z-10">
+      <CompareToggle id={product.id} title={product.title} image={hasImage ? product.image_url : null} />
+    </div>
+    </div>
   );
 }

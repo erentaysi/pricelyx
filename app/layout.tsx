@@ -7,6 +7,7 @@ import { Instagram, Send, Mail } from 'lucide-react';
 import { SUPPORT_EMAIL } from '@/lib/contact';
 import { NAV_CATEGORIES } from '@/lib/nav-categories';
 import Navbar from './components/Navbar';
+import CompareBar from './components/CompareBar';
 import GoogleAnalytics from './components/GoogleAnalytics';
 import ServiceWorkerRegister from './components/ServiceWorkerRegister';
 import { Suspense } from 'react';
@@ -72,6 +73,7 @@ export default function RootLayout({
           {children}
         </main>
         <Footer />
+        <CompareBar />
       </body>
     </html>
   );
