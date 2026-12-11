@@ -8,6 +8,7 @@ import { Menu, X, User, Search, LayoutGrid, ChevronDown } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { NAV_CATEGORIES } from '@/lib/nav-categories';
 import { routes } from '@/lib/routes';
+import BarcodeScanButton from './BarcodeScanButton';
 
 const NAV_LINKS = [
   { name: 'Tüm Ürünler', href: '/urunler' },
@@ -80,6 +81,7 @@ function HeaderSearch({ autoFocus = false }: { autoFocus?: boolean }) {
         aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
         className="flex-1 min-w-0 px-4 rounded-l-md text-[15px] text-slate-900 placeholder:text-slate-400 outline-none"
       />
+      <BarcodeScanButton />
       <button type="submit" aria-label="Ara" className="w-12 shrink-0 rounded-r-md bg-primary hover:bg-primary-dark text-white flex items-center justify-center transition-colors cursor-pointer">
         <Search className="w-5 h-5" aria-hidden="true" />
       </button>
