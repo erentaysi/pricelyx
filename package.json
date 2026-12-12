@@ -7,7 +7,6 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "brain": "node scripts/piinti-brain.js",
     "scrape:trendyol": "node scripts/scraper-trendyol.js",
     "scrape:hepsiburada": "node scripts/scraper-hepsiburada.js",
     "scrape:amazon": "node scripts/scraper-amazontr.js",

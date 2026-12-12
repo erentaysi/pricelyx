@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { getAmazonProductsByAsins } from '@/lib/amazonApi';
 
-// Vercel / Railway CRON tetikleme rotası
+// Vercel CRON tetikleme rotası
 export async function GET(request: Request) {
   const authHeader = request.headers.get('authorization');
   
