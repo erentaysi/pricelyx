@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { upsertPriceAndHistory, parsePrice } from '@/lib/matching/price-writer';
+import { upsertPriceAndHistory, parsePrice, buildPriceRow, isUnchangedRecent, type PriceRow } from '@/lib/matching/price-writer';
 import { matchOrCreateProduct, findMatchingProduct, cleanBarcode, attachBarcode, fingerprint, type BrandRow } from '@/lib/matching/product-matching';
 import { fetchSecureText, openSecureStream, sanitizeText } from '@/lib/xml-security';
 import { readGoogleFeedStream } from '@/lib/feeds/feed-stream';
@@ -37,7 +37,7 @@ export interface SyncResult {
   created: number; // yeni ürün açıldı
   rejected: number;
   nextOffset: number; // 0 = feed bitti; >0 = süre doldu, sonraki çalıştırma buradan devam eder
-  status: 'success' | 'partial_error' | 'error' | 'skipped'; // skipped: Shopify 429, mağaza bugün atlandı
+  status: 'success' | 'partial_error' | 'error' | 'skipped'; // skipped: Shopify 429 ya da veritabanı zorlanıyor; mağaza bu tur atlandı
   error?: string;
 }
 
@@ -62,6 +62,15 @@ export class RateLimitedError extends Error {
     super(`Mağaza istek sınırı (429/403): ${new URL(url).host} bugün atlandı, yarın kaldığı yerden devam edecek.`);
   }
 }
+
+/** Veritabanı zaman aşımı veriyor: üstüne gidilmez, mağaza bu tur atlanır (sonraki çalışmada kaldığı yerden). */
+export class DbBusyError extends Error {
+  constructor(detail: string) {
+    super(`Veritabanı zorlanıyor, mağaza bu tur atlandı: ${detail}`);
+  }
+}
+const DB_BUSY_RE = /timeout|timed out|fetch failed|connection|upstream|\b50[0234]\b/i;
+const DB_BUSY_LIMIT = 10; // üst üste bu kadar zaman aşımında tur durur
 
 async function fetchShopify(url: string): Promise<string> {
   try {
@@ -269,17 +278,21 @@ export async function loadVendorItems(vendor: VendorRow, deadline: number, supab
   return { format, items };
 }
 
-// Bu mağazanın daha önce eşleşmiş ürün linkleri → product_id. Bilinen ürünler yeniden eşleştirilmez.
-async function knownUrls(supabase: SupabaseClient, vendorId: number): Promise<Map<string, string>> {
-  const map = new Map<string, string>();
+type KnownRow = PriceRow & { product_id: string };
+
+// Bu mağazanın daha önce eşleşmiş ürün linkleri → kayıtlı fiyat satırı. Bilinen ürünler yeniden eşleştirilmez.
+// Okunamazsa hata verir: eksik listeyle devam etmek bütün ürünleri baştan aratıp zorlanan veritabanını çökertiyordu (2026-12-12).
+async function knownUrls(supabase: SupabaseClient, vendorId: number): Promise<Map<string, KnownRow>> {
+  const map = new Map<string, KnownRow>();
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from('product_prices')
-      .select('product_id, product_url')
+      .select('product_id, price, original_price, product_url, in_stock, affiliate_url, shipping_info, updated_at')
       .eq('vendor_id', vendorId)
       .range(from, from + 999);
-    if (error || !data || data.length === 0) break;
-    for (const r of data) if (r.product_url) map.set(r.product_url, r.product_id);
+    if (error) throw new DbBusyError(`bilinen linkler okunamadı (${error.message})`);
+    if (!data || data.length === 0) break;
+    for (const r of data) if (r.product_url) map.set(r.product_url, r);
     if (data.length < 1000) break;
   }
   return map;
@@ -308,7 +321,7 @@ export async function syncVendor(
     if (items.length === 0 && vendor.source_type === 'sitemap') return result; // sıradaki her link güncel: yapılacak iş yok
     if (items.length === 0) throw new Error('Feed içinde ürün bulunamadı.');
 
-    const known = dryRun ? new Map<string, string>() : await knownUrls(supabase, vendor.id);
+    const known = dryRun ? new Map<string, KnownRow>() : await knownUrls(supabase, vendor.id);
 
     // Sitemap mağazası: robots.txt her turda okunur; izin vermediği sayfa okunmaz, Crawl-delay'e uyulur.
     let robots: Robots = { rules: [], crawlDelay: null };
@@ -325,6 +338,8 @@ export async function syncVendor(
     // Sitemap'te sıra veritabanında (sitemap_queue); her tur baştan, yalnızca sıradaki linkler gelir
     const start = vendor.source_type !== 'sitemap' && vendor.sync_offset && vendor.sync_offset < items.length ? vendor.sync_offset : 0;
 
+    let dbFails = 0; // üst üste veritabanı zaman aşımı
+    const noteDbError = (msg: string | undefined) => { if (DB_BUSY_RE.test(msg || '')) dbFails++; };
     const specsFilled = new Set<string>(); // aynı turda bir ürüne bir kez yazılır
     const handle = async (raw: FeedItem) => {
       const isSitemap = vendor.source_type === 'sitemap' && !dryRun;
@@ -343,7 +358,16 @@ export async function syncVendor(
         return;
       }
 
-      let productId = known.get(url) ?? null;
+      const priceOpts = { originalPrice: raw.originalPrice, affiliateUrl: raw.affiliateUrl ? sanitizeText(raw.affiliateUrl) : null };
+      const knownRow = known.get(url);
+      // Fiyatı aynı ve son 20 saatte yazılmış: hiç istek atılmaz (günün ikinci turunda ürünlerin çoğu böyledir)
+      if (!isSitemap && knownRow && isUnchangedRecent(knownRow, buildPriceRow(price, url, raw.inStock, priceOpts))) {
+        result.matched++;
+        result.processed++;
+        return;
+      }
+
+      let productId = knownRow?.product_id ?? null;
       let queuePriority: number | null = null; // sitemap: 2 = var olan ürüne bağlandı (karşılaştırma), 0 = yeni ürün açtı
       if (productId) {
         result.matched++;
@@ -385,11 +409,10 @@ export async function syncVendor(
         await supabase.rpc('piinti_fill_specs', { pid: productId, s: raw.specs }).then(() => {}, () => {});
       }
       const res = await upsertPriceAndHistory(supabase, productId!, vendor.id, price, url, raw.inStock, {
-        originalPrice: raw.originalPrice,
+        ...priceOpts,
         canonicalResolved: !known.has(url),
-        affiliateUrl: raw.affiliateUrl ? sanitizeText(raw.affiliateUrl) : null,
       });
-      if (res.success) result.processed++; else result.rejected++;
+      if (res.success) { result.processed++; dbFails = 0; } else { result.rejected++; noteDbError(res.error); }
       if (isSitemap) await markSitemapUrl(supabase, vendor.id, url, queuePriority);
     };
 
@@ -397,21 +420,22 @@ export async function syncVendor(
       : vendor.source_type === 'sitemap' ? sitemapConcurrency
       : vendor.max_rounds != null ? LARGE_FEED_CONCURRENCY // büyük feed: yalnız bizim veritabanımıza yük, mağazaya istek yok
       : XML_CONCURRENCY;
-    let rateLimited: RateLimitedError | null = null;
+    let stopped: RateLimitedError | DbBusyError | null = null;
     let i = start;
     for (; i < items.length; i += concurrency) {
       if (Date.now() > deadline) break;
       await Promise.all(items.slice(i, i + concurrency).map((it) => handle(it).catch((e) => {
-        if (e instanceof RateLimitedError) rateLimited = e; else result.rejected++;
+        if (e instanceof RateLimitedError) stopped = e; else { result.rejected++; noteDbError(e?.message); }
       })));
-      if (rateLimited) break;
+      if (!stopped && dbFails >= DB_BUSY_LIMIT) stopped = new DbBusyError(`üst üste ${dbFails} zaman aşımı`);
+      if (stopped) break;
     }
     result.nextOffset = i < items.length ? i : 0;
     // Sitemap: sırada okunacak link kaldıysa (tur süresi doldu ya da parti doluydu) aynı gece bir sonraki tura geçilir
     if (vendor.source_type === 'sitemap') result.nextOffset = i < items.length || items.length >= SITEMAP_BATCH ? 1 : 0;
-    if (rateLimited) {
+    if (stopped) {
       result.status = 'skipped';
-      result.error = (rateLimited as RateLimitedError).message;
+      result.error = (stopped as Error).message;
       return result;
     }
 
@@ -429,7 +453,7 @@ export async function syncVendor(
         .filter(Boolean).join(' ');
     }
   } catch (e: any) {
-    result.status = e instanceof RateLimitedError ? 'skipped' : 'error';
+    result.status = e instanceof RateLimitedError || e instanceof DbBusyError ? 'skipped' : 'error';
     result.error = e?.message || String(e);
     result.nextOffset = vendor.sync_offset ?? 0; // liste okunamadı: sıra korunur
     // Sitemap: sıra veritabanında; süre dolduysa (ör. haftalık liste yenileme) aynı gece sonraki turda devam

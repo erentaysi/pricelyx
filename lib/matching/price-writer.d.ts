@@ -10,6 +10,20 @@ export function listingDecision(
   existing: { price: number | string; product_url: string | null; in_stock: boolean | null; updated_at: string } | null,
   url: string, price: number, inStock?: boolean, now?: number
 ): 'write' | 'switch' | 'skip';
+export interface PriceRow {
+  price: number | string;
+  original_price: number | string | null;
+  product_url: string | null;
+  in_stock: boolean | null;
+  updated_at: string;
+  affiliate_url?: string | null;
+  shipping_info?: string | null;
+}
+export function buildPriceRow(
+  price: number, url: string, inStock?: boolean,
+  opts?: { originalPrice?: unknown; shippingInfo?: string | null; affiliateUrl?: string | null }
+): PriceRow;
+export function isUnchangedRecent(existing: PriceRow | null | undefined, row: PriceRow, now?: number): boolean;
 export function upsertPriceAndHistory(
   supabase: SupabaseClient,
   productId: string,
