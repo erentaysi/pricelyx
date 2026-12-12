@@ -48,10 +48,13 @@ jobs:
             local bad=""
             for u in "${URLS[@]}"; do
               # Önbelleği atlamak için rastgele parametre; 20 sn içinde 200 dönmezse sorun sayılır
-              r=$(curl -s -o /dev/null -m 20 -w "%{http_code} %{time_total}" -A "piinti-uptime" "$u$( [[ $u == *\?* ]] && echo '&' || echo '?' )_up=$RANDOM" || echo "000 20")
+              r=$(curl -s -o page.html -m 20 -w "%{http_code} %{time_total}" -A "piinti-uptime" "$u$( [[ $u == *\?* ]] && echo '&' || echo '?' )_up=$RANDOM" || true)
               code=${r% *}; t=${r#* }
-              echo "$u -> $code ${t}s"
+              # Kayıt satırı stderr'e: stdout sorun listesidir (12 Aralık'ta bu yüzden yanlış alarm gitti)
+              echo "$u -> $code ${t}s" >&2
               if [ "$code" != "200" ]; then bad+="• $u → hata $code"$'\n'
+              # Veritabanı cevap vermeyince arama 200 döner ama hata metni gösterir: sayfanın içine de bakılır
+              elif grep -q "yüklenemedi" page.html; then bad+="• $u → açılıyor ama ürünler yüklenemiyor (veritabanı yavaş)"$'\n'
               elif awk "BEGIN{exit !($t > 12)}"; then bad+="• $u → çok yavaş (${t%.*} sn)"$'\n'; fi
             done
             printf "%s" "$bad"
