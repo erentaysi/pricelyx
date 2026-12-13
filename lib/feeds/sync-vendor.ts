@@ -11,6 +11,7 @@ import {
   type FeedItem,
 } from '@/lib/feeds/feed-formats';
 import { parseSitemap, productFromHtml, titleFromUrl } from '@/lib/feeds/jsonld';
+import { casperTitle } from '@/lib/feeds/casper-title';
 import { parseRobots, isAllowed, type Robots } from '@/lib/feeds/robots';
 
 // sitemap: mağazanın sitemap'indeki ürün sayfaları, sayfadaki schema.org Product (JSON-LD) bilgisiyle okunur.
@@ -204,7 +205,9 @@ async function sitemapProduct(item: FeedItem, delayMs: number): Promise<FeedItem
   try {
     const html = await fetchSecureText(item.url);
     await sleep(Math.max(0, delayMs - (Date.now() - t0))); // yavaş cevapta ek bekleme yok
-    return productFromHtml(html, item.url);
+    const product = productFromHtml(html, item.url);
+    if (product?.title) product.title = casperTitle(product.title, item.url);
+    return product;
   } catch (e: any) {
     // 429/403: mağaza yavaşlamamızı ya da durmamızı istiyor → bugün bırakılır, ısrar edilmez
     if (e?.status === 429 || e?.status === 403) throw new RateLimitedError(item.url);
