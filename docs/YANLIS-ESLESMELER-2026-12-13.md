@@ -1,7 +1,11 @@
 # Yanlış eşleşen ürünler (13 Aralık 2026)
 
 Son 30 günde en az iki mağazada fiyatı olan 4.813 ürün, mağaza linklerindeki adlarla karşılaştırıldı. Yalnızca okundu,
-veritabanında hiçbir şey değişmedi.
+denetim sırasında veritabanında hiçbir şey değişmedi.
+
+**Güncelleme (aynı gün):** 28 ürünün 29 yanlış teklifi ayrıldı (9'u mevcut doğru karta, 20'si 19 yeni karta), satır silinmedi.
+Betik ve yedek: `supabase/migrations/20261213130000_separate_wrong_matches.sql`. Kural eklendi: işlemci, RAM, disk ya da
+ekran kartı farklı bilgisayarlar birleşmez; donanım başlıkta yoksa mağaza linkindeki addan okunur.
 
 **Sonuç:** 28 ürün kesin yanlış, 6 ürüne gözle bakmak gerekiyor. Link adı okunamayan teklifler (ör. yalnızca numara
 içeren linkler) bu yöntemle denetlenemez, yani liste eksik olabilir.
@@ -62,3 +66,17 @@ Aynı seri, farklı işlemci, RAM, disk ya da ekran kartı. Denetlenen 268 bilgi
 
 Eşleştirici bilgisayarlarda seri adını görünce ürünü aynı sayıyor; işlemci, RAM, disk ya da ekran kartı farklıysa
 durmuyor. Yalnız bu listeyi temizlemek yetmez, kural da eklenmeli; yoksa aynı hata yeni ürünlerde tekrar eder.
+
+## Yeni kuralın bulduğu, henüz ayrılmamış olanlar (9)
+
+| Sitedeki ürün | Yanlış olan |
+|---|---|
+| Thunderobot RS16 (16 GB) | Hepsiburada: 32 GB |
+| GameRaider Ignia GR16 (64 GB, 2 TB) | Trendyol: 16 GB, 1 TB |
+| Game Garaj Slayer X7T-5070 C2 (32 GB) | Trendyol: C7, 16 GB |
+| Dell Alienware 16 Aurora (32 GB) | Trendyol: 16 GB |
+| Lenovo Legion Pro 5 16ADR10 (RTX 5060) | Trendyol: RTX 5070 |
+| Lenovo IdeaPad Slim 3 83K2001WTR (512 GB) | Hepsiburada: 1 TB |
+| Casper G870.1362-DFA0X-C (1 TB) | Casper: 2 TB + 2 TB |
+| Casper G870.1362-BVJ0X-C (RTX 3050) | Casper: RTX 4050 |
+| Casper G870.210H-DF60X-C (RTX 5060) | Casper: RTX 4050, başka işlemci |
