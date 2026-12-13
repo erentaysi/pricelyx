@@ -14,7 +14,7 @@ import ReportPriceButton from '@/app/components/ReportPriceButton';
 import OutboundLink from '@/app/components/OutboundLink';
 import { buildOutboundLink } from '@/lib/affiliate';
 import FavoriteButton from '@/app/components/FavoriteButton';
-import AiCoachWidget from '@/app/components/AiCoachWidget';
+import { priceSummary } from '@/lib/price-summary';
 import ScoreWidget from '@/app/components/ScoreWidget';
 import ShareButton from '@/app/components/ShareButton';
 import CompareToggle from '@/app/components/CompareToggle';
@@ -299,8 +299,17 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
       vendor: h.vendors?.name || 'Bilinmeyen Mağaza'
     }));
 
-  // AI Coach yalnızca karşılaştırılacak veri varken çağrılır (en az 2 mağaza + 2 geçmiş kaydı); boş analizden dürüst.
-  const aiCoachReady = new Set(rawPrices.map((p: any) => p.vendor_id)).size >= 2 && recentHistory.length >= 2;
+  // Fiyat özeti: yalnız bu sayfadaki fiyatlardan hesaplanır (lib/price-summary.ts), en az 2 mağaza varsa gösterilir.
+  const summaryLines = priceSummary(
+    Array.from(freshByVendor.values()).map((sp: any) => ({
+      vendorId: sp.vendor_id,
+      vendor: sp.vendors?.name || 'Mağaza',
+      price: Number(sp.price),
+      inStock: sp.in_stock ?? null,
+      updatedAt: sp.priceDate || null,
+    })),
+    familyHistory.map((h: any) => ({ vendorId: h.vendor_id, price: Number(h.price), at: new Date(h.recorded_at) })),
+  );
 
   // Grafik için tüm geçmiş: pencereden önceki son kayıt, pencerenin başındaki fiyatı belirler (grafik kendisi keser).
   const chartHistory = (familyHistory || []).map((h: any) => ({
@@ -507,7 +516,14 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
               <PriceHistoryChart historyData={chartHistory} productName={product.title} />
             </section>
 
-            {aiCoachReady && <AiCoachWidget productId={product.id} />}
+            {summaryLines.length > 0 && (
+              <section aria-labelledby="ozet-baslik" className="bg-white border border-slate-200 rounded-xl p-4 md:p-5">
+                <h2 id="ozet-baslik" className="text-base md:text-lg font-bold text-slate-900 mb-2">Fiyat özeti</h2>
+                <ul className="space-y-1.5 text-sm leading-relaxed text-slate-700">
+                  {summaryLines.map((line) => <li key={line}>{line}</li>)}
+                </ul>
+              </section>
+            )}
 
             {/* Teknik özellikler */}
             {specs.length > 0 && (
