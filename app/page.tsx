@@ -130,7 +130,7 @@ export default async function Home() {
         <div className="container mx-auto px-4 py-6 md:py-8">
           <h1 className="text-xl md:text-2xl font-bold text-slate-900">Mağaza fiyatlarını karşılaştır, en ucuzunu bul</h1>
           <p className="text-sm text-slate-600 mt-1">
-            {productLabel} ürünün {vendorCount > 0 ? `${vendorCount} mağazadaki ` : ''}fiyatı her gün güncelleniyor.
+            {productLabel} ürün{vendorCount > 0 ? `, ${vendorCount} mağaza` : ''}. Her fiyatın yanında ne zaman güncellendiğini görürsün.
           </p>
           <nav aria-label="Kategoriler" className="mt-5 grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 gap-2">
             {NAV_CATEGORIES.slice(0, 16).map((c, i) => (
@@ -174,7 +174,7 @@ export default async function Home() {
         <div className="container mx-auto px-4 py-10 grid gap-6 md:grid-cols-3">
           {[
             { icon: Store, title: 'Gerçek mağaza fiyatları', text: 'Her fiyatın yanında mağazasının linki var. Linki olmayan fiyatı göstermiyoruz.' },
-            { icon: RefreshCw, title: 'Her gün güncel', text: 'Fiyatlar mağazaların ürün listelerinden her gün yeniden okunur; eski fiyat "eski" diye işaretlenir.' },
+            { icon: RefreshCw, title: 'Güncelleme zamanı açık', text: 'Ürün sayfasında her fiyatın ne zaman güncellendiği yazar. 30 günden eski fiyat "güncel değil" diye işaretlenir.' },
             { icon: BadgeCheck, title: 'Ücretsiz, üyeliksiz', text: 'Karşılaştırma için üye olman gerekmez. Mağazadan alışverişte ek ücret ödemezsin.' },
           ].map((f) => (
             <div key={f.title} className="flex gap-3">
