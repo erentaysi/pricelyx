@@ -27,3 +27,22 @@ export const NAV_CATEGORIES: NavCategory[] = [
   { name: 'Bilgisayar Donanımı', short: 'Donanım', slug: 'bilgisayar-donanimi', icon: Cpu },
   { name: 'Spor & Outdoor', short: 'Outdoor', slug: 'spor-outdoor', icon: Dumbbell },
 ];
+
+/**
+ * Alt menüdeki kategori satırı: menüdekiler + menüye girmeyen, en az 20 fiyatlı ürünü olanlar (13 Aralık 2026 sayımı).
+ * Üst menü ancak tıklanınca açıldığı için Google oradaki linkleri görmüyordu; 34 kategoriden 15'ini hiç tanımıyordu.
+ */
+export const ALL_CATEGORIES: { name: string; slug: string }[] = [
+  ...NAV_CATEGORIES,
+  { name: 'Elektronik', slug: 'elektronik' },
+  { name: 'Cep Telefonu & Aksesuar', slug: 'cep-telefonu-aksesuar' },
+  { name: 'Kişisel Bakım', slug: 'kisisel-bakim' },
+  { name: 'TV, Ses & Görüntü Sistemleri', slug: 'tv-ses-goruntu-sistemleri' },
+  { name: 'Ütü & Giysi Bakımı', slug: 'utu-giysi-bakimi' },
+  { name: 'Akıllı Saat & Bileklik', slug: 'akilli-saat-bileklik' },
+  { name: 'Beyaz Eşya', slug: 'beyaz-esya' },
+  { name: 'Oyun Konsolları', slug: 'oyun-konsollari' },
+  { name: 'Müzik & Enstrüman', slug: 'muzik-enstruman' },
+  { name: 'Outdoor & Kamp', slug: 'outdoor-kamp' },
+  { name: 'Isıtma & Soğutma', slug: 'isitma-sogutma' },
+];

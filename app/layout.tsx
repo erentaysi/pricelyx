@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Instagram, Send, Mail } from 'lucide-react';
 import { SUPPORT_EMAIL } from '@/lib/contact';
-import { NAV_CATEGORIES } from '@/lib/nav-categories';
+import { ALL_CATEGORIES } from '@/lib/nav-categories';
 import Navbar from './components/Navbar';
 import CompareBar from './components/CompareBar';
 import GoogleAnalytics from './components/GoogleAnalytics';
@@ -85,7 +85,7 @@ function Footer() {
   return (
     <footer className="bg-white border-t border-slate-200">
       <div className="container mx-auto px-4 pt-10 pb-6">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div className="lg:col-span-2">
             <Link href="/" aria-label="Piinti anasayfa" className="inline-block">
               <Image src="/brand/piinti-logo.png" alt="Piinti" width={358} height={160} className="h-9 w-auto" />
@@ -98,15 +98,6 @@ function Footer() {
               <a href="https://t.me/piinti" target="_blank" rel="noopener noreferrer" aria-label="Telegram fırsat kanalı" className="h-10 px-3 rounded-lg border border-slate-200 flex items-center gap-2 text-[13px] font-semibold text-slate-600 hover:text-primary hover:border-primary/40 transition-colors"><Send className="w-4 h-4" /> Telegram fırsat kanalı</a>
               <a href={`mailto:${SUPPORT_EMAIL}`} className="h-10 px-3 rounded-lg border border-slate-200 flex items-center gap-2 text-[13px] font-semibold text-slate-600 hover:text-primary hover:border-primary/40 transition-colors"><Mail className="w-4 h-4" aria-hidden="true" /> {SUPPORT_EMAIL}</a>
             </div>
-          </div>
-
-          <div>
-            <h2 className="text-sm font-bold text-slate-900 mb-3">Popüler kategoriler</h2>
-            <ul className="space-y-2">
-              {NAV_CATEGORIES.slice(0, 7).map((c) => (
-                <li key={c.slug}><Link href={`/kategori/${c.slug}`} className={col}>{c.name}</Link></li>
-              ))}
-            </ul>
           </div>
 
           <div>
@@ -132,6 +123,15 @@ function Footer() {
             </ul>
           </div>
         </div>
+
+        <nav aria-label="Tüm kategoriler" className="mt-8">
+          <h2 className="text-sm font-bold text-slate-900 mb-3">Kategoriler</h2>
+          <ul className="flex flex-wrap gap-x-5 gap-y-2">
+            {ALL_CATEGORIES.map((c) => (
+              <li key={c.slug}><Link href={`/kategori/${c.slug}`} prefetch={false} className={col}>{c.name}</Link></li>
+            ))}
+          </ul>
+        </nav>
 
         <div className="border-t border-slate-200 mt-8 pt-5 text-[12px] text-slate-500 space-y-1">
           <p>&copy; {new Date().getFullYear()} Piinti. Fiyatlar mağazaların ürün listelerinden alınır; son fiyatı mağazanın sitesinde kontrol et.</p>

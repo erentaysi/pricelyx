@@ -9,17 +9,21 @@ export async function GET() {
   
   const { data: categories } = await supabase
     .from('categories')
-    // Yalnızca ürünü olan kategoriler: boş kategori sayfası 404 döner, sitemap'te olmamalı.
+    // Yalnızca fiyatlı ürünü olan kategoriler: boş ya da fiyatsız kategori sayfası Google'a gösterilmez.
     .select('slug, products!inner(id)')
     .not('slug', 'is', null)
+    .gt('products.store_count', 0)
     .limit(1, { foreignTable: 'products' });
 
+  // Fiyatlar her gün yenilenir. lastmod yokken Google sayfaları Ağustos'tan beri (eski noindex hâliyle) okumamıştı.
+  const lastmod = new Date().toISOString().slice(0, 10);
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   ${(categories || []).map((cat) => `
   <url>
     <loc>${baseUrl}/kategori/${cat.slug}</loc>
-    <changefreq>weekly</changefreq>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>`).join('')}
 </urlset>`;

@@ -67,7 +67,7 @@ Aynı seri, farklı işlemci, RAM, disk ya da ekran kartı. Denetlenen 268 bilgi
 Eşleştirici bilgisayarlarda seri adını görünce ürünü aynı sayıyor; işlemci, RAM, disk ya da ekran kartı farklıysa
 durmuyor. Yalnız bu listeyi temizlemek yetmez, kural da eklenmeli; yoksa aynı hata yeni ürünlerde tekrar eder.
 
-## Yeni kuralın bulduğu, henüz ayrılmamış olanlar (9)
+## Yeni kuralın bulduğu, aynı gün ayrılanlar (9)
 
 | Sitedeki ürün | Yanlış olan |
 |---|---|
