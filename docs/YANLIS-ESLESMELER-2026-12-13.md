@@ -80,3 +80,10 @@ durmuyor. Yalnız bu listeyi temizlemek yetmez, kural da eklenmeli; yoksa aynı 
 | Casper G870.1362-DFA0X-C (1 TB) | Casper: 2 TB + 2 TB |
 | Casper G870.1362-BVJ0X-C (RTX 3050) | Casper: RTX 4050 |
 | Casper G870.210H-DF60X-C (RTX 5060) | Casper: RTX 4050, başka işlemci |
+
+## Üçüncü tur: Casper'ın model kodu farklı olanlar, aynı gün ayrılanlar (13)
+
+Casper bütün seçenekleri aynı adla sattığı için teklifleri başka mağazanın farklı kodlu kartına bağlanmıştı
+(ör. MediaMarkt G870.1362-DF70X-C 32 GB ile Casper G870.1362-CQ70R-C 24 GB). 12 teklif yeni karta, 1 teklif
+(G870.1362-CX70X-C) sitedeki doğru karta taşındı. Yedek: archive.wrong_20261213c_*. Adlar artık model kodunu
+içerdiği için yeni teklifler farklı koda bağlanmaz (lib/feeds/casper-title.js).

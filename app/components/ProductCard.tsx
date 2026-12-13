@@ -97,7 +97,7 @@ export default function ProductCard({ product, badge }: ProductCardProps) {
 
         <div className="px-3 pb-3 pt-1 flex flex-col flex-1">
           {brandName && <span className="text-[11px] font-semibold text-slate-500 truncate">{brandName}</span>}
-          <h3 className="text-[13px] leading-[18px] text-slate-800 line-clamp-2 min-h-[36px] group-hover:text-primary transition-colors">
+          <h3 className="text-[13px] leading-[18px] text-slate-800 line-clamp-3 md:line-clamp-2 min-h-[36px] group-hover:text-primary transition-colors">
             {product.title}
           </h3>
 
