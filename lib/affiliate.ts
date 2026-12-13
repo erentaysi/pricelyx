@@ -18,6 +18,11 @@ export function withAmazonTag(productUrl: string): string | null {
   try {
     const u = new URL(productUrl);
     if (!isAmazonHost(u.hostname)) return null;
+    // Reklam linki (/sspa/click?url=/.../dp/KOD/...): düz ürün linkine çevir; etiketin reklam yönlendirmesinden geçtiği belli değil.
+    if (u.pathname.startsWith('/sspa/')) {
+      const asin = u.searchParams.get('url')?.match(/\/dp\/([A-Z0-9]{10})(?=[/?]|$)/i)?.[1];
+      if (asin) return `${u.origin}/dp/${asin}?tag=${AMAZON_TAG}`;
+    }
     u.searchParams.set('tag', AMAZON_TAG);
     return u.toString();
   } catch {
