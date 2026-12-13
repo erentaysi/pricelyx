@@ -12,6 +12,7 @@ import {
 } from '@/lib/feeds/feed-formats';
 import { parseSitemap, productFromHtml, titleFromUrl } from '@/lib/feeds/jsonld';
 import { casperTitle } from '@/lib/feeds/casper-title';
+import { troyBrand } from '@/lib/feeds/troy-brand';
 import { parseRobots, isAllowed, type Robots } from '@/lib/feeds/robots';
 
 // sitemap: mağazanın sitemap'indeki ürün sayfaları, sayfadaki schema.org Product (JSON-LD) bilgisiyle okunur.
@@ -207,6 +208,7 @@ async function sitemapProduct(item: FeedItem, delayMs: number): Promise<FeedItem
     await sleep(Math.max(0, delayMs - (Date.now() - t0))); // yavaş cevapta ek bekleme yok
     const product = productFromHtml(html, item.url);
     if (product?.title) product.title = casperTitle(product.title, item.url);
+    if (product) product.brand = troyBrand(product.brand, product.title, item.url);
     return product;
   } catch (e: any) {
     // 429/403: mağaza yavaşlamamızı ya da durmamızı istiyor → bugün bırakılır, ısrar edilmez
@@ -388,7 +390,7 @@ export async function syncVendor(
           title,
           brand: raw.brand ? sanitizeText(raw.brand) : null,
           barcode,
-          imageUrl: raw.image ? sanitizeText(raw.image) : null,
+          imageUrl: raw.image ? sanitizeText(raw.image).replace(/^\/\//, 'https://') : null, // Joker: "//www…" linki sitede açılmıyordu
           fallbackCategoryId: vendor.default_category_id ?? null,
           url, // donanım yalnız linkte yazıyorsa oradan okunur
         };

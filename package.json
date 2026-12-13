@@ -17,7 +17,7 @@
     "test:clicks": "node --test lib/rate-limit.test.js",
     "test:summary": "node --test lib/price-summary.test.js",
     "test:scrapers": "node --test scripts/scrapers/targets.test.js",
-    "test:feeds": "node --test lib/feeds/feed-formats.test.js",
+    "test:feeds": "node --test lib/feeds/feed-formats.test.js lib/feeds/troy-brand.test.js",
     "test:sync": "node --test lib/feeds/sync-vendor.test.mjs",
     "test:uptime": "node --test lib/monitoring/uptime.test.mjs",
     "test:report": "node --test lib/monitoring/google-report.test.mjs",
