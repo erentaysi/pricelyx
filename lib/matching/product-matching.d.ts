@@ -57,3 +57,6 @@ export type TitleSpecs = { gpu: Set<string>; cpu: Set<string>; ml: Set<string>; 
 export function extractSpecs(title: string): TitleSpecs;
 export function specConflict(a: string | TitleSpecs, b: string | TitleSpecs): 'gpu' | 'cpu' | 'ml' | 'ram' | 'disk' | null;
 export function urlName(url: string): string;
+export type TitleTraits = { colors: Set<string>; gender: Set<string>; child: boolean; bands: Set<string>; flags: string };
+export function extractTraits(title: string): TitleTraits;
+export function traitConflict(a: string | TitleTraits, b: string | TitleTraits): 'gender' | 'color' | 'band' | 'apple_model' | null;

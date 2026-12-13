@@ -131,8 +131,11 @@ async function catalogModelCodes(supabase: SupabaseClient): Promise<Set<string>>
 }
 
 // Sitemap (index ise alt sitemap'leri) okunur; filtre index'te alt sitemap'lere, düz listede sayfa linklerine uygulanır.
+// İkisi birden gerekirse "dosya filtresi || sayfa filtresi" yazılır.
 async function loadSitemapUrls(sitemapUrl: string, filter: string | null | undefined, deadline: number): Promise<string[]> {
-  const re = filter ? new RegExp(filter, 'i') : null;
+  const [first, second] = (filter || '').split(' || ');
+  const re = first ? new RegExp(first, 'i') : null;
+  const pageRe = second ? new RegExp(second, 'i') : null;
   const root = parseSitemap(await fetchSecureText(sitemapUrl));
   let pages: string[] = [];
   if (root.isIndex) {
@@ -145,7 +148,9 @@ async function loadSitemapUrls(sitemapUrl: string, filter: string | null | undef
     pages = root.locs.filter((u) => !re || re.test(u));
   }
   const host = new URL(sitemapUrl).host;
-  return Array.from(new Set(pages)).filter((u) => { try { return new URL(u).host === host; } catch { return false; } });
+  // www'li ve www'siz yazım aynı mağazadır (Gürgençler listesi www'siz, sayfaları www'li)
+  const bare = (h: string) => h.replace(/^www\./, '');
+  return Array.from(new Set(pages)).filter((u) => { try { return bare(new URL(u).host) === bare(host) && (!pageRe || pageRe.test(u)); } catch { return false; } });
 }
 
 /**
@@ -383,7 +388,11 @@ export async function syncVendor(
         }
       } else {
         // Stokta olmayan, sitede henüz olmayan ürün için yeni kayıt açılmaz (karşılaştırmada işe yaramaz)
-        if (!raw.inStock && vendor.source_type === 'xml') { result.processed++; return; }
+        if (!raw.inStock && (vendor.source_type === 'xml' || isSitemap)) {
+          if (isSitemap) await markSitemapUrl(supabase, vendor.id, url, null); // haftaya yeniden bakılır
+          result.processed++;
+          return;
+        }
         let barcode = cleanBarcode(raw.barcode);
         if (!barcode && vendor.source_type === 'shopify') barcode = cleanBarcode(await shopifyBarcode(raw));
         const input = {

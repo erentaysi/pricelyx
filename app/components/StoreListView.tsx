@@ -4,9 +4,11 @@ import { Store, Truck, ChevronRight } from 'lucide-react';
 import OutboundLink from '@/app/components/OutboundLink';
 import { buildOutboundLink } from '@/lib/affiliate';
 import { isAmazonPrice } from '@/lib/price-utils';
+import { offerColor } from '@/lib/offer-color';
 
 interface StoreListViewProps {
   productId: string;
+  productTitle: string;
   prices: any[]; // sortedPrices array
 }
 
@@ -15,7 +17,7 @@ function trPrice(price: number) {
 }
 
 /** Mağaza fiyat tablosu: en ucuz satır vurgulu, her satırda mağaza, güncellenme zamanı, fiyat ve "Mağazaya git". */
-export default function StoreListView({ productId, prices }: StoreListViewProps) {
+export default function StoreListView({ productId, productTitle, prices }: StoreListViewProps) {
   // Sadece taze ve geçerli fiyatlı mağazalar
   const activePrices = prices.filter((p: any) => !p.isStale && p.price > 0);
   const activeStoreCount = activePrices.length;
@@ -51,6 +53,8 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
           const diff = !isStale && !hidePrice && lowestFreshPrice !== null ? storeConfig.price - lowestFreshPrice : 0;
           const hasLink = storeConfig.product_url && String(storeConfig.product_url).startsWith('http');
 
+          const otherColor = hasLink ? offerColor(productTitle, storeConfig.product_url) : null;
+
           const stock = storeConfig.in_stock === true
             ? { text: 'Stokta', cls: 'text-emerald-600' }
             : storeConfig.in_stock === false
@@ -81,6 +85,7 @@ export default function StoreListView({ productId, prices }: StoreListViewProps)
                   {storeConfig.shipping_info && (
                     <span className="inline-flex items-center gap-1"><Truck className="w-3.5 h-3.5" aria-hidden="true" /> {storeConfig.shipping_info}</span>
                   )}
+                  {otherColor && <span className="font-medium text-amber-700">Bu mağazadaki renk: {otherColor}</span>}
                   {!hidePrice && stock && <span className={stock.cls}>{stock.text}</span>}
                   {hidePrice ? null : isStale ? (
                     <span>Güncel değil · son güncelleme {storeConfig.formattedDate || 'bilinmiyor'}</span>

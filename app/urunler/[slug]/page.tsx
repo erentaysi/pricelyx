@@ -501,7 +501,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
 
         <div className="mt-4 grid gap-4 lg:grid-cols-3 items-start">
           <div className="lg:col-span-2 space-y-4 min-w-0">
-            <StoreListView productId={product.id} prices={sortedPrices} />
+            <StoreListView productId={product.id} productTitle={product.title} prices={sortedPrices} />
             <ReportPriceButton
               productId={product.id}
               offers={Array.from(new Map(sortedPrices.map((sp: any) => [String(sp.vendor_id || sp.vendors?.id || sp.vendors?.name), sp])).values())
