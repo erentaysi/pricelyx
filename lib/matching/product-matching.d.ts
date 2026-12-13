@@ -19,7 +19,7 @@ export interface ProductRow {
   barcode: string | null;
   canonical_id: string | null;
 }
-export interface MatchInput { title: string; brand?: string | null; barcode?: string | number | null }
+export interface MatchInput { title: string; brand?: string | null; barcode?: string | number | null; url?: string | null }
 
 export function foldTr(text: string): string;
 export function normalizeTitle(title: string): string;
@@ -53,6 +53,7 @@ export function matchOrCreateProduct(
   ctx: { brandsCache: BrandRow[] }
 ): Promise<{ productId: string; slug: string | null; created: boolean; method: string | null; brandId: number | null }>;
 export function isAccessoryTitle(title: string | null | undefined): boolean;
-export type TitleSpecs = { gpu: Set<string>; cpu: Set<string>; ml: Set<string> };
+export type TitleSpecs = { gpu: Set<string>; cpu: Set<string>; ml: Set<string>; ram: Set<string>; disk: Set<string> };
 export function extractSpecs(title: string): TitleSpecs;
-export function specConflict(a: string | TitleSpecs, b: string | TitleSpecs): 'gpu' | 'cpu' | 'ml' | null;
+export function specConflict(a: string | TitleSpecs, b: string | TitleSpecs): 'gpu' | 'cpu' | 'ml' | 'ram' | 'disk' | null;
+export function urlName(url: string): string;

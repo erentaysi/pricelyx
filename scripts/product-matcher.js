@@ -99,6 +99,7 @@ async function matchAndSaveProduct({ title, price: rawPrice, originalPrice, imag
       barcode: barcode || null,
       categoryId: catObj?.id || null,
       imageUrl: image || null,
+      url: url || null,
     }, { brandsCache: brands });
     productId = res.productId;
   } catch (err) {

@@ -62,7 +62,7 @@ export async function generateMetadata({ searchParams }: { searchParams: { [key:
   };
 }
 
-export default async function UrunlerPage({ searchParams }: { searchParams: { q?: string, cat?: string, brand?: string, min_price?: string, max_price?: string, multi?: string, sort?: string, page?: string } }) {
+export default async function UrunlerPage({ searchParams }: { searchParams: { _up?: string; q?: string, cat?: string, brand?: string, min_price?: string, max_price?: string, multi?: string, sort?: string, page?: string } }) {
   // Sıralama ve fiyat/mağaza filtreleri products.best_price / store_count kolonlarıyla veritabanında yapılır
   // (bkz. supabase/migrations/20261202060000_product_offer_stats.sql). best_price yalnız 30 günden taze fiyatlardır.
   const { q, cat, brand, page } = searchParams;
@@ -153,7 +153,8 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { q?
   }
 
   // Aranan kelime kaydı (yalnız normalize metin + sonuç sayısı; IP, kullanıcı vb. yok). İlk sayfada, filtresiz aramada.
-  if (tokens.length && currentPage === 1 && !cat && !brand && !productsError) {
+  // _up: site alarmının yoklaması (lib/monitoring/uptime.ts), gerçek arama değil.
+  if (tokens.length && !searchParams._up && currentPage === 1 && !cat && !brand && !productsError) {
     await supabaseAdmin.from('search_log').insert({ q: tokens.join(' ').slice(0, 120), results: totalCount ?? 0, fuzzy }).abortSignal(AbortSignal.timeout(3000))
       .then(() => {}, () => {});
   }

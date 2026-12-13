@@ -132,6 +132,7 @@ export async function POST(request: Request) {
           barcode: item.barcode ?? item.ean ?? item.gtin ?? null,
           categoryId: catObj?.id ?? null,
           imageUrl: imgUrl,
+          url,
           isTrend: item.isTrend === true,
           // Puan/yorum yalnızca kaynak gerçekten veriyorsa yazılır; uydurma varsayılan YOK (tüketici mevzuatı).
           extra: sourcedRating ?? {},

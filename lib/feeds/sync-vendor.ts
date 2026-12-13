@@ -387,6 +387,7 @@ export async function syncVendor(
           barcode,
           imageUrl: raw.image ? sanitizeText(raw.image) : null,
           fallbackCategoryId: vendor.default_category_id ?? null,
+          url, // donanım yalnız linkte yazıyorsa oradan okunur
         };
         if (dryRun) {
           const m = await findMatchingProduct(supabase, input, brandsCache);
