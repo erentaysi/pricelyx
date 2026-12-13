@@ -17,6 +17,7 @@
     "test:scrapers": "node --test scripts/scrapers/targets.test.js",
     "test:feeds": "node --test lib/feeds/feed-formats.test.js",
     "test:sync": "node --test lib/feeds/sync-vendor.test.mjs",
+    "test:uptime": "node --test lib/monitoring/uptime.test.mjs",
     "test:security": "node --test lib/xml-security.test.js",
     "test:series": "node --test lib/price-series.test.js",
     "test:alerts": "node --test lib/alerts/notification-providers.test.js",

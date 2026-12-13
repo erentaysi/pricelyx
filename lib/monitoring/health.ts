@@ -12,7 +12,6 @@ export type Check = { name: string; ok: boolean; detail: string };
 const REPO = 'erentaysi/pricelyx';
 // GitHub iş akışları ve en fazla kaç saatte bir başarılı çalışmaları beklenir (GitHub zamanlaması saatlerce gecikebiliyor).
 const WORKFLOWS: Array<{ file: string; label: string; maxHours: number }> = [
-  { file: 'daily_sync.yml', label: 'Günlük fiyat güncellemesi (GitHub)', maxHours: 36 },
   { file: 'koctas_sync.yml', label: 'Koçtaş fiyat güncellemesi (GitHub)', maxHours: 36 },
   { file: 'social_reel.yml', label: 'Reels videosu (GitHub)', maxHours: 36 },
 ];

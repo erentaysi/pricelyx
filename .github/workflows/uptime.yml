@@ -1,5 +1,6 @@
 name: Site çökme alarmı
 
+# YEDEK alarm: asıl kontrol Vercel cron'u /api/cron/uptime (GitHub bu zamanlamayı günde bir-iki kez çalıştırıyor).
 # Yol haritası 6.3: siteyi dışarıdan (GitHub'dan) 10 dakikada bir yoklar. Site düşerse ya da çok yavaşlarsa
 # sahibine Telegram'dan özel mesaj atar, düzelince "geri geldi" der. Site tamamen çökse de çalışır.
 # Gerekli GitHub secrets: TELEGRAM_BOT_TOKEN (Vercel'deki bot token'ı), TELEGRAM_OWNER_CHAT_ID (sahibin sohbet no'su).

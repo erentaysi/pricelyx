@@ -20,7 +20,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24' # yereldeki npm 11 ile aynı: npm 10, npm 11'in yazdığı package-lock.json'ı reddediyor
           cache: 'npm'
 
       - name: Install dependencies
