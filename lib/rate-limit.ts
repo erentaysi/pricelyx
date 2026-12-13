@@ -30,3 +30,19 @@ const BOT_UA = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|tele
 export function isBotUserAgent(ua: string | null): boolean {
   return !ua || BOT_UA.test(ua);
 }
+
+/**
+ * İstek gerçekten bizim sayfamızdan mı geliyor? Tarayıcı kılığındaki botlar mağaza linklerini tek tek açıyor
+ * (1 Ara 2026: aynı tarayıcı kimliğinden 42 tıklama, hepsi yönlendirensiz); onlar tıklama sayılmaz.
+ * Sec-Fetch-Site'ı tarayıcı kendisi yazar, rel="noreferrer" olsa da gelir; eski tarayıcılar için Referer'a bakılır.
+ */
+export function isFromOwnSite(request: Request): boolean {
+  const site = request.headers.get('sec-fetch-site');
+  if (site) return site === 'same-origin' || site === 'same-site';
+  try {
+    const host = new URL(request.headers.get('referer') || '').hostname;
+    return host === new URL(request.url).hostname || /(^|\.)piinti\.com$/.test(host);
+  } catch {
+    return false;
+  }
+}

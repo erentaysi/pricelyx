@@ -3,7 +3,7 @@ import { waitUntil } from '@vercel/functions';
 import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { buildOutboundLink } from '@/lib/affiliate';
 import { v4 as uuidv4 } from 'uuid';
-import { isRateLimited, isBotUserAgent } from '@/lib/rate-limit';
+import { isRateLimited, isBotUserAgent, isFromOwnSite } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -85,9 +85,9 @@ export async function GET(
   const referrer = request.headers.get('referer') || '';
 
   // Tıklama kaydı yönlendirmeden SONRA arka planda (waitUntil: Vercel yanıt gittikten sonra da bitirir).
-  // Botlar ve aynı IP'den dakikada 30'u aşan tıklamalar istatistiğe yazılmaz; kullanıcı yine mağazaya gider.
+  // Botlar, sitemizden gelmeyen istekler ve aynı IP'den dakikada 30'u aşan tıklamalar istatistiğe yazılmaz; kullanıcı yine mağazaya gider.
   waitUntil((async () => {
-    if (isBotUserAgent(userAgent) || (await isRateLimited('git', request, 30, 60))) return;
+    if (isBotUserAgent(userAgent) || !isFromOwnSite(request) || (await isRateLimited('git', request, 30, 60))) return;
     const { error: clickErr } = await supabase.from('clicks').insert({
       product_id: productId,
       vendor_id: priceData.vendor_id,

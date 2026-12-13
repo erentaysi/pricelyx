@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { v4 as uuidv4 } from 'uuid';
 import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { buildOutboundLink } from '@/lib/affiliate';
-import { isRateLimited, isBotUserAgent } from '@/lib/rate-limit';
+import { isRateLimited, isBotUserAgent, isFromOwnSite } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,8 +20,8 @@ export async function POST(request: NextRequest) {
   if (!UUID_RE.test(productId) || !Number.isInteger(vendorId)) return new NextResponse(null, { status: 204 });
 
   const userAgent = request.headers.get('user-agent') || '';
-  // Botlar ve aynı IP'den dakikada 30'u aşan tıklamalar istatistiğe yazılmaz.
-  if (isBotUserAgent(userAgent) || (await isRateLimited('git', request, 30, 60))) return new NextResponse(null, { status: 204 });
+  // Botlar, sitemizden gelmeyen istekler ve aynı IP'den dakikada 30'u aşan tıklamalar istatistiğe yazılmaz.
+  if (isBotUserAgent(userAgent) || !isFromOwnSite(request) || (await isRateLimited('git', request, 30, 60))) return new NextResponse(null, { status: 204 });
 
   const { data: row } = await supabase
     .from('product_prices')
