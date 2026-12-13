@@ -38,13 +38,9 @@ async function probe(siteUrl: string, fetchImpl: Fetch, now: () => number): Prom
   return results.filter((r): r is string => r !== null);
 }
 
-export async function runUptime(deps: UptimeDeps) {
-  const { siteUrl, token, chatId, test = false } = deps;
-  const fetchImpl: Fetch = deps.fetchImpl || fetch;
-  const wait = deps.wait || ((ms: number) => new Promise<void>((r) => { setTimeout(r, ms); }));
-  const now = deps.now || Date.now;
-
-  const tg = async (method: string, body: Record<string, unknown>) => {
+/** Sahibin Telegram sohbetine bot çağrısı; Telegram "ok" demezse hata fırlatır. */
+export function ownerTelegram(token: string, chatId: string, fetchImpl: Fetch = fetch) {
+  return async (method: string, body: Record<string, unknown>) => {
     const res = await fetchImpl(`https://api.telegram.org/bot${token}/${method}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
       body: JSON.stringify({ chat_id: chatId, ...body }), signal: AbortSignal.timeout(10_000),
@@ -53,6 +49,15 @@ export async function runUptime(deps: UptimeDeps) {
     if (!json?.ok) throw new Error(`Telegram ${method}: ${json?.description || res.status}`);
     return json.result;
   };
+}
+
+export async function runUptime(deps: UptimeDeps) {
+  const { siteUrl, token, chatId, test = false } = deps;
+  const fetchImpl: Fetch = deps.fetchImpl || fetch;
+  const wait = deps.wait || ((ms: number) => new Promise<void>((r) => { setTimeout(r, ms); }));
+  const now = deps.now || Date.now;
+
+  const tg = ownerTelegram(token, chatId, fetchImpl);
   const send = (text: string) => tg('sendMessage', { text, disable_web_page_preview: true });
 
   let problems = await probe(siteUrl, fetchImpl, now);

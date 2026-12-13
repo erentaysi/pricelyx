@@ -37,6 +37,10 @@
       "schedule": "*/10 * * * *"
     },
     {
+      "path": "/api/cron/google-report",
+      "schedule": "15 6 * * 3"
+    },
+    {
       "path": "/api/cron/refresh-sitemap",
       "schedule": "30 1 * * *"
     },
