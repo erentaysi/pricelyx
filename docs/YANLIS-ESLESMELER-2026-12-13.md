@@ -93,4 +93,4 @@ içerdiği için yeni teklifler farklı koda bağlanmaz (lib/feeds/casper-title.
 28 G870/G915 çiftinden 24'ü tek kartta birleştirildi (yedek: archive.join_casper_20261213_*; hiçbir satır silinmedi).
 Fiyat farkı %25'i geçen 4 çift MediaMarkt fiyatı yenilenince bakılmak üzere bekliyor: G870.1362-BXJ0X-C (74.926 / 134.899),
 G870.1362-DXA0R-C (107.404 / 145.799), G870.1362-GX60X-C (126.482 / 161.099), G870.1362-DNA0R-C (125.888 / 158.499).
-Aynı kodlu 11 çift daha var (G880, G887, Nirvana S100 ve S200), henüz birleştirilmedi.
+Kalan 11 çift (G880, G887, Nirvana S100 ve S200) aynı akşam birleştirildi (archive.join_casper_20261213b_*).
