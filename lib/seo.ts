@@ -13,7 +13,8 @@ const SITE_NAME = 'Piinti';
 // ─── Metadata & OpenGraph ──────────────────────────────────────
 
 interface SeoMetadataParams {
-  title: string;
+  /** { absolute }: layout'taki "| Piinti" eki eklenmez */
+  title: string | { absolute: string };
   description: string;
   path: string;
   imageUrl?: string;
@@ -22,6 +23,7 @@ interface SeoMetadataParams {
 
 export function generateSeoMetadata({ title, description, path, imageUrl, noindex = false }: SeoMetadataParams): Metadata {
   const url = `${SITE_URL}${path}`;
+  const plainTitle = typeof title === 'string' ? title : title.absolute;
   const defaultImage = `${SITE_URL}/og-image.jpg`;
 
   return {
@@ -40,7 +42,7 @@ export function generateSeoMetadata({ title, description, path, imageUrl, noinde
       },
     },
     openGraph: {
-      title,
+      title: plainTitle,
       description,
       url,
       siteName: SITE_NAME,
@@ -49,7 +51,7 @@ export function generateSeoMetadata({ title, description, path, imageUrl, noinde
           url: imageUrl || defaultImage,
           width: 1200,
           height: 630,
-          alt: title,
+          alt: plainTitle,
         },
       ],
       locale: 'tr_TR',
@@ -57,7 +59,7 @@ export function generateSeoMetadata({ title, description, path, imageUrl, noinde
     },
     twitter: {
       card: 'summary_large_image',
-      title,
+      title: plainTitle,
       description,
       images: [imageUrl || defaultImage],
     },

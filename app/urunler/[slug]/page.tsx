@@ -35,6 +35,9 @@ import {
 } from '@/lib/price-utils';
 import Image from 'next/image';
 import { Metadata } from 'next';
+import { cache } from 'react';
+import { withTimeoutRetry } from '@/lib/db-retry';
+import { nameWithBrand, productTitle, productDescription } from '@/lib/product-seo';
 import { generateSeoMetadata, generateProductSchema } from '@/lib/seo';
 import { FeatureFlags } from '@/lib/feature-flags';
 import { getVerifiedRating, formatRatingSource } from '@/lib/ratings';
@@ -57,55 +60,10 @@ async function redirectToCanonical(canonicalId: string | null | undefined) {
   if (parent?.slug) permanentRedirect(routes.product(parent.slug));
 }
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const { data: product } = await supabase
-    .from('products')
-    .select('id, title, canonical_id, categories(name), brands(name), image_url')
-    .eq('slug', params.slug)
-    .single();
-
-  // Gövde akışa başlamadan 404 status'u verilsin (soft 404 önlemi, bkz. kategori/[slug]).
-  if (!product) notFound();
-  // Yönlendirme de gövde akmadan, metadata aşamasında yapılır ki gerçek 308 status'u dönsün.
-  await redirectToCanonical(product.canonical_id);
-
-  const categoryObj: any = Array.isArray(product.categories) ? product.categories[0] : product.categories;
-  const categoryName = categoryObj?.name || 'Kategori';
-  const brandObj: any = Array.isArray(product.brands) ? product.brands[0] : product.brands;
-  const brandName = brandObj?.name || '';
-
-  // Açıklama sayfadaki gerçek veriden: hangi mağazalar, en düşük güncel fiyat. (Eskiden her üründe "Trendyol, Amazon ve
-  // Hepsiburada" yazıyordu; o mağazalarda olmayan ürünlerde yanlış bilgiydi.) Kopya (birleşmiş) ürünlerin fiyatları da sayılır.
-  const { data: family } = await supabase.from('products').select('id').eq('canonical_id', product.id);
-  const familyIds = [product.id, ...(family || []).map((f: any) => f.id)];
-  const freshSince = new Date(Date.now() - 30 * 86_400_000).toISOString();
-  const { data: offers } = await supabase
-    .from('product_prices')
-    .select('price, vendors(name)')
-    .in('product_id', familyIds)
-    .neq('product_url', '')
-    .gte('updated_at', freshSince);
-  const storeNames = Array.from(new Set((offers || []).map((o: any) => (Array.isArray(o.vendors) ? o.vendors[0]?.name : o.vendors?.name)).filter(Boolean))) as string[];
-  const prices = (offers || []).map((o: any) => Number(o.price)).filter((p) => p > 0);
-  const lowest = prices.length ? new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(Math.round(Math.min(...prices))) : null;
-  const named = brandName && !product.title.toLowerCase().startsWith(brandName.toLowerCase()) ? `${brandName} ${product.title}` : product.title;
-
-  const title = `${product.title} Fiyatları | En Uygun Fiyat`;
-  const description = lowest
-    ? `${named}: ${storeNames.length > 1 ? `${storeNames.length} mağazada` : storeNames[0] || 'mağazada'} en düşük fiyat ${lowest} TL. ${storeNames.length > 1 ? `${storeNames.slice(0, 4).join(', ')} fiyatlarını karşılaştırın,` : 'Güncel fiyatı ve'} fiyat geçmişini inceleyin.`
-    : `${named} fiyat geçmişi ve mağaza fiyatları. Ürünün güncel fiyatı geldiğinde burada karşılaştırabilirsiniz.`;
-  const canonicalPath = routes.product(params.slug); // generateSeoMetadata SITE_URL ekler: tam URL verilirse çift domain oluşur
-
-  return generateSeoMetadata({
-    title,
-    description,
-    path: canonicalPath,
-    imageUrl: product.image_url?.replace('http://', 'https://'),
-  });
-}
-
-export default async function UrunDetay({ params }: { params: { slug: string } }) {
-  const { data: product } = await supabase
+// Metadata ve sayfa aynı veriyi kullanır (istek başına tek okuma); fiyat, geçmiş ve yorum aynı anda okunur.
+// Veritabanı hatası 404 ya da "fiyat yok" demek değildir: fırlatılır ki ISR önceki sağlam sayfayı göstermeye devam etsin.
+const getProductPageData = cache(async (slug: string) => {
+  const { data: product, error } = await withTimeoutRetry(() => supabase
     .from('products')
     .select(`
       *,
@@ -113,69 +71,80 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
       brands (name),
       categories (name, slug)
     `)
-    .eq('slug', params.slug)
-    .single();
+    .eq('slug', slug)
+    .maybeSingle());
+  if (error) throw new Error(`[urun] Ürün okunamadı (${slug}): ${error.message}`);
+  if (!product || product.canonical_id) return { product, familyPrices: [], familyHistoryRaw: [], realReviews: [] };
+
+  // Birleştirilmiş kopyaların fiyatları da bu sayfada gösterilir
+  const { data: children, error: childrenError } = await withTimeoutRetry(() => supabase.from('products').select('id').eq('canonical_id', product.id));
+  if (childrenError) throw new Error(`[urun] Kopyalar okunamadı (${slug}): ${childrenError.message}`);
+  const familyIds = [product.id, ...(children || []).map((c: any) => c.id)];
+
+  const [prices, history, reviews] = await Promise.all([
+    withTimeoutRetry(() => supabase
+      .from('product_prices')
+      .select(`
+        price, original_price, shipping_info, product_url, affiliate_url, product_id, in_stock, vendor_id, last_updated_at, updated_at,
+        vendors (id, name, logo, color)
+      `)
+      .in('product_id', familyIds)
+      // Mağaza linki olmayan fiyat doğrulanamaz ve satın alınamaz: gösterilmez, en ucuz/teklif hesabına girmez.
+      // (scripts/mock-prices.js bu biçimde 772 uydurma fiyat üretmişti; bkz. supabase/migrations/20261202030000_archive_mock_prices.sql)
+      .neq('product_url', '')),
+    supabase
+      .from('price_history')
+      .select('id, price, recorded_at, vendor_id, vendors(name)')
+      .in('product_id', familyIds),
+    // Gerçek yorumlar — sahte veri KULLANILMAZ
+    supabase
+      .from('product_reviews')
+      .select('id, user_name, rating, comment, created_at')
+      .eq('product_id', product.id)
+      .order('created_at', { ascending: false })
+      .limit(20),
+  ]);
+  if (prices.error) throw new Error(`[urun] Fiyatlar okunamadı (${slug}): ${prices.error.message}`);
+  if (history.error) console.error(`[UrunDetay] Fiyat geçmişi hatası (${slug}):`, history.error);
+
+  return { product, familyPrices: prices.data || [], familyHistoryRaw: history.data || [], realReviews: reviews.data };
+});
+
+export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
+  const { product, familyPrices } = await getProductPageData(params.slug);
+
+  // Gövde akışa başlamadan 404 status'u verilsin (soft 404 önlemi, bkz. kategori/[slug]).
+  if (!product) notFound();
+  // Yönlendirme de gövde akmadan, metadata aşamasında yapılır ki gerçek 308 status'u dönsün.
+  await redirectToCanonical(product.canonical_id);
+
+  // Başlık ve açıklama sayfadaki gerçek veriden: hangi mağazalar, en düşük güncel fiyat (lib/product-seo.ts).
+  const brandObj: any = Array.isArray(product.brands) ? product.brands[0] : product.brands;
+  const name = nameWithBrand(product.title, brandObj?.name);
+  const fresh = familyPrices.filter((p: any) => !isPriceStale(p) && Number(p.price) > 0);
+  const storeNames = Array.from(new Set(fresh.map((p: any) => (Array.isArray(p.vendors) ? p.vendors[0]?.name : p.vendors?.name)).filter(Boolean))) as string[];
+  const lowest = fresh.length ? Math.min(...fresh.map((p: any) => Number(p.price))) : 0;
+
+  return generateSeoMetadata({
+    title: productTitle(name),
+    description: productDescription(name, storeNames, lowest),
+    path: routes.product(params.slug), // generateSeoMetadata SITE_URL ekler: tam URL verilirse çift domain oluşur
+    imageUrl: product.image_url?.replace('http://', 'https://'),
+  });
+}
+
+export default async function UrunDetay({ params }: { params: { slug: string } }) {
+  const { product, familyPrices, familyHistoryRaw, realReviews } = await getProductPageData(params.slug);
 
   if (!product) {
     notFound();
   }
   await redirectToCanonical(product.canonical_id);
 
-  // AŞAMA 2: Canonical Aile Tespiti (Parent-Child birleştirmesi)
-  let familyIds = [product.id];
-  if (product.canonical_id) {
-    // Bu ürün bir child ise, parent'ı ve diğer child'ları bul
-    const { data: siblings } = await supabase.from('products').select('id').eq('canonical_id', product.canonical_id);
-    familyIds.push(product.canonical_id);
-    if (siblings) siblings.forEach((s: any) => familyIds.push(s.id));
-  } else {
-    // Bu ürün bir parent ise, child'ları bul
-    const { data: children } = await supabase.from('products').select('id').eq('canonical_id', product.id);
-    if (children) children.forEach((c: any) => familyIds.push(c.id));
-  }
-  familyIds = Array.from(new Set(familyIds)); // Tekilleştir
-
-  // Tüm ailenin güncel fiyatlarını çek
-  const { data: familyPrices, error: familyPricesError } = await supabase
-    .from('product_prices')
-    .select(`
-      price, original_price, shipping_info, product_url, affiliate_url, product_id, in_stock, vendor_id, last_updated_at, updated_at,
-      vendors (id, name, logo, color)
-    `)
-    .in('product_id', familyIds)
-    // Mağaza linki olmayan fiyat doğrulanamaz ve satın alınamaz: gösterilmez, en ucuz/teklif hesabına girmez.
-    // (scripts/mock-prices.js bu biçimde 772 uydurma fiyat üretmişti; bkz. supabase/migrations/20261202030000_archive_mock_prices.sql)
-    .neq('product_url', '');
-
-  if (familyPricesError) {
-    console.error(`[UrunDetay] Fiyat sorgusu hatası (familyIds: ${JSON.stringify(familyIds)}):`, familyPricesError);
-  }
-
-  // Tüm ailenin geçmiş fiyatlarını çek
-  const { data: familyHistoryRaw, error: familyHistoryError } = await supabase
-    .from('price_history')
-    .select('id, price, recorded_at, vendor_id, vendors(name)')
-    .in('product_id', familyIds);
   // Geçmiş yalnızca bu ailede linkli fiyatı olan mağazalardan: uydurma fiyatların geçmiş kayıtları grafiğe girmez.
-  const linkedVendorIds = new Set((familyPrices || []).map((p: any) => p.vendor_id));
+  const linkedVendorIds = new Set(familyPrices.map((p: any) => p.vendor_id));
   // Amazon fiyat geçmişi gösterilmez: ortaklık kuralı yalnız 24 saatten taze Amazon fiyatına izin veriyor.
-  const familyHistory = (familyHistoryRaw || []).filter((h: any) => linkedVendorIds.has(h.vendor_id) && !isAmazonPrice(h));
-
-  if (familyHistoryError) {
-    console.error(`[UrunDetay] Fiyat geçmişi hatası (familyIds: ${JSON.stringify(familyIds)}):`, familyHistoryError);
-  }
-
-  if (!product) {
-    notFound();
-  }
-
-  // Gerçek yorumları çek — sahte veri KULLANILMAZ
-  const { data: realReviews } = await supabase
-    .from('product_reviews')
-    .select('id, user_name, rating, comment, created_at')
-    .eq('product_id', product.id)
-    .order('created_at', { ascending: false })
-    .limit(20);
+  const familyHistory = familyHistoryRaw.filter((h: any) => linkedVendorIds.has(h.vendor_id) && !isAmazonPrice(h));
 
   const categoryObj: any = Array.isArray(product.categories) ? product.categories[0] : product.categories;
   const categoryName = categoryObj?.name;
@@ -184,9 +153,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   const brandHref: string | null = brandName ? routes.brand(brandSlug(brandName)) : null;
   const categorySlug: string | null = categoryObj?.slug || (categoryName ? generateSeoSlug(categoryName) : null);
   // Mağaza başlığında marka yoksa ("V8 Cyclone kablosuz süpürge") sayfa başlığında markayla gösterilir
-  const displayTitle = brandName && !product.title.toLocaleLowerCase('tr').includes(brandName.toLocaleLowerCase('tr'))
-    ? `${brandName} ${product.title}`
-    : product.title;
+  const displayTitle = nameWithBrand(product.title, brandName);
   // Kaynağı doğrulanmış puan yoksa (bugün hiçbir üründe yok) puan hiçbir yerde gösterilmez
   const verifiedRating = getVerifiedRating(product);
   
