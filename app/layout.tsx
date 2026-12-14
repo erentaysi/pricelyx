@@ -135,7 +135,9 @@ function Footer() {
 
         <div className="border-t border-slate-200 mt-8 pt-5 text-[12px] text-slate-500 space-y-1">
           <p>&copy; {new Date().getFullYear()} Piinti. Fiyatlar mağazaların ürün listelerinden alınır; son fiyatı mağazanın sitesinde kontrol et.</p>
-          <p>Amazon Associates ve diğer ortaklık (affiliate) programlarının katılımcısı olarak, bu linklerden yapılan uygun alışverişlerden komisyon kazanabiliriz. Bu sana ek bir maliyet getirmez.</p>
+          {/* Amazon Gelir Ortaklığı sözleşmesinin istediği beyan: ayrı ve açık cümle kalsın, başka programlarla birleştirme. */}
+          <p className="text-slate-700">Piinti&apos;de Amazon.com.tr ortaklık linkleri paylaşılır. Bir Amazon Gelir Ortağı olarak, uygun satın alımlardan kazanç elde ediyoruz.</p>
+          <p>Bazı başka mağaza linkleri de ortaklık (affiliate) linkidir; o linklerden yapılan alışverişlerden komisyon kazanabiliriz. Bu sana ek bir maliyet getirmez.</p>
         </div>
       </div>
     </footer>
