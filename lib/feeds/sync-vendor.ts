@@ -71,6 +71,15 @@ export class DbBusyError extends Error {
     super(`Veritabanı zorlanıyor, mağaza bu tur atlandı: ${detail}`);
   }
 }
+/** Ürün sayfası açılmadı (zaman aşımı, 5xx, bağlantı): sayfa elenmez, haftaya yeniden denenir. */
+class PageUnavailableError extends Error {}
+/** Mağaza üst üste cevap vermedi: üstüne gidilmez, bu tur atlanır. */
+class StoreDownError extends Error {
+  constructor(detail: string) {
+    super(`Mağaza cevap vermiyor, bu tur atlandı: ${detail}`);
+  }
+}
+const STORE_DOWN_LIMIT = 9; // üst üste bu kadar açılmayan sayfada tur durur
 const DB_BUSY_RE = /timeout|timed out|fetch failed|connection|upstream|\b50[0234]\b/i;
 const DB_BUSY_LIMIT = 10; // üst üste bu kadar zaman aşımında tur durur
 
@@ -218,7 +227,8 @@ async function sitemapProduct(item: FeedItem, delayMs: number): Promise<FeedItem
   } catch (e: any) {
     // 429/403: mağaza yavaşlamamızı ya da durmamızı istiyor → bugün bırakılır, ısrar edilmez
     if (e?.status === 429 || e?.status === 403) throw new RateLimitedError(item.url);
-    return null;
+    if (e?.status === 404 || e?.status === 410) return null; // kaldırılmış: bir daha okunmaz
+    throw new PageUnavailableError(e?.message || String(e));
   }
 }
 
@@ -349,13 +359,18 @@ export async function syncVendor(
     const start = vendor.source_type !== 'sitemap' && vendor.sync_offset && vendor.sync_offset < items.length ? vendor.sync_offset : 0;
 
     let dbFails = 0; // üst üste veritabanı zaman aşımı
+    let pageFails = 0; // üst üste açılmayan ürün sayfası
     const noteDbError = (msg: string | undefined) => { if (DB_BUSY_RE.test(msg || '')) dbFails++; };
     const specsFilled = new Set<string>(); // aynı turda bir ürüne bir kez yazılır
     const handle = async (raw: FeedItem) => {
       const isSitemap = vendor.source_type === 'sitemap' && !dryRun;
       if (isSitemap) {
         if (!raw.url || !isAllowed(robots, raw.url)) { if (raw.url) await markSitemapUrl(supabase, vendor.id, raw.url, -1); return; }
-        const page = await sitemapProduct(raw, pageDelay);
+        const page = await sitemapProduct(raw, pageDelay).catch(async (e) => {
+          if (e instanceof PageUnavailableError) { pageFails++; await markSitemapUrl(supabase, vendor.id, raw.url!, null); }
+          throw e;
+        });
+        pageFails = 0;
         if (!page) { await markSitemapUrl(supabase, vendor.id, raw.url!, -1); return; } // ürün sayfası değil: hata sayılmaz, bir daha okunmaz
         raw = page;
       }
@@ -435,14 +450,16 @@ export async function syncVendor(
       : vendor.source_type === 'sitemap' ? sitemapConcurrency
       : vendor.max_rounds != null ? LARGE_FEED_CONCURRENCY // büyük feed: yalnız bizim veritabanımıza yük, mağazaya istek yok
       : XML_CONCURRENCY;
-    let stopped: RateLimitedError | DbBusyError | null = null;
+    let stopped: RateLimitedError | DbBusyError | StoreDownError | null = null;
     let i = start;
     for (; i < items.length; i += concurrency) {
       if (Date.now() > deadline) break;
       await Promise.all(items.slice(i, i + concurrency).map((it) => handle(it).catch((e) => {
-        if (e instanceof RateLimitedError) stopped = e; else { result.rejected++; noteDbError(e?.message); }
+        if (e instanceof RateLimitedError) stopped = e;
+        else { result.rejected++; if (!(e instanceof PageUnavailableError)) noteDbError(e?.message); }
       })));
       if (!stopped && dbFails >= DB_BUSY_LIMIT) stopped = new DbBusyError(`üst üste ${dbFails} zaman aşımı`);
+      if (!stopped && pageFails >= STORE_DOWN_LIMIT) stopped = new StoreDownError(`üst üste ${pageFails} sayfa açılmadı`);
       if (stopped) break;
     }
     result.nextOffset = i < items.length ? i : 0;
