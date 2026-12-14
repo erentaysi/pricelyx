@@ -27,6 +27,10 @@ export const routes = {
   category: (slug: string) => `/kategori/${slug}`,
   categoryCanonical: (slug: string) => `${BASE_URL}/kategori/${slug}`,
 
+  // Kategorinin 2. ve sonraki sayfaları (1. sayfa kategorinin kendi adresi)
+  categoryPage: (slug: string, page: number) => page <= 1 ? `/kategori/${slug}` : `/kategori/${slug}/sayfa/${page}`,
+  categoryPageCanonical: (slug: string, page: number) => `${BASE_URL}${routes.categoryPage(slug, page)}`,
+
   // Marka (Programmatic)
   brand: (slug: string) => `/marka/${slug}`,
   brandCanonical: (slug: string) => `${BASE_URL}/marka/${slug}`,

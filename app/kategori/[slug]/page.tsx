@@ -2,13 +2,13 @@ import { notFound } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { routes } from '@/lib/routes';
 import { brandSlug } from '@/lib/brands';
-import { ListingHeader, ChipLinks, ProductGrid } from '@/app/components/Listing';
+import { ListingHeader, ChipLinks, ProductGrid, Pagination } from '@/app/components/Listing';
 import ListingFaq from '@/app/components/ListingFaq';
 import { usableStats, summaryText, faqItems, type ListingStats } from '@/lib/listing-insights';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
-import { withTimeoutRetry } from '@/lib/db-retry';
+import { getCategory, getCategoryPageCount, getCategoryProducts } from '@/lib/category-listing';
 
 export const revalidate = 3600; // ISR (1 saat)
 export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
@@ -28,37 +28,16 @@ export async function generateStaticParams() {
 // notFound() metadata içinde çağrılır: kök loading.tsx yüzünden sayfa gövdesi akışa 200 ile
 // başladığında atılan notFound() status'u değiştiremiyor (soft 404). Metadata akıştan önce çözülür.
 const getCategoryPageData = cache(async (slug: string) => {
-  const { data: category, error: catError } = await supabase
-    .from('categories')
-    .select('id, name, slug, parent_id')
-    .eq('slug', slug)
-    .maybeSingle();
-  // Veritabanı hatası 404 değildir: fırlatılır ki ISR önceki sağlam sayfayı göstermeye devam etsin.
-  if (catError) throw new Error(`[kategori] Kategori okunamadı (${slug}): ${catError.message}`);
+  const category = await getCategory(slug);
   if (!category) return null;
 
-  const { data: products, error } = await withTimeoutRetry(() => supabase
-    .from('products')
-    .select(`
-      id, title, slug, image_url, rating, reviews_count,
-      brands (name),
-      product_prices (price, last_updated_at, updated_at, vendors(name))
-    `)
-    .eq('category_id', category.id)
-    .is('canonical_id', null) // kopya (birleştirilmiş) ürünler listelenmez
-    .neq('product_prices.product_url', '') // Mağaza linki olmayan fiyat gösterilmez (uydurma veri; bkz. 20261202030000_archive_mock_prices.sql)
-    .order('store_count', { ascending: false }) // önce çok mağazada güncel fiyatı olanlar
-    .order('best_price', { ascending: true, nullsFirst: false })
-    .order('created_at', { ascending: false })
-    .limit(40));
-
-  if (error) throw new Error(`[kategori] Ürünler okunamadı (${slug}): ${error.message}`);
+  const [products, totalPages] = await Promise.all([getCategoryProducts(category, 1), getCategoryPageCount(category)]);
 
   // Eğer kategoride hiç ürün yoksa boş sayfa oluşturma (Thin Content Koruması)
-  if (!products || products.length === 0) return null;
+  if (products.length === 0) return null;
   // Gece hesaplanan özet (listing_stats). Okunamazsa sayfa eski açıklamayla açılır.
   const { data: stats } = await supabase.from('listing_stats').select('*').eq('kind', 'category').eq('ref_id', category.id).maybeSingle();
-  return { category, products, stats: usableStats(stats as ListingStats) ? (stats as ListingStats) : null };
+  return { category, products, totalPages, stats: usableStats(stats as ListingStats) ? (stats as ListingStats) : null };
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -93,7 +72,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CategoryPage({ params }: Props) {
   const pageData = await getCategoryPageData(params.slug);
   if (!pageData) notFound();
-  const { category, products, stats } = pageData;
+  const { category, products, totalPages, stats } = pageData;
   const summary = stats ? summaryText(category.name, stats) : routes.seoContent.getCategoryDescription(category.name);
   const faqs = stats ? faqItems(category.name, stats) : [];
 
@@ -158,6 +137,7 @@ export default async function CategoryPage({ params }: Props) {
         <div className="container mx-auto px-4 py-5 space-y-5">
           <ChipLinks label="Markalar:" links={brandSlugs.map((bs, idx) => ({ name: String(brands[idx]), href: routes.categoryBrand(category.slug, bs as string) }))} />
           <ProductGrid products={products} />
+          <Pagination page={1} totalPages={totalPages} href={(p) => routes.categoryPage(category.slug, p)} jump />
           <div className="flex flex-wrap justify-center gap-2">
             <Link href={`/urunler?cat=${category.slug}`} className="inline-flex h-11 px-6 items-center rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:border-primary hover:text-primary transition-colors">
               Tüm {category.name} ürünlerini filtrele ve sırala

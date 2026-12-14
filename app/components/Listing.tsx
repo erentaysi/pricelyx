@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import ProductCard, { type CardBadge } from './ProductCard';
+import { jumpPages } from '@/lib/pagination';
 
 /** Liste sayfalarının ortak parçaları: üst başlık, bağlantı çipleri, ürün ızgarası, sayfalama. */
 
@@ -53,22 +54,34 @@ export function ProductGrid({ products, wide = true, badges }: { products: any[]
   );
 }
 
-export function Pagination({ page, totalPages, href }: { page: number; totalPages: number; href: (p: number) => string }) {
+// prefetch kapalı: görünen her sayfa linki için arka planda yeni sayfa üretilmesin (veritabanı yükü).
+// jump: altta "Sayfaya git" satırı (Google'ın derindeki sayfalara az tıkla ulaşması için).
+export function Pagination({ page, totalPages, href, jump = false }: { page: number; totalPages: number; href: (p: number) => string; jump?: boolean }) {
   if (totalPages <= 1) return null;
   const btn = 'h-10 min-w-10 px-3 inline-flex items-center justify-center rounded-lg border text-sm font-semibold transition-colors';
   const pages = Array.from(new Set([1, page - 1, page, page + 1, totalPages])).filter((p) => p >= 1 && p <= totalPages).sort((a, b) => a - b);
   return (
-    <nav aria-label="Sayfalar" className="mt-8 flex items-center justify-center gap-1.5 flex-wrap">
-      {page > 1 && <Link href={href(page - 1)} className={`${btn} border-slate-300 bg-white text-slate-700 hover:border-primary`} rel="prev">Önceki</Link>}
+    <nav aria-label="Sayfalar" className="mt-8">
+      <div className="flex items-center justify-center gap-1.5 flex-wrap">
+      {page > 1 && <Link href={href(page - 1)} className={`${btn} border-slate-300 bg-white text-slate-700 hover:border-primary`} rel="prev" prefetch={false}>Önceki</Link>}
       {pages.map((p, i) => (
         <span key={p} className="inline-flex items-center gap-1.5">
           {i > 0 && p - pages[i - 1] > 1 && <span className="text-slate-400">…</span>}
           {p === page
             ? <span aria-current="page" className={`${btn} border-primary bg-primary text-white`}>{p}</span>
-            : <Link href={href(p)} className={`${btn} border-slate-300 bg-white text-slate-700 hover:border-primary`}>{p}</Link>}
+            : <Link href={href(p)} className={`${btn} border-slate-300 bg-white text-slate-700 hover:border-primary`} prefetch={false}>{p}</Link>}
         </span>
       ))}
-      {page < totalPages && <Link href={href(page + 1)} className={`${btn} border-slate-300 bg-white text-slate-700 hover:border-primary`} rel="next">Sonraki</Link>}
+      {page < totalPages && <Link href={href(page + 1)} className={`${btn} border-slate-300 bg-white text-slate-700 hover:border-primary`} rel="next" prefetch={false}>Sonraki</Link>}
+      </div>
+      {jump && totalPages > 4 && (
+        <div className="mt-4 flex items-center justify-center flex-wrap gap-x-1 text-[13px] text-slate-500">
+          <span className="mr-1">Sayfaya git:</span>
+          {jumpPages(page, totalPages).filter((p) => p !== page).map((p) => (
+            <Link key={p} href={href(p)} prefetch={false} aria-label={`Sayfa ${p}`} className="min-w-8 h-8 px-1.5 inline-flex items-center justify-center hover:text-primary hover:underline">{p}</Link>
+          ))}
+        </div>
+      )}
     </nav>
   );
 }
