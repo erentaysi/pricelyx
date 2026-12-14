@@ -18,6 +18,29 @@ export function reportWeeks(now: number): { last: Week; prev: Week } {
   return { last: week(sunday), prev: week(sunday - 7 * DAY) };
 }
 
+/** Son 28 günde Google'da görünen ürün sayfaları: slug → gösterim (yalnız Search Console okunur). */
+export async function searchedProductSlugs(env: Omit<ReportEnv, 'gaProperty'>, now = Date.now(), fetchImpl: Fetch = fetch): Promise<Map<string, number>> {
+  const post = async (url: string, init: any) => {
+    const res = await fetchImpl(url, { cache: 'no-store', signal: AbortSignal.timeout(15_000), method: 'POST', ...init });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(`Search Console ${res.status}`);
+    return json;
+  };
+  const { access_token } = await post('https://oauth2.googleapis.com/token', {
+    body: new URLSearchParams({ client_id: env.clientId, client_secret: env.clientSecret, refresh_token: env.refreshToken, grant_type: 'refresh_token' }),
+  });
+  const { rows = [] } = await post(`https://www.googleapis.com/webmasters/v3/sites/${encodeURIComponent(SITE)}/searchAnalytics/query`, {
+    headers: { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ startDate: iso(now - 30 * DAY), endDate: iso(now - 2 * DAY), dimensions: ['page'], rowLimit: 25000 }),
+  });
+  const out = new Map<string, number>();
+  for (const r of rows) {
+    const slug = /\/urunler\/([^/?#]+)/.exec(r.keys[0])?.[1];
+    if (slug) out.set(slug, (out.get(slug) || 0) + r.impressions);
+  }
+  return out;
+}
+
 const n = (v: number) => Math.round(v).toLocaleString('tr-TR');
 const dec = (v: number) => v.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 function change(cur: number, prev: number) {

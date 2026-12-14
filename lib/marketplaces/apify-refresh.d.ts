@@ -13,6 +13,13 @@ export function selectTargets(
   rows: Array<{ product_id: string; vendor_id: number; product_url: string; last_updated_at: string | null }>,
   maxPerVendor?: number
 ): Record<number, string[]>;
+export function selectWanted(
+  rows: Array<{ product_id: string; vendor_id: number; product_url: string; last_updated_at: string | null; slug?: string | null; category_id?: number | null }>,
+  impressions: Map<string, number>,
+  categoryIds: Set<number>,
+  selected: Record<number, string[]>,
+  options?: { budgetUsd?: number; now?: number }
+): Record<number, string[]>;
 export function estimateCostUsd(targets: Record<number, string[]>): number;
 export function fitsBudget(currentUsd: number, maxUsd: number, estimateUsd: number): boolean;
 export function webhookSecret(cronSecret: string | undefined | null): string | null;
