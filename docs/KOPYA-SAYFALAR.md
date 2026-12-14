@@ -1,6 +1,6 @@
 # Aynı telefon ve tabletin ayrı sayfaları
 
-14 Aralık 2026. Hepsi Troy: aynı mağaza linki iki ayrı sayfaya yazılmış. Hiçbiri henüz birleştirilmedi.
+14 Aralık 2026. Hepsi Troy: aynı mağaza linki iki ayrı sayfaya yazılmıştı. **Aynı gece birleştirildi**; ikinci sayfalar asıl sayfaya yönleniyor.
 
 42 model, 9 tanesinde ikinci sayfadaki fiyat farklı (eski).
 
