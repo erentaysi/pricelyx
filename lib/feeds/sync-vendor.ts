@@ -12,6 +12,8 @@ import {
 } from '@/lib/feeds/feed-formats';
 import { parseSitemap, productFromHtml, titleFromUrl } from '@/lib/feeds/jsonld';
 import { casperTitle } from '@/lib/feeds/casper-title';
+import { sharkNinjaTitle } from '@/lib/feeds/sharkninja-title';
+import { samsungTitle } from '@/lib/feeds/samsung-title';
 import { troyBrand } from '@/lib/feeds/troy-brand';
 import { parseRobots, isAllowed, type Robots } from '@/lib/feeds/robots';
 
@@ -221,7 +223,7 @@ async function sitemapProduct(item: FeedItem, delayMs: number): Promise<FeedItem
     const html = await fetchSecureText(item.url);
     await sleep(Math.max(0, delayMs - (Date.now() - t0))); // yavaş cevapta ek bekleme yok
     const product = productFromHtml(html, item.url);
-    if (product?.title) product.title = casperTitle(product.title, item.url);
+    if (product?.title) product.title = [casperTitle, sharkNinjaTitle, samsungTitle].reduce((t, fix) => fix(t, item.url), product.title);
     if (product) product.brand = troyBrand(product.brand, product.title, item.url);
     return product;
   } catch (e: any) {
