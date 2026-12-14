@@ -306,16 +306,22 @@ type KnownRow = PriceRow & { product_id: string };
 // Okunamazsa hata verir: eksik listeyle devam etmek bütün ürünleri baştan aratıp zorlanan veritabanını çökertiyordu (2026-12-12).
 async function knownUrls(supabase: SupabaseClient, vendorId: number): Promise<Map<string, KnownRow>> {
   const map = new Map<string, KnownRow>();
-  for (let from = 0; ; from += 1000) {
+  // Sıra belirtilmezse sayfalar arasında güncellenen satırlar atlanabiliyor; atlanan link "yeni ürün" sanılıp ikinci sayfa
+  // açıyordu (14 Aralık 2026: yalnız Troy'da 747 link). Son okunan ürün no'sundan devam edilir.
+  let last = '00000000-0000-0000-0000-000000000000';
+  for (;;) {
     const { data, error } = await supabase
       .from('product_prices')
       .select('product_id, price, original_price, product_url, in_stock, affiliate_url, shipping_info, updated_at')
       .eq('vendor_id', vendorId)
-      .range(from, from + 999);
+      .gt('product_id', last)
+      .order('product_id')
+      .limit(1000);
     if (error) throw new DbBusyError(`bilinen linkler okunamadı (${error.message})`);
     if (!data || data.length === 0) break;
     for (const r of data) if (r.product_url) map.set(r.product_url, r);
     if (data.length < 1000) break;
+    last = data[data.length - 1].product_id;
   }
   return map;
 }

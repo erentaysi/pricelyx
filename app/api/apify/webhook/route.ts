@@ -91,6 +91,7 @@ export async function GET(request: Request) {
       .select('product_id, product_url')
       .eq('vendor_id', vendorId)
       .neq('product_url', '')
+      .order('id')
       .range(from, from + 999);
     if (!data?.length) break;
     for (const r of data) byKey.set(urlKey(r.product_url), r);
