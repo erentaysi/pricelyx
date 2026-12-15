@@ -38,8 +38,11 @@ const sb = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 // Servisteki mağaza adı -> vendors.id. Listede olmayan (Evkur vb.) ve Amazon atlanır.
-const STORES = { 'MediaMarkt - TR': 5, 'Vatan - TR': 6, 'Teknosa - TR': 8, 'Hepsiburada - TR': 3, 'Trendyol - TR': 2 };
-const STORE_HOSTS = { 5: 'mediamarkt.com.tr', 6: 'vatanbilgisayar.com', 8: 'teknosa.com', 3: 'hepsiburada.com', 2: 'trendyol.com' };
+// Hepsiburada YOK: servisin Hepsiburada fiyatı canlı sayfadan %25-45 düşük çıktı (15 Aralık 2026, 3 örneğin 3'ü:
+// XB7151/07 7.719 / gerçek 12.250, XB7150/07 7.169 / 9.499, HX6859/29 2.399 / 4.459) ve Telegram'a sahte indirim düştü.
+// MediaMarkt, Teknosa, Trendyol ve Vatan örnekleri canlıyla aynı ya da çok yakın.
+const STORES = { 'MediaMarkt - TR': 5, 'Vatan - TR': 6, 'Teknosa - TR': 8, 'Trendyol - TR': 2 };
+const STORE_HOSTS = { 5: 'mediamarkt.com.tr', 6: 'vatanbilgisayar.com', 8: 'teknosa.com', 2: 'trendyol.com' };
 const CODE_RE = /\b([A-Z]{2,3}\d{3,5}[A-Z]?)\/(\d{2})\b/;
 // Servisin fiyatı yalnız o kodlu ürünün kendisidir: set, hediyeli paket, yedek parça ve "uyumlu" aksesuar
 // kartlarına yazılmaz (ör. "FC9323/07 Hepa Filtre Seti" kartına süpürge fiyatı, "FC9332/07 + DST7022" setine
