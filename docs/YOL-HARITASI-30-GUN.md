@@ -24,6 +24,15 @@ Bizde Hepsiburada + Trendyol + 40 küçük mağaza var. **Fark 15 yıl değil, 6
 Strateji: Akakçe'yi her yerde yakalamaya çalışmıyoruz. **Elektronikte en çok aranan 2.000 üründe** onların
 sayfası kadar dolu sayfa yapıyoruz. Google trafiği zaten bu ürünlerden geliyor.
 
+## Öncelikli mağazalar (sahibinin kararı, 15 Aralık)
+
+14 Ocak 2027'ye kadar bu plana göre ilerlenir. Mağaza tarafında öncelik sırası:
+
+1. **Eksik büyükler:** n11, Pazarama, idefix, PttAVM, MediaMarkt, Vatan, Teknosa
+2. **Var olan büyükleri derinleştirme:** Amazon TR, Hepsiburada, Trendyol (daha çok ürün, daha sık tazeleme, pazaryeri satıcıları)
+
+Başvuru metni: `docs/buyuk-magaza-basvuru.md` (tek metin, yalnız mağaza adı değişir).
+
 ## Hedefler
 
 | | 14 Ocak 2027 (30 gün) | 15 Mart 2027 (90 gün) |
