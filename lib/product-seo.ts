@@ -10,10 +10,14 @@ const SITE_SUFFIX = ' | Piinti'; // layout.tsx title.template ile eklenir
  * Mağaza markayı iki kez yazmışsa ("PUMA PUMA Club II") bir kez kalır. "Joseph Joseph" gibi iki kelimelik
  * marka adı bozulmaz: yalnız marka + boşluk + marka ile başlayan ad düzeltilir.
  */
+// Türkçe küçük harf "HUAWEI"yi "huaweı" yapar, "Huawei" ise "huawei" olur: ı ve i aynı sayılır.
+// (15 Aralık 2026'ya kadar bu yüzden ~945 üründe "HUAWEI Huawei…" gibi marka iki kez yazılıyordu.)
+const fold = (s: string) => s.toLocaleLowerCase('tr').replace(/ı/g, 'i');
+
 export function nameWithBrand(title: string, brand?: string | null): string {
   if (!brand) return title;
-  const lower = title.toLocaleLowerCase('tr');
-  const b = brand.toLocaleLowerCase('tr');
+  const lower = fold(title);
+  const b = fold(brand);
   if (lower.startsWith(`${b} ${b} `)) return title.slice(b.length + 1);
   return lower.includes(b) ? title : `${brand} ${title}`;
 }
