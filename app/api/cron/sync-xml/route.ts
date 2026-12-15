@@ -210,9 +210,14 @@ async function syncOne(vendorId: number) {
     .from('vendors')
     .update({
       sync_offset: result.nextOffset,
-      ...(result.status === 'success' || result.status === 'partial_error' ? { last_synced_at: new Date().toISOString() } : {}),
+      // Mağaza okunabildi: "engellendi" işareti kalkar, eski fiyatları yeniden sayılır (lib/price-utils.ts BLOCKED_VENDOR_MAX_AGE_DAYS).
+      ...(result.status === 'success' || result.status === 'partial_error' ? { last_synced_at: new Date().toISOString(), blocked_since: null } : {}),
     })
     .eq('id', vendor.id);
+  // Mağaza bizi engelliyor (403/429): ilk engel tarihi yazılır; 7 günden eski fiyatları "en ucuz" hesabına girmez.
+  if (result.status === 'error' && /\b(403|429)\b|forbidden|access denied/i.test(String(result.error || ''))) {
+    await supabase.from('vendors').update({ blocked_since: new Date().toISOString() }).eq('id', vendor.id).is('blocked_since', null);
+  }
 
   if (result.status === 'error') {
     await notifyDiscord(

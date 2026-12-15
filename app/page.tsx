@@ -15,7 +15,7 @@ export const metadata = { alternates: { canonical: routes.homeCanonical(), langu
 // Kart için gereken alanlar. Linksiz fiyat gösterilmez (uydurma veri; bkz. 20261202030000_archive_mock_prices.sql).
 const CARD_FIELDS = `id, title, slug, image_url, category_id, store_count,
   brands (name),
-  product_prices!inner (price, original_price, vendor_id, last_updated_at, updated_at, vendors(id, name))`;
+  product_prices!inner (price, original_price, vendor_id, last_updated_at, updated_at, vendors(id, name, blocked_since))`;
 
 // Anasayfadaki kategori sıraları: birden çok mağazada fiyatı en çok olan kategoriler (9 Aralık 2026 sayımı).
 const HOME_ROWS = [

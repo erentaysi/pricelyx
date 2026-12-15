@@ -86,7 +86,7 @@ const getProductPageData = cache(async (slug: string) => {
       .from('product_prices')
       .select(`
         price, original_price, shipping_info, product_url, affiliate_url, product_id, in_stock, vendor_id, last_updated_at, updated_at,
-        vendors (id, name, logo, color)
+        vendors (id, name, logo, color, blocked_since)
       `)
       .in('product_id', familyIds)
       // Mağaza linki olmayan fiyat doğrulanamaz ve satın alınamaz: gösterilmez, en ucuz/teklif hesabına girmez.
@@ -619,7 +619,7 @@ async function VariantPicker({ product }: { product: any }) {
 
 const CARD_FIELDS = `id, title, slug, image_url, category_id, store_count,
   brands (name),
-  product_prices!inner (price, original_price, vendor_id, last_updated_at, updated_at, vendors(id, name))`;
+  product_prices!inner (price, original_price, vendor_id, last_updated_at, updated_at, vendors(id, name, blocked_since))`;
 
 /** Aynı kategoride, birden çok mağazada fiyatı olan ürünler: kartlı sıra. Aksesuarlar ana ürünün yanında gösterilmez. */
 async function SimilarProducts({ categoryId, currentProductId, currentTitle, categoryName, categorySlug }: { categoryId: number | null; currentProductId: string; currentTitle: string; categoryName?: string; categorySlug?: string | null }) {

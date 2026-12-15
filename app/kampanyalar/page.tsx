@@ -34,7 +34,7 @@ export default async function Kampanyalar() {
     .select(`
       id, title, slug, image_url, store_count,
       brands (name),
-      product_prices!inner (price, original_price, vendor_id, last_updated_at, updated_at, vendors(id, name))
+      product_prices!inner (price, original_price, vendor_id, last_updated_at, updated_at, vendors(id, name, blocked_since))
     `)
     .is('canonical_id', null) // kopya (birleştirilmiş) ürünler listelenmez
     .neq('product_prices.product_url', '') // Mağaza linki olmayan fiyat gösterilmez (uydurma veri; bkz. 20261202030000_archive_mock_prices.sql)
@@ -84,7 +84,7 @@ export default async function Kampanyalar() {
   let dropProducts: any[] = [];
   if (dropBySlug.size) {
     const { data } = await supabase.from('products').select(`id, title, slug, image_url, category_id, store_count,
-      brands (name), product_prices!inner (price, original_price, vendor_id, last_updated_at, updated_at, vendors(id, name))`)
+      brands (name), product_prices!inner (price, original_price, vendor_id, last_updated_at, updated_at, vendors(id, name, blocked_since))`)
       .in('slug', Array.from(dropBySlug.keys())).is('canonical_id', null).neq('product_prices.product_url', '');
     const map = new Map((data || []).map((p: any) => [p.slug, p]));
     dropProducts = Array.from(dropBySlug.keys()).map((s) => map.get(s)).filter(Boolean).slice(0, 10);

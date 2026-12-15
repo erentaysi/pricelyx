@@ -55,7 +55,7 @@ export async function getCategoryProducts(category: ListingCategory, page: numbe
     .select(`
       id, title, slug, image_url, rating, reviews_count,
       brands (name),
-      product_prices (price, last_updated_at, updated_at, vendors(name))
+      product_prices (price, last_updated_at, updated_at, vendors(name, blocked_since))
     `)
     .in('id', ids)
     .neq('product_prices.product_url', '')); // Mağaza linki olmayan fiyat gösterilmez (uydurma veri; bkz. 20261202030000_archive_mock_prices.sql)

@@ -46,8 +46,13 @@ export function isPriceStale(
   const diffDays = diffMs / (1000 * 60 * 60 * 24);
   // Amazon Gelir Ortaklığı kuralı: Amazon fiyatı en fazla 24 saatlik olabilir.
   if (isAmazonPrice(p)) return diffDays >= Math.min(thresholdDays, AMAZON_PRICE_MAX_AGE_DAYS);
+  // Mağaza bizi engelliyor (vendors.blocked_since): fiyatı yenilenemiyor, 7 günden eskisi gösterilmez.
+  if (p?.vendors?.blocked_since) return diffDays >= Math.min(thresholdDays, BLOCKED_VENDOR_MAX_AGE_DAYS);
   return diffDays >= thresholdDays;
 }
+
+/** Engellendiğimiz mağazanın fiyatı en fazla bu kadar günlük olabilir (SQL: refresh_product_offer ile aynı). */
+export const BLOCKED_VENDOR_MAX_AGE_DAYS = 7;
 
 export const AMAZON_PRICE_MAX_AGE_DAYS = 1;
 

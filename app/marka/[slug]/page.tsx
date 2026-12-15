@@ -35,7 +35,7 @@ const getBrandPageData = cache(async (slug: string) => {
       id, title, slug, image_url, rating, reviews_count,
       brands (name),
       categories (name, slug),
-      product_prices (price, last_updated_at, updated_at, vendors(name))
+      product_prices (price, last_updated_at, updated_at, vendors(name, blocked_since))
     `)
     .eq('brand_id', brand.id)
     .is('canonical_id', null) // kopya (birleştirilmiş) ürünler listelenmez

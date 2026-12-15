@@ -38,7 +38,7 @@ export default async function MagazaPage({ params }: { params: { slug: string } 
     id, title, slug, image_url, category_id, store_count,
     brands (name),
     here:product_prices!inner (vendor_id),
-    product_prices (price, vendor_id, product_url, last_updated_at, updated_at, vendors(id, name))
+    product_prices (price, vendor_id, product_url, last_updated_at, updated_at, vendors(id, name, blocked_since))
   `)
     .eq("here.vendor_id", vendor.id)
     .neq("here.product_url", "")

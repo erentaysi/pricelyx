@@ -33,7 +33,7 @@ const getCategoryBrandPageData = cache(async (catSlug: string, brandSlugParam: s
       id, title, slug, image_url, rating, reviews_count,
       brands (name),
       categories (name, slug),
-      product_prices (price, last_updated_at, updated_at, vendors(name))
+      product_prices (price, last_updated_at, updated_at, vendors(name, blocked_since))
     `)
     .eq('category_id', category.id)
     .eq('brand_id', brand.id)
