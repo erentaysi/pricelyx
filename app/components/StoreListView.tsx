@@ -20,12 +20,13 @@ function trPrice(price: number) {
 export default function StoreListView({ productId, productTitle, prices }: StoreListViewProps) {
   // Sadece taze ve geçerli fiyatlı mağazalar
   const activePrices = prices.filter((p: any) => !p.isStale && p.price > 0);
-  const activeStoreCount = activePrices.length;
+  // Mağaza sayısı: birleştirilmiş kartlarda aynı mağazanın iki ilanı olabilir (renk, satıcı), bir mağaza sayılır.
+  const activeStoreCount = new Set(activePrices.map((p: any) => p.vendor_id ?? p.vendors?.name ?? p.product_url)).size;
   // "En ucuz" vurgusu sadece taze satırlar arasından seçilsin
   const lowestFreshPrice = activePrices.length > 0 ? Math.min(...activePrices.map((p: any) => p.price)) : null;
   const highestFreshPrice = activePrices.length > 0 ? Math.max(...activePrices.map((p: any) => p.price)) : null;
   // En pahalı en ucuzun 2 katından fazlaysa, mağazalar farklı paket/model satıyor olabilir: kullanıcı uyarılır.
-  const bigSpread = activeStoreCount > 1 && lowestFreshPrice !== null && highestFreshPrice !== null && highestFreshPrice >= lowestFreshPrice * 2;
+  const bigSpread = activePrices.length > 1 && lowestFreshPrice !== null && highestFreshPrice !== null && highestFreshPrice >= lowestFreshPrice * 2;
 
   return (
     <section id="fiyatlar" aria-labelledby="fiyatlar-baslik" className="bg-white border border-slate-200 rounded-xl overflow-hidden scroll-mt-28">
