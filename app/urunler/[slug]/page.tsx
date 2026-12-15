@@ -576,13 +576,17 @@ async function VariantPicker({ product }: { product: any }) {
   if (product.brand_id == null || product.category_id == null) return null;
   const me = variantOf(product.title);
   const words = searchWords(me.key);
-  if (!me.label || words.length < 2) return null;
-  let query = supabase.from('products').select('id, slug, title, best_price, store_count')
+  if (!me.label || (words.length < 2 && !me.code)) return null;
+  const base = () => supabase.from('products').select('id, slug, title, best_price, store_count')
     .eq('brand_id', product.brand_id).eq('category_id', product.category_id)
     .is('canonical_id', null).not('best_price', 'is', null).not('slug', 'is', null);
-  query = applySearchTokens(query, words);
-  const { data, error } = await query.limit(40);
-  if (error || !data?.length) return null;
+  // Adı aynı olanlar + (başka mağazaların farklı yazdığı) aynı model kodlu olanlar.
+  const [byName, byCode] = await Promise.all([
+    words.length >= 2 ? applySearchTokens(base(), words).limit(40) : Promise.resolve({ data: [], error: null }),
+    me.code ? applySearchTokens(base(), [me.code]).limit(40) : Promise.resolve({ data: [], error: null }),
+  ]);
+  const data = [...(byName.data || []), ...(byCode.data || [])];
+  if (!data.length) return null;
   const options = buildVariantOptions(
     { id: product.id, slug: product.slug, title: product.title, best_price: product.best_price, store_count: product.store_count },
     data,
