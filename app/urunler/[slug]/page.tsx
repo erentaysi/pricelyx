@@ -126,7 +126,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const lowest = fresh.length ? Math.min(...fresh.map((p: any) => Number(p.price))) : 0;
 
   return generateSeoMetadata({
-    title: productTitle(name),
+    title: productTitle(name, lowest),
     description: productDescription(name, storeNames, lowest),
     path: routes.product(params.slug), // generateSeoMetadata SITE_URL ekler: tam URL verilirse çift domain oluşur
     imageUrl: product.image_url?.replace('http://', 'https://'),
