@@ -83,7 +83,9 @@ export default async function CategoryPage({ params }: Props) {
     .eq('parent_id', category.parent_id || category.id)
     .neq('id', category.id)
     .limit(1, { foreignTable: 'products' })
-    .limit(5);
+    .order('name')
+    // Tüm kardeşler: 5 ile sınırlıyken Elektronik'in 15 alt kategorisinden bazılarına hiç link gitmiyordu (15 Aralık 2026).
+    .limit(30);
 
   // Extract Brands for Internal Linking
   const brands = Array.from(new Set(products.map(p => {

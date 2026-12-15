@@ -45,4 +45,7 @@ export const ALL_CATEGORIES: { name: string; slug: string }[] = [
   { name: 'Müzik & Enstrüman', slug: 'muzik-enstruman' },
   { name: 'Outdoor & Kamp', slug: 'outdoor-kamp' },
   { name: 'Isıtma & Soğutma', slug: 'isitma-sogutma' },
+  // 15 Aralık 2026: Fotoğraf & Kamera 1.057 fiyatlı ürüne çıktı ama sitenin hiçbir yerinden link almıyordu.
+  { name: 'Fotoğraf & Kamera', slug: 'fotograf-kamera' },
+  { name: 'Oto Aksesuar & Lastik', slug: 'oto-aksesuar-lastik' },
 ];
