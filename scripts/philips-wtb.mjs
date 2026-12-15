@@ -4,7 +4,11 @@
 // linki (sorgu parametreleri atılmış) kaydedilir. Amazon fiyatı yazılmaz (ortaklık kuralı); yalnız Amazon
 // ürün kodu raporlanır. Fiyatlar lib/matching/price-writer.js üzerinden yazılır.
 //
-// Kullanım: node scripts/philips-wtb.mjs [--write] [--limit=20] [--unpriced] [--code=EP5441/50]
+// Çözülen mağaza linkleri önbellek dosyasında tutulur (Philips linki -> mağaza linki): her gün yeniden açılıp
+// Philips'in sayacına sahte tıklama yazılmaz. GitHub işinde dosya actions/cache ile günden güne taşınır.
+//
+// Kullanım: node scripts/philips-wtb.mjs [--write] [--limit=20] [--unpriced] [--code=EP5441/50] [--amazon]
+//           [--cache=.cache/philips-wtb-links.json]
 import { createClient } from '@supabase/supabase-js';
 import { createRequire } from 'module';
 import fs from 'fs';
@@ -15,6 +19,10 @@ const { upsertPriceAndHistory } = require('../lib/matching/price-writer.js');
 const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v ?? true]; }));
 const WRITE = !!args.write;
 const LIMIT = Number(args.limit || 20);
+const CACHE_FILE = args.cache || '.cache/philips-wtb-links.json';
+let linkCache = {};
+try { linkCache = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8')); } catch {}
+let resolvedNow = 0;
 
 function loadEnv() {
   if (process.env.SUPABASE_SERVICE_ROLE_KEY) return process.env;
@@ -51,8 +59,13 @@ function cleanStoreUrl(u) {
 }
 
 async function resolveBuyUrl(buyURL) {
+  if (linkCache[buyURL]) return linkCache[buyURL];
   const r = await fetch(buyURL, { redirect: 'manual', headers: { 'user-agent': UA } });
-  return r.headers.get('location');
+  const loc = r.headers.get('location');
+  resolvedNow++;
+  await sleep(300);
+  if (loc) linkCache[buyURL] = loc;
+  return loc;
 }
 
 async function wtb(code) {
@@ -99,7 +112,6 @@ for (const p of products) {
   for (const o of usable) {
     const vendorId = STORES[o.name];
     const loc = await resolveBuyUrl(o.buyURL).catch(() => null);
-    await sleep(300);
     const url = loc && cleanStoreUrl(loc);
     if (!url || !url.includes(STORE_HOSTS[vendorId])) { console.log(`  ${o.name}: link açılmadı (${loc})`); stats.skipped++; continue; }
     stats.stores++;
@@ -111,10 +123,13 @@ for (const p of products) {
     }
     console.log(`  ${o.name.padEnd(16)} ${String(o.price).padStart(8)} TL  ${url}  ${res}`);
   }
-  if (amazon?.inStock) {
+  if (args.amazon && amazon?.inStock) {
     const loc = await resolveBuyUrl(amazon.buyURL).catch(() => null);
     const asin = loc?.match(/\/dp\/([A-Z0-9]{10})/)?.[1];
     if (asin) console.log(`  Amazon kodu: ${asin} (fiyat yazılmaz)`);
   }
 }
-console.log('\nÖzet:', stats);
+fs.mkdirSync(CACHE_FILE.replace(/[\\/][^\\/]*$/, '') || '.', { recursive: true });
+fs.writeFileSync(CACHE_FILE, JSON.stringify(linkCache));
+console.log('\nÖzet:', { ...stats, yeniAcilanLink: resolvedNow, onbellekteLink: Object.keys(linkCache).length });
+if (WRITE && products.length >= 20 && stats.stores === 0) { console.error('Hiç mağaza fiyatı okunamadı: servis değişmiş olabilir.'); process.exit(1); }

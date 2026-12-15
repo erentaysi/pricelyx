@@ -1,0 +1,48 @@
+name: Philips Mağaza Fiyatları
+
+# Philips kartlarına MediaMarkt, Teknosa, Vatan, Hepsiburada ve Trendyol fiyatları, Philips'in "nereden alınır"
+# servisinden (scripts/philips-wtb.mjs, 15 Aralık 2026). Bir tur ~20 dakika sürüyor: Vercel'in 60 saniyesine sığmaz.
+# Çözülen mağaza linkleri önbellekte günden güne taşınır; böylece Philips'in tıklama sayacına her gün yeniden yazılmaz.
+on:
+  schedule:
+    - cron: '40 5 * * *' # 08:40 TR
+  workflow_dispatch:
+
+concurrency:
+  group: philips-wtb
+  cancel-in-progress: false
+
+jobs:
+  philips:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Restore saved store links
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/philips-wtb-links.json
+          key: philips-wtb-${{ github.run_id }}
+          restore-keys: philips-wtb-
+
+      - name: Read Philips store prices and write them
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/philips-wtb.mjs --write --limit=2000
+
+      - name: Save store links
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/philips-wtb-links.json
+          key: philips-wtb-${{ github.run_id }}
