@@ -1,0 +1,120 @@
+// Philips "nereden alınır" servisinden mağaza fiyatları (15 Aralık 2026).
+// philips.com.tr/api/wtb/... ürün koduna (EP5441/50) satıcı mağazaları, fiyatı ve stok durumunu verir.
+// Mağaza linki Philips'in tıklama sayacından (click.channelsight.com) geçer: bir kez açılıp mağazanın kendi
+// linki (sorgu parametreleri atılmış) kaydedilir. Amazon fiyatı yazılmaz (ortaklık kuralı); yalnız Amazon
+// ürün kodu raporlanır. Fiyatlar lib/matching/price-writer.js üzerinden yazılır.
+//
+// Kullanım: node scripts/philips-wtb.mjs [--write] [--limit=20] [--unpriced] [--code=EP5441/50]
+import { createClient } from '@supabase/supabase-js';
+import { createRequire } from 'module';
+import fs from 'fs';
+
+const require = createRequire(import.meta.url);
+const { upsertPriceAndHistory } = require('../lib/matching/price-writer.js');
+
+const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v ?? true]; }));
+const WRITE = !!args.write;
+const LIMIT = Number(args.limit || 20);
+
+function loadEnv() {
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY) return process.env;
+  const env = {};
+  for (const l of fs.readFileSync('.env.local', 'utf8').split(/\r?\n/)) {
+    const i = l.indexOf('=');
+    if (i > 0 && !l.startsWith('#')) env[l.slice(0, i).trim()] = l.slice(i + 1).trim().replace(/^"|"$/g, '');
+  }
+  return env;
+}
+const env = loadEnv();
+const sb = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+// Servisteki mağaza adı -> vendors.id. Listede olmayan (Evkur vb.) ve Amazon atlanır.
+const STORES = { 'MediaMarkt - TR': 5, 'Vatan - TR': 6, 'Teknosa - TR': 8, 'Hepsiburada - TR': 3, 'Trendyol - TR': 2 };
+const STORE_HOSTS = { 5: 'mediamarkt.com.tr', 6: 'vatanbilgisayar.com', 8: 'teknosa.com', 3: 'hepsiburada.com', 2: 'trendyol.com' };
+const CODE_RE = /\b([A-Z]{2,3}\d{3,5}[A-Z]?)\/(\d{2})\b/;
+// Servisin fiyatı yalnız o kodlu ürünün kendisidir: set, hediyeli paket, yedek parça ve "uyumlu" aksesuar
+// kartlarına yazılmaz (ör. "FC9323/07 Hepa Filtre Seti" kartına süpürge fiyatı, "FC9332/07 + DST7022" setine
+// tek süpürge fiyatı). Başlıkta iki ayrı model kodu varsa da set sayılır.
+// Ürünün kendi tanımındaki sözler ("HEPA filtre", "LED başlık", "erkek bakım seti") eleme sebebi değildir.
+const PART_RE = /\s\+\s|hediye|yedek|aksesuar|uyumlu|fil[i]?tre seti|tamir seti|teleskobik boru|teleskopik boru|torbası \d|süpürge torbası|deterjan|\bped\b|kumanda sap|orijinal filtre|ön filtre/i;
+function isSetOrPart(title) {
+  const codes = new Set((title.match(new RegExp(CODE_RE.source, 'g')) || []).map((c) => c.toUpperCase()));
+  const otherModel = title.replace(CODE_RE, '').match(/\b[A-Z]{2,3}\d{4}\b/);
+  return PART_RE.test(title) || codes.size > 1 || !!otherModel;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Kayıtlı link: sorgu parametreleri (cstrackid, utm, merchantId...) atılır; kalan yol mağazanın ürün sayfasıdır. */
+function cleanStoreUrl(u) {
+  try { const x = new URL(u); x.search = ''; x.hash = ''; return x.toString(); } catch { return null; }
+}
+
+async function resolveBuyUrl(buyURL) {
+  const r = await fetch(buyURL, { redirect: 'manual', headers: { 'user-agent': UA } });
+  return r.headers.get('location');
+}
+
+async function wtb(code) {
+  const ctn = code.replace('/', '_');
+  const r = await fetch(`https://www.philips.com.tr/api/wtb/v1/B2C/tr_TR/online-retailers?product=${ctn}`, { headers: { 'user-agent': UA } });
+  if (!r.ok) return null;
+  const j = await r.json().catch(() => null);
+  const s = j?.wrbresults?.OnlineStoresForProduct?.Stores?.Store;
+  if (!s) return [];
+  return (Array.isArray(s) ? s : [s]).map((x) => ({
+    name: x.name,
+    price: Number(String(x.philipsOnlinePrice || '').replace(/[^\d.]/g, '')),
+    inStock: x.availability === 'YES',
+    buyURL: x.buyURL,
+  }));
+}
+
+async function philipsProducts() {
+  const { data: brands } = await sb.from('brands').select('id,name').ilike('name', 'philips%');
+  const brandIds = (brands || []).map((b) => b.id);
+  let q = sb.from('products').select('id,title,slug,best_price').in('brand_id', brandIds).is('canonical_id', null);
+  if (args.unpriced) q = q.is('best_price', null);
+  if (args.code) q = q.ilike('title', `%${args.code}%`);
+  const out = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await q.order('id').range(from, from + 999);
+    if (error) throw new Error(error.message);
+    out.push(...data);
+    if (data.length < 1000) break;
+  }
+  return out.filter((p) => CODE_RE.test(p.title) && !isSetOrPart(p.title)).map((p) => ({ ...p, code: p.title.match(CODE_RE).slice(1).join('/') }));
+}
+
+const products = (await philipsProducts()).slice(0, LIMIT);
+console.log(`${products.length} Philips ürünü (${WRITE ? 'YAZ' : 'deneme, yazılmaz'})`);
+const stats = { stores: 0, written: 0, skipped: 0, noOffer: 0 };
+for (const p of products) {
+  const offers = await wtb(p.code);
+  await sleep(400);
+  const usable = (offers || []).filter((o) => STORES[o.name] && o.inStock && o.price > 0);
+  const amazon = (offers || []).find((o) => o.name.startsWith('Amazon'));
+  console.log(`\n${p.code}  ${p.title.slice(0, 60)}  (şimdiki en düşük: ${p.best_price ?? 'yok'})`);
+  if (!usable.length) { stats.noOffer++; console.log('  stoklu mağaza yok'); }
+  for (const o of usable) {
+    const vendorId = STORES[o.name];
+    const loc = await resolveBuyUrl(o.buyURL).catch(() => null);
+    await sleep(300);
+    const url = loc && cleanStoreUrl(loc);
+    if (!url || !url.includes(STORE_HOSTS[vendorId])) { console.log(`  ${o.name}: link açılmadı (${loc})`); stats.skipped++; continue; }
+    stats.stores++;
+    let res = '';
+    if (WRITE) {
+      const r = await upsertPriceAndHistory(sb, p.id, vendorId, o.price, url, true);
+      res = r.success ? (r.skipped || (r.unchanged ? 'aynı' : 'yazıldı')) : `HATA ${r.error}`;
+      if (r.success && !r.skipped && !r.unchanged) stats.written++;
+    }
+    console.log(`  ${o.name.padEnd(16)} ${String(o.price).padStart(8)} TL  ${url}  ${res}`);
+  }
+  if (amazon?.inStock) {
+    const loc = await resolveBuyUrl(amazon.buyURL).catch(() => null);
+    const asin = loc?.match(/\/dp\/([A-Z0-9]{10})/)?.[1];
+    if (asin) console.log(`  Amazon kodu: ${asin} (fiyat yazılmaz)`);
+  }
+}
+console.log('\nÖzet:', stats);
