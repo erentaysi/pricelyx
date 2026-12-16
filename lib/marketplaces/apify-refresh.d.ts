@@ -7,6 +7,8 @@ export type MappedItem = {
   originalPrice: number | null;
   inStock: boolean;
   rating: { rating: number; reviews_count: number; rating_source: string } | null;
+  seller: string | null;
+  shipping: string | null;
 };
 export function mapItem(vendorId: number, item: any): MappedItem | null;
 export function selectTargets(

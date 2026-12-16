@@ -122,6 +122,8 @@ export async function GET(request: Request) {
       // Link değişmez (affiliate linki ve geçmiş aynı satırda kalsın)
       const res = await upsertPriceAndHistory(supabase, row.product_id, vendorId, m.price, row.product_url, m.inStock, {
         originalPrice: m.originalPrice,
+        sellerName: m.seller,
+        shippingInfo: m.shipping,
       });
       if (res.success) stats.updated++; else stats.rejected++;
       if (m.rating) {

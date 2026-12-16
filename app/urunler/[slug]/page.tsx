@@ -85,7 +85,7 @@ const getProductPageData = cache(async (slug: string) => {
     withTimeoutRetry(() => supabase
       .from('product_prices')
       .select(`
-        price, original_price, shipping_info, product_url, affiliate_url, product_id, in_stock, vendor_id, last_updated_at, updated_at,
+        price, original_price, shipping_info, seller_name, product_url, affiliate_url, product_id, in_stock, vendor_id, last_updated_at, updated_at,
         vendors (id, name, logo, color, blocked_since)
       `)
       .in('product_id', familyIds)
@@ -126,7 +126,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const lowest = fresh.length ? Math.min(...fresh.map((p: any) => Number(p.price))) : 0;
 
   return generateSeoMetadata({
-    title: productTitle(name, lowest),
+    title: productTitle(name, lowest, storeNames.length),
     description: productDescription(name, storeNames, lowest),
     path: routes.product(params.slug), // generateSeoMetadata SITE_URL ekler: tam URL verilirse çift domain oluşur
     imageUrl: product.image_url?.replace('http://', 'https://'),

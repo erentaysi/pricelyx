@@ -18,10 +18,11 @@ export interface PriceRow {
   updated_at: string;
   affiliate_url?: string | null;
   shipping_info?: string | null;
+  seller_name?: string | null;
 }
 export function buildPriceRow(
   price: number, url: string, inStock?: boolean,
-  opts?: { originalPrice?: unknown; shippingInfo?: string | null; affiliateUrl?: string | null }
+  opts?: { originalPrice?: unknown; shippingInfo?: string | null; sellerName?: string | null; affiliateUrl?: string | null }
 ): PriceRow;
 export function isUnchangedRecent(existing: PriceRow | null | undefined, row: PriceRow, now?: number): boolean;
 export function upsertPriceAndHistory(
@@ -31,5 +32,5 @@ export function upsertPriceAndHistory(
   price: unknown,
   url: string,
   inStock?: boolean,
-  opts?: { originalPrice?: unknown; shippingInfo?: string | null; canonicalResolved?: boolean; affiliateUrl?: string | null }
+  opts?: { originalPrice?: unknown; shippingInfo?: string | null; sellerName?: string | null; canonicalResolved?: boolean; affiliateUrl?: string | null }
 ): Promise<{ success: boolean; productId?: string; isNew?: boolean; historyInserted?: boolean; skipped?: 'variant'; error?: string }>;

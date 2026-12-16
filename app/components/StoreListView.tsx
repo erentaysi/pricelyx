@@ -78,6 +78,9 @@ export default function StoreListView({ productId, productTitle, prices }: Store
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-semibold text-slate-900 truncate">{store?.name || 'Bilinmeyen mağaza'}</span>
+                  {storeConfig.seller_name && storeConfig.seller_name !== store?.name && (
+                    <span className="text-xs text-slate-500 truncate">Satıcı: {storeConfig.seller_name}</span>
+                  )}
                   {isCheapest && (
                     <span className="bg-emerald-600 text-white text-[11px] font-semibold px-2 py-0.5 rounded">En ucuz</span>
                   )}

@@ -33,8 +33,11 @@ function trPrice(n: number): string {
  * Fiyat sığıyorsa başlıkta görünür: karşılaştırma sitesine tıklatan en güçlü bilgi.
  * Uzun adda site adı eklenmez, o zaman { absolute } döner (layout şablonu devre dışı).
  */
-export function productTitle(name: string, lowest = 0): string | { absolute: string } {
+export function productTitle(name: string, lowest = 0, stores = 0): string | { absolute: string } {
   if (lowest > 0) {
+    // 2+ mağaza: sayısı da başlıkta ("3 mağazada"), sığmazsa yalnız fiyat kalır.
+    const counted = `${name} Fiyatları: ${stores} Mağazada ${trPrice(lowest)} TL'den`;
+    if (stores > 1 && counted.length + SITE_SUFFIX.length <= TITLE_MAX) return counted;
     const priced = `${name} Fiyatları: ${trPrice(lowest)} TL'den`;
     if (priced.length + SITE_SUFFIX.length <= TITLE_MAX) return priced;
     if (priced.length <= TITLE_MAX) return { absolute: priced };
