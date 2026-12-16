@@ -220,10 +220,10 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
     seller: { '@type': 'Organization', name: sp.vendors?.name || 'Bilinmeyen Satıcı' },
   }));
 
+  // Tek mağaza da olsa AggregateOffer: karşılaştırma sitesiyiz, satıcı değil. Tek Offer basınca Google sayfayı
+  // "Satıcı girişi" sayıp kargo/iade politikası istiyordu (Search Console, 16 Aralık 2026).
   const offersSchema = offerList.length === 0
     ? undefined
-    : offerList.length === 1
-    ? offerList[0]
     : {
         '@type': 'AggregateOffer',
         url: routes.productCanonical(params.slug),
