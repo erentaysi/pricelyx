@@ -10,7 +10,7 @@ export function brandSlug(name: string): string {
 }
 
 /** URL slug'ından markayı bulur. Türkçe karakterler slug'da ASCII'ye döndüğü için ILIKE ile geniş aday çekip slug'ı birebir karşılaştırır. */
-export async function findBrandBySlug(slug: string): Promise<{ id: number; name: string; slug: string } | null> {
+export async function findBrandBySlug(slug: string): Promise<{ id: number; ids: number[]; name: string; slug: string } | null> {
   if (!slug || !/^[a-z0-9-]+$/.test(slug)) return null;
 
   // c/g/i/o/s/u harfleri ç/ğ/ı/ö/ş/ü'den gelmiş olabilir: tek karakter joker (_); tire ise boşluk/noktalama: çok karakter joker (%).
@@ -25,17 +25,28 @@ export async function findBrandBySlug(slug: string): Promise<{ id: number; name:
   // (aksi halde anlık bir zaman aşımı, markanın sayfasını bir saat boyunca 404 olarak önbelleğe alır).
   if (error) throw new Error(`[brands] Marka araması başarısız: ${error.message}`);
 
-  let match = (data || []).find((b) => brandSlug(b.name) === slug);
+  // Aynı marka birden çok kayıtta olabilir ('TP-Link', 'TP-LINK', 'Tp Link'): hepsi aynı slug'a düşer ve birlikte okunur.
+  // Tek kayıt seçilince ürünlerin bir kısmı marka sayfasında görünmüyor, kategori+marka linkleri 404 veriyordu (16 Aralık 2026).
+  let matches = (data || []).filter((b) => brandSlug(b.name) === slug);
 
   // Slug'da kaybolan noktalama (ör. "De'Longhi" -> "delonghi") ILIKE desenini kaçırabilir: tüm markalarda ara.
-  if (!match) {
-    for (let from = 0; !match; from += 1000) {
+  if (matches.length === 0) {
+    for (let from = 0; ; from += 1000) {
       const { data: page } = await supabase.from('brands').select('id, name').order('id').range(from, from + 999);
       if (!page || page.length === 0) break;
-      match = page.find((b) => brandSlug(b.name) === slug);
+      matches = matches.concat(page.filter((b) => brandSlug(b.name) === slug));
       if (page.length < 1000) break;
     }
   }
+  if (matches.length === 0) return null;
 
-  return match ? { id: match.id, name: match.name, slug } : null;
+  // Ad ve gece özeti (listing_stats, kayıt başına) için en çok ürünü olan kayıt esas alınır.
+  let main = matches[0];
+  if (matches.length > 1) {
+    const counts = await Promise.all(matches.map((b) =>
+      supabase.from('products').select('id', { count: 'exact', head: true }).eq('brand_id', b.id).is('canonical_id', null)));
+    let best = -1;
+    matches.forEach((b, i) => { const c = counts[i].count ?? 0; if (c > best) { best = c; main = b; } });
+  }
+  return { id: main.id, ids: matches.map((b) => b.id), name: main.name, slug };
 }

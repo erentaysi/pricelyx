@@ -36,7 +36,7 @@ const getCategoryBrandPageData = cache(async (catSlug: string, brandSlugParam: s
       product_prices (price, last_updated_at, updated_at, vendors(name, blocked_since))
     `)
     .eq('category_id', category.id)
-    .eq('brand_id', brand.id)
+    .in('brand_id', brand.ids)
     .is('canonical_id', null) // kopya (birleştirilmiş) ürünler listelenmez
     .neq('product_prices.product_url', '') // Mağaza linki olmayan fiyat gösterilmez (uydurma veri; bkz. 20261202030000_archive_mock_prices.sql)
     .order('store_count', { ascending: false }) // önce çok mağazada güncel fiyatı olanlar
@@ -77,7 +77,7 @@ export default async function CategoryBrandPage({ params }: Props) {
     .from('products')
     .select('brands(name)')
     .eq('category_id', category.id)
-    .neq('brand_id', brand.id)
+    .not('brand_id', 'in', `(${brand.ids.join(',')})`)
     .is('canonical_id', null)
     .limit(100);
 
