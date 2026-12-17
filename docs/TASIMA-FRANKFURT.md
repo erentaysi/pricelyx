@@ -1,5 +1,8 @@
-# Frankfurt'a taşıma — 17 Aralık 2026, 22:00 (TR)
+# Frankfurt'a taşıma — 18 Aralık 2026, 22:00 (TR)
 
+
+> 17 Aralık gecesi ertelendi: Supabase'te arıza vardı (projelere bağlanırken 526 hatası; AB bölgelerinde proje işlemlerinde gecikme).
+> Başlamadan önce status.supabase.com yeşil olmalı. Yeşil değilse yine ertelenir.
 Eski proje: `gocwltgntiiklxwljdin` (Seul, ap-northeast-2). Yeni proje: Frankfurt (eu-central-1).
 Supabase'in "yeni projeye geri yükle" özelliği veriyi aynı bölgede bırakır; bu yüzden döküm + yükleme yapılır.
 
