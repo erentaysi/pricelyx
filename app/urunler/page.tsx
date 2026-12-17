@@ -142,18 +142,32 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
   };
 
   // Bilinmeyen kategori/marka ya da bulunamayan barkod: sorgu atılmaz, boş liste gösterilir
-  let { data: products, error: productsError, count: totalCount } = unknownFilter || barcodeMissing
-    ? { data: [] as any[], error: null, count: 0 }
-    : await withTimeoutRetry(() => buildQuery());
-
   // Az sonuç: yazım hatası olabilir ("filips" -> philips, "kahve makinasi" -> makinesi). Kelimeler ürün adlarındaki
   // daha yaygın yazılışa çevrilip bir daha aranır; daha çok sonuç verirse o gösterilir (lib/search-correct.js).
   // exact=1: kullanıcı "yine de ... ara" dedi, düzeltme yapılmaz.
+  const canFix = !barcode && !unknownFilter && !barcodeMissing && tokens.length > 0 && searchParams.exact !== '1';
+  const fix = canFix ? correctTokens(tokens) : null;
   let corrected: string | null = null;
-  // Hiç bulunmayan kelime ("bosh") aramayı zaman aşımına da düşürebiliyor: o durumda da düzeltilmiş hâli denenir.
-  if (!barcode && !unknownFilter && tokens.length && (productsError || (totalCount ?? 0) < 10) && searchParams.exact !== '1') {
-    const fix = correctTokens(tokens);
-    if (fix.changed) {
+  let products: any[] | null = null;
+  let productsError: any = null;
+  let totalCount: number | null = null;
+
+  // Ürün adlarında hiç geçmeyen kelime ("bosh"): asıl arama boşuna yapılmaz (eşleşmesiz arama 3 sn zaman
+  // aşımını bekletiyordu), doğrudan düzeltilmiş hâliyle aranır; o da boşsa asıl aramaya dönülür.
+  if (fix?.sure) {
+    const res = await withTimeoutRetry(() => buildQuery(undefined, fix.tokens));
+    if (!res.error && (res.count ?? 0) > 0) {
+      ({ data: products, count: totalCount } = res);
+      corrected = fix.tokens.join(' ');
+    }
+  }
+  if (!corrected) {
+    ({ data: products, error: productsError, count: totalCount } = unknownFilter || barcodeMissing
+      ? { data: [] as any[], error: null, count: 0 }
+      : await withTimeoutRetry(() => buildQuery()));
+
+    // Hiç bulunmayan kelime aramayı zaman aşımına da düşürebiliyor: o durumda da düzeltilmiş hâli denenir.
+    if (fix?.changed && !fix.sure && (productsError || (totalCount ?? 0) < 10)) {
       const res = await withTimeoutRetry(() => buildQuery(undefined, fix.tokens));
       if (!res.error && (productsError || (res.count ?? 0) > (totalCount ?? 0))) {
         ({ data: products, count: totalCount } = res);
