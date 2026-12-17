@@ -45,3 +45,4 @@ next-env.d.ts
 /social-video/cache/
 social-out/
 .cache/
+.env.migrate
