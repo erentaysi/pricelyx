@@ -13,6 +13,7 @@ import { routes, SITE_URL } from "@/lib/routes";
 import { brandSlug } from "@/lib/brands";
 import { withTimeoutRetry } from "@/lib/db-retry";
 import { searchTokens, asBarcode, applySearchTokens } from "@/lib/search";
+import { correctTokens } from "@/lib/search-correct";
 import { redirect } from "next/navigation";
 
 export const dynamic = 'force-dynamic';
@@ -62,7 +63,7 @@ export async function generateMetadata({ searchParams }: { searchParams: { [key:
   };
 }
 
-export default async function UrunlerPage({ searchParams }: { searchParams: { _up?: string; q?: string, cat?: string, brand?: string, min_price?: string, max_price?: string, multi?: string, sort?: string, page?: string } }) {
+export default async function UrunlerPage({ searchParams }: { searchParams: { _up?: string; exact?: string; q?: string, cat?: string, brand?: string, min_price?: string, max_price?: string, multi?: string, sort?: string, page?: string } }) {
   // Sıralama ve fiyat/mağaza filtreleri products.best_price / store_count kolonlarıyla veritabanında yapılır
   // (bkz. supabase/migrations/20261202060000_product_offer_stats.sql). best_price yalnız 30 günden taze fiyatlardır.
   const { q, cat, brand, page } = searchParams;
@@ -99,7 +100,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
   // Arama: her kelime ayrı aranır, Türkçe karakter ve noktalama yok sayılır (products.search_norm, lib/search.ts).
   const tokens = q ? searchTokens(q) : [];
 
-  const buildQuery = (ids?: string[]) => {
+  const buildQuery = (ids?: string[], toks: string[] = tokens) => {
     let query = supabase.from('products').select(`
     *,
     brands(name),
@@ -118,7 +119,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
     }
 
     if (ids) query = query.in('id', ids);
-    else query = applySearchTokens(query, tokens);
+    else query = applySearchTokens(query, toks);
     if (catRow) query = query.eq('category_id', catRow.id);
     if (brandRows && brandRows.length) query = query.in('brand_id', brandRows.map((b: any) => b.id));
     if (minPrice) query = query.gte('best_price', minPrice);
@@ -132,6 +133,23 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
   let { data: products, error: productsError, count: totalCount } = unknownFilter || barcodeMissing
     ? { data: [] as any[], error: null, count: 0 }
     : await withTimeoutRetry(() => buildQuery());
+
+  // Az sonuç: yazım hatası olabilir ("filips" -> philips, "kahve makinasi" -> makinesi). Kelimeler ürün adlarındaki
+  // daha yaygın yazılışa çevrilip bir daha aranır; daha çok sonuç verirse o gösterilir (lib/search-correct.js).
+  // exact=1: kullanıcı "yine de ... ara" dedi, düzeltme yapılmaz.
+  let corrected: string | null = null;
+  // Hiç bulunmayan kelime ("bosh") aramayı zaman aşımına da düşürebiliyor: o durumda da düzeltilmiş hâli denenir.
+  if (!barcode && !unknownFilter && tokens.length && (productsError || (totalCount ?? 0) < 10) && searchParams.exact !== '1') {
+    const fix = correctTokens(tokens);
+    if (fix.changed) {
+      const res = await withTimeoutRetry(() => buildQuery(undefined, fix.tokens));
+      if (!res.error && (productsError || (res.count ?? 0) > (totalCount ?? 0))) {
+        ({ data: products, count: totalCount } = res);
+        productsError = null;
+        corrected = fix.tokens.join(' ');
+      }
+    }
+  }
 
   // Hiç sonuç yoksa yazım hatası olabilir ("filips" -> Philips): benzer yazılışlarla bir daha dene.
   let fuzzy = false;
@@ -155,7 +173,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
   // Aranan kelime kaydı (yalnız normalize metin + sonuç sayısı; IP, kullanıcı vb. yok). İlk sayfada, filtresiz aramada.
   // _up: site alarmının yoklaması (lib/monitoring/uptime.ts), gerçek arama değil.
   if (tokens.length && !searchParams._up && currentPage === 1 && !cat && !brand && !productsError) {
-    await supabaseAdmin.from('search_log').insert({ q: tokens.join(' ').slice(0, 120), results: totalCount ?? 0, fuzzy }).abortSignal(AbortSignal.timeout(3000))
+    await supabaseAdmin.from('search_log').insert({ q: tokens.join(' ').slice(0, 120), results: totalCount ?? 0, fuzzy: fuzzy || !!corrected }).abortSignal(AbortSignal.timeout(3000))
       .then(() => {}, () => {});
   }
 
@@ -218,8 +236,9 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
   const current = { q, cat, brand, sort, min: minPrice ? String(minPrice) : undefined, max: maxPrice ? String(maxPrice) : undefined, multi: multi ? '1' : undefined };
   const buildPageUrl = (targetPage: number) => {
     const base = listingUrl(current);
-    if (targetPage <= 1) return base;
-    return `${base}${base.includes('?') ? '&' : '?'}page=${targetPage}`;
+    const exact = searchParams.exact === '1' ? `${base.includes('?') ? '&' : '?'}exact=1` : '';
+    if (targetPage <= 1) return base + exact;
+    return `${base}${exact}${base.includes('?') || exact ? '&' : '?'}page=${targetPage}`;
   };
 
   const filters = await getListingFilters(cat);
@@ -276,6 +295,12 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
               <SortSelect current={current} />
             </div>
 
+            {corrected && (
+              <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                <strong>&quot;{corrected}&quot;</strong> için sonuçları gösteriyoruz.{' '}
+                <a href={`${listingUrl(current)}&exact=1`} className="underline">Yine de &quot;{q}&quot; ara</a>
+              </p>
+            )}
             {fuzzy && (
               <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 &quot;{q}&quot; için birebir sonuç bulamadık, benzer yazılışa sahip ürünleri gösteriyoruz.
