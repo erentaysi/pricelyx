@@ -215,7 +215,11 @@ async function syncOne(vendorId: number) {
     })
     .eq('id', vendor.id);
   // Mağaza bizi engelliyor (403/429): ilk engel tarihi yazılır; 7 günden eski fiyatları "en ucuz" hesabına girmez.
-  if (result.status === 'error' && /\b(403|429)\b|forbidden|access denied/i.test(String(result.error || ''))) {
+  // Turun başında 429/403 ile durdurulan mağaza da engellenmiş sayılır ("skipped", neredeyse hiç sayfa okunamadı):
+  // Petlebi 8 Aralık'tan beri her turda 2 sayfadan sonra 429 veriyordu ama işaretlenmediği için eski fiyatı sayılıyordu.
+  // Yüzlerce sayfa okuyup sonra sınıra takılan mağaza (Gratis) engellenmiş sayılmaz.
+  const blockedAtStart = result.status === 'skipped' && (result.processed || 0) < 10 && /\b(403|429)\b/.test(String(result.error || ''));
+  if ((result.status === 'error' || blockedAtStart) && /\b(403|429)\b|forbidden|access denied/i.test(String(result.error || ''))) {
     await supabase.from('vendors').update({ blocked_since: new Date().toISOString() }).eq('id', vendor.id).is('blocked_since', null);
   }
 

@@ -26,7 +26,11 @@ export async function GET() {
   }).join('');
 
   // Fiyat rehberleri: yalnızca Google'a açık olanlar (yeterli ürünü olanlar).
-  const guides = await Promise.all(GUIDE_TOPICS.map(async (t) => ({ t, p: await getGuideProducts(t) })));
+  // Aynı anda en çok 3 rehber: hepsi birden veritabanını zaman aşımına düşürüyordu.
+  const guides: { t: (typeof GUIDE_TOPICS)[number]; p: Awaited<ReturnType<typeof getGuideProducts>> }[] = [];
+  for (let i = 0; i < GUIDE_TOPICS.length; i += 3) {
+    guides.push(...await Promise.all(GUIDE_TOPICS.slice(i, i + 3).map(async (t) => ({ t, p: await getGuideProducts(t) }))));
+  }
   const guideUrls = guides
     .filter(({ p }) => p && p.length >= GUIDE_MIN_PRODUCTS)
     .map(({ t, p }) => {

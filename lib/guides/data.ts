@@ -25,11 +25,17 @@ export const GUIDE_MIN_PRODUCTS = 6;
  * Veritabanı hatasında null döner: sayfa boş liste yerine hata verir (Google boş sayfayı indekslemesin).
  */
 export const getGuideProducts = cache(async (topic: GuideTopic): Promise<GuideProduct[] | null> => {
-  const results = await Promise.all(
-    topic.queries.map((include) =>
-      supabase.rpc('topic_products', { p_include: include, p_exclude: topic.exclude, p_limit: GUIDE_LIMIT })
-    )
-  );
+  // Sorgular sırayla çalışır ve zaman aşımında (57014) bir kez daha denenir. Hepsi aynı anda gidince
+  // (blog site haritası 17 rehberi birden ister) tek başına ~1 sn süren sorgu 3 sn sınırını aşıyordu
+  // (16-17 Aralık 2026: günde ~100 hata, rehber sayfası 500).
+  const results = [];
+  for (const include of topic.queries) {
+    const call = () => supabase.rpc('topic_products', { p_include: include, p_exclude: topic.exclude, p_limit: GUIDE_LIMIT });
+    let r = await call();
+    if (r.error && r.error.code === '57014') r = await call();
+    results.push(r);
+    if (r.error) break;
+  }
   if (results.some((r) => r.error)) {
     console.error('[guides] ürünler çekilemedi:', topic.slug, results.find((r) => r.error)?.error?.message);
     return null;

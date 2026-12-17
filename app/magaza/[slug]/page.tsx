@@ -51,6 +51,8 @@ export default async function MagazaPage({ params }: { params: { slug: string } 
     ...p,
     product_prices: (p.product_prices || []).filter((x: any) => x.product_url),
   }));
+  // Hiç ürünü olmayan mağaza kaydı (deneme kayıtları, henüz bağlanmamış mağazalar) boş sayfa olarak yayınlanmaz.
+  if (list.length === 0) notFound();
 
   const jsonLd = {
     "@context": "https://schema.org",
