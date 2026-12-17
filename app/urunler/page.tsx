@@ -63,7 +63,7 @@ export async function generateMetadata({ searchParams }: { searchParams: { [key:
   };
 }
 
-export default async function UrunlerPage({ searchParams }: { searchParams: { _up?: string; exact?: string; q?: string, cat?: string, brand?: string, min_price?: string, max_price?: string, multi?: string, sort?: string, page?: string } }) {
+export default async function UrunlerPage({ searchParams }: { searchParams: { _up?: string; exact?: string; q?: string, cat?: string, brand?: string, min_price?: string, max_price?: string, multi?: string, store?: string, sort?: string, page?: string } }) {
   // Sıralama ve fiyat/mağaza filtreleri products.best_price / store_count kolonlarıyla veritabanında yapılır
   // (bkz. supabase/migrations/20261202060000_product_offer_stats.sql). best_price yalnız 30 günden taze fiyatlardır.
   const { q, cat, brand, page } = searchParams;
@@ -71,7 +71,9 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
   let minPrice = parsePriceParam(searchParams.min_price);
   let maxPrice = parsePriceParam(searchParams.max_price);
   if (minPrice && maxPrice && minPrice > maxPrice) [minPrice, maxPrice] = [maxPrice, minPrice];
-  const multi = searchParams.multi === '1';
+  // multi=1: en az 2 mağaza, multi=3: en az 3 mağaza. store: yalnız bu mağazada (son 30 günde) fiyatı olanlar.
+  const multi = searchParams.multi === '3' ? '3' : searchParams.multi === '1' ? '1' : undefined;
+  const storeId = /^\d{1,6}$/.test(searchParams.store || '') ? Number(searchParams.store) : undefined;
 
   const currentPage = Math.max(1, parseInt(page || '1', 10) || 1);
   const pageSize = 24;
@@ -82,7 +84,15 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
   // dizinlerini (20261209120000_listing_sort_indexes.sql) kullanır. Ad/slug ile birleştirerek süzmek 3 sn
   // zaman aşımına düşüyordu (10 Aralık 2026, /urunler?cat=elektronik).
   const [catRow, brandRows] = await Promise.all([
-    cat ? supabase.from('categories').select('id').eq('slug', cat).maybeSingle().then((r) => r.data) : null,
+    cat ? supabase.from('categories').select('id, slug, parent_id').then((r) => {
+      const all = r.data || [];
+      const me = all.find((c: any) => c.slug === cat);
+      if (!me) return null;
+      // Ana kategori seçilince alt (ve alt-alt) kategorilerin ürünleri de gelir: "Elektronik" -> telefon, laptop...
+      const ids = new Set<number>([me.id]);
+      for (let grew = true; grew;) { grew = false; for (const c of all) if (!ids.has(c.id) && c.parent_id != null && ids.has(c.parent_id)) { ids.add(c.id); grew = true; } }
+      return { id: me.id as number, ids: Array.from(ids) };
+    }) : null,
     brand ? supabase.from('brands').select('id').eq('name', brand).then((r) => r.data || []) : null,
   ]);
   const unknownFilter = (cat && !catRow) || (brand && brandRows && brandRows.length === 0);
@@ -105,7 +115,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
     *,
     brands(name),
     categories${cat ? '' : '!inner'}(name, slug),
-    product_prices!inner(price, vendor_id, last_updated_at, updated_at, vendors(id, name, blocked_since))
+    product_prices!inner(price, vendor_id, last_updated_at, updated_at, vendors(id, name, blocked_since))${storeId ? ', sv:product_prices!inner(vendor_id)' : ''}
   `, { count: q ? 'exact' : 'estimated' }).is('canonical_id', null).neq('product_prices.product_url', ''); // kopya ürünler ve linksiz fiyatlar listelenmez
 
     // Önerilen: önce daha çok mağazada güncel fiyatı olanlar, sonra ucuz olan; fiyata göre sıralamada fiyatsızlar dışarıda.
@@ -120,11 +130,13 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
 
     if (ids) query = query.in('id', ids);
     else query = applySearchTokens(query, toks);
-    if (catRow) query = query.eq('category_id', catRow.id);
+    if (catRow) query = catRow.ids.length > 1 ? query.in('category_id', catRow.ids) : query.eq('category_id', catRow.id);
     if (brandRows && brandRows.length) query = query.in('brand_id', brandRows.map((b: any) => b.id));
     if (minPrice) query = query.gte('best_price', minPrice);
     if (maxPrice) query = query.lte('best_price', maxPrice);
-    if (multi) query = query.gte('store_count', 2);
+    if (multi) query = query.gte('store_count', multi === '3' ? 3 : 2);
+    if (storeId) query = query.eq('sv.vendor_id', storeId).neq('sv.product_url', '')
+      .gte('sv.last_updated_at', new Date(Date.now() - 30 * 864e5).toISOString());
     // Veritabanı yavaşken (kota dolu) 30 sn bekleyip 504 vermek yerine 9 sn'de vazgeçip hata mesajı gösterilir.
     return query.range(from, to).abortSignal(AbortSignal.timeout(9000));
   };
@@ -233,7 +245,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
 
   const totalItems = totalCount ?? filteredProducts.length;
   const totalPages = Math.ceil(totalItems / pageSize);
-  const current = { q, cat, brand, sort, min: minPrice ? String(minPrice) : undefined, max: maxPrice ? String(maxPrice) : undefined, multi: multi ? '1' : undefined };
+  const current = { q, cat, brand, sort, min: minPrice ? String(minPrice) : undefined, max: maxPrice ? String(maxPrice) : undefined, multi, store: storeId ? String(storeId) : undefined };
   const buildPageUrl = (targetPage: number) => {
     const base = listingUrl(current);
     const exact = searchParams.exact === '1' ? `${base.includes('?') ? '&' : '?'}exact=1` : '';
@@ -242,7 +254,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
   };
 
   const filters = await getListingFilters(cat);
-  const activeFilterCount = [cat, brand, minPrice || maxPrice, multi].filter(Boolean).length;
+  const activeFilterCount = [cat, brand, minPrice || maxPrice, multi, storeId].filter(Boolean).length;
 
   // Schema.org: CollectionPage & ItemList & BreadcrumbList
   const breadcrumbLd = {
@@ -284,7 +296,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
           count={hasError ? undefined : `${new Intl.NumberFormat('tr-TR').format(totalItems)} ürün`}
         />
         <div className="container mx-auto px-4 py-5 flex gap-5 items-start">
-          <FilterSidebar categories={filters.categories} brands={filters.brands} current={current} />
+          <FilterSidebar categories={filters.categories} brands={filters.brands} stores={filters.stores} current={current} />
 
           <div className="flex-1 min-w-0">
             <div className="flex items-center justify-between gap-3 mb-3">

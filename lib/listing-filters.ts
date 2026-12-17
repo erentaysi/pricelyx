@@ -2,6 +2,7 @@ import { supabase } from '@/lib/supabase';
 
 export type FilterCategory = { id: number; name: string; slug: string; hasProducts: boolean; subs: { id: number; name: string; slug: string }[] };
 export type FilterBrand = { name: string; count: number };
+export type FilterStore = { id: number; name: string; count: number };
 
 /**
  * Liste sayfası filtreleri: ürünü olan kategoriler (ana + alt) ve en çok ürünü olan markalar.
@@ -26,7 +27,8 @@ export async function getListingFilters(catSlug?: string) {
     .filter((m) => m.hasProducts || m.subs.length > 0);
 
   const cat = catSlug ? all.find((c: any) => c.slug === catSlug) : undefined;
-  let q = supabase.from('products').select('brands!inner(name)').is('canonical_id', null);
+  // Aynı örnekten mağazalar da sayılır: yalnız bu kategoride ürünü olan, bizi engellememiş mağazalar listelenir.
+  let q = supabase.from('products').select('brands!inner(name), product_prices(vendor_id, product_url, vendors(name, blocked_since))').is('canonical_id', null);
   if (cat) q = q.eq('category_id', cat.id);
   const { data: rows } = await q.order('store_count', { ascending: false }).limit(1000).abortSignal(AbortSignal.timeout(5000));
   const counts = new Map<string, number>();
@@ -38,5 +40,17 @@ export async function getListingFilters(catSlug?: string) {
     .sort((a, b) => b.count - a.count)
     .slice(0, 40);
 
-  return { categories, brands, categoryName: cat?.name as string | undefined };
+  const storeCounts = new Map<number, FilterStore>();
+  for (const r of rows || []) {
+    for (const pp of ((r as any).product_prices || []) as any[]) {
+      const v = Array.isArray(pp.vendors) ? pp.vendors[0] : pp.vendors;
+      if (!v?.name || v.blocked_since || !pp.product_url) continue;
+      const s = storeCounts.get(pp.vendor_id) || { id: pp.vendor_id, name: v.name, count: 0 };
+      s.count++;
+      storeCounts.set(pp.vendor_id, s);
+    }
+  }
+  const stores = Array.from(storeCounts.values()).sort((a, b) => b.count - a.count).slice(0, 30);
+
+  return { categories, brands, stores, categoryName: cat?.name as string | undefined };
 }

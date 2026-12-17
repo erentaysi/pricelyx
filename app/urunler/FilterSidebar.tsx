@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, SlidersHorizontal, X, Check } from "lucide-react";
-import type { FilterBrand, FilterCategory } from "@/lib/listing-filters";
+import type { FilterBrand, FilterCategory, FilterStore } from "@/lib/listing-filters";
 
 import { listingUrl, type Current } from "@/lib/listing-url";
 
@@ -58,14 +58,16 @@ function Option({ selected, label, onClick, count }: { selected: boolean; label:
   );
 }
 
-export default function FilterSidebar({ categories, brands, current }: {
+export default function FilterSidebar({ categories, brands, stores, current }: {
   categories: FilterCategory[];
   brands: FilterBrand[];
+  stores: FilterStore[];
   current: Current;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [showAllBrands, setShowAllBrands] = useState(false);
+  const [showAllStores, setShowAllStores] = useState(false);
   const [brandQuery, setBrandQuery] = useState("");
   const activeMain = categories.find((m) => m.slug === current.cat || m.subs.some((s) => s.slug === current.cat));
   const [expanded, setExpanded] = useState<number | null>(activeMain?.id ?? null);
@@ -87,7 +89,8 @@ export default function FilterSidebar({ categories, brands, current }: {
 
   const filteredBrands = brands.filter((b) => b.name.toLocaleLowerCase("tr").includes(brandQuery.toLocaleLowerCase("tr")));
   const shownBrands = showAllBrands || brandQuery ? filteredBrands : filteredBrands.slice(0, 12);
-  const hasFilters = !!(current.cat || current.brand || current.q || current.min || current.max || current.multi);
+  const hasFilters = !!(current.cat || current.brand || current.q || current.min || current.max || current.multi || current.store);
+  const storeName = current.store ? stores.find((s) => String(s.id) === current.store)?.name || "Seçili mağaza" : "";
   const tl = (v: string) => new Intl.NumberFormat("tr-TR").format(Number(v)) + " TL";
   const priceLabel = current.min && current.max ? `${tl(current.min)} – ${tl(current.max)}` : current.min ? `${tl(current.min)} üstü` : current.max ? `${tl(current.max)} altı` : "";
 
@@ -100,9 +103,10 @@ export default function FilterSidebar({ categories, brands, current }: {
             {current.cat && <Chip label={activeMain?.slug === current.cat ? activeMain.name : activeMain?.subs.find((s) => s.slug === current.cat)?.name || current.cat} onRemove={() => go({ cat: undefined })} />}
             {current.brand && <Chip label={current.brand} onRemove={() => go({ brand: undefined })} />}
             {priceLabel && <Chip label={priceLabel} onRemove={() => go({ min: undefined, max: undefined })} />}
-            {current.multi && <Chip label="2+ mağazada" onRemove={() => go({ multi: undefined })} />}
+            {current.multi && <Chip label={current.multi === "3" ? "3+ mağazada" : "2+ mağazada"} onRemove={() => go({ multi: undefined })} />}
+            {storeName && <Chip label={storeName} onRemove={() => go({ store: undefined })} />}
           </div>
-          <button onClick={() => go({ q: undefined, cat: undefined, brand: undefined, min: undefined, max: undefined, multi: undefined })} className="mt-3 text-sm font-semibold text-primary hover:underline cursor-pointer">
+          <button onClick={() => go({ q: undefined, cat: undefined, brand: undefined, min: undefined, max: undefined, multi: undefined, store: undefined })} className="mt-3 text-sm font-semibold text-primary hover:underline cursor-pointer">
             Tüm filtreleri temizle
           </button>
         </div>
@@ -113,6 +117,11 @@ export default function FilterSidebar({ categories, brands, current }: {
           selected={current.multi === "1"}
           label="2+ mağazada satılanlar"
           onClick={() => go({ multi: current.multi === "1" ? undefined : "1" })}
+        />
+        <Option
+          selected={current.multi === "3"}
+          label="3+ mağazada satılanlar"
+          onClick={() => go({ multi: current.multi === "3" ? undefined : "3" })}
         />
         <p className="px-2 mt-1 text-xs text-slate-500">Fiyatı mağazalar arasında karşılaştırılabilen ürünler.</p>
       </section>
@@ -147,6 +156,22 @@ export default function FilterSidebar({ categories, brands, current }: {
           })}
         </div>
       </section>
+
+      {stores.length > 0 && (
+        <section className="py-4">
+          <h2 className="text-sm font-bold text-slate-900 mb-2">Mağaza</h2>
+          <div className="space-y-0.5">
+            {(showAllStores ? stores : stores.filter((s, i) => i < 8 || current.store === String(s.id))).map((s) => (
+              <Option key={s.id} selected={current.store === String(s.id)} label={s.name} onClick={() => go({ store: current.store === String(s.id) ? undefined : String(s.id) })} />
+            ))}
+          </div>
+          {stores.length > 8 && (
+            <button onClick={() => setShowAllStores((v) => !v)} className="mt-2 px-2 text-sm font-semibold text-primary hover:underline cursor-pointer">
+              {showAllStores ? "Daha az göster" : `Tüm mağazalar (${stores.length})`}
+            </button>
+          )}
+        </section>
+      )}
 
       {brands.length > 0 && (
         <section className="py-4">

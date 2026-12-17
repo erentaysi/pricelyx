@@ -1,4 +1,4 @@
-export type Current = { q?: string; cat?: string; brand?: string; sort?: string; min?: string; max?: string; multi?: string };
+export type Current = { q?: string; cat?: string; brand?: string; sort?: string; min?: string; max?: string; multi?: string; store?: string };
 
 /** /urunler adresini mevcut filtrelerle kurar; sayfa her filtre değişiminde başa döner. */
 export function listingUrl(cur: Current, change: Partial<Current> = {}) {
@@ -9,7 +9,8 @@ export function listingUrl(cur: Current, change: Partial<Current> = {}) {
   if (next.brand) p.set("brand", next.brand);
   if (next.min) p.set("min_price", next.min);
   if (next.max) p.set("max_price", next.max);
-  if (next.multi === "1") p.set("multi", "1");
+  if (next.multi === "1" || next.multi === "3") p.set("multi", next.multi); // 1: 2+ mağaza, 3: 3+ mağaza
+  if (next.store) p.set("store", next.store);
   if (next.sort && next.sort !== "recommended") p.set("sort", next.sort);
   const qs = p.toString();
   return qs ? `/urunler?${qs}` : "/urunler";
