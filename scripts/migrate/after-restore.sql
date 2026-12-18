@@ -8,3 +8,5 @@ select cron.schedule('refresh-listing-stats', '20 2 * * *',        'SELECT publi
 analyze;
 -- auth.users uzerindeki tetikleyici dokumle gelmez: yeni uyeye profil acar.
 create or replace trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
+-- API (PostgREST) yeni tablolari tanisin: yukleme sirasinda tetikleyiciler kapali oldugu icin kendiliginden olmaz.
+notify pgrst, 'reload schema';

@@ -9,7 +9,8 @@ cat > "$D/say.sql" <<'Q'
 set search_path = pg_catalog;
 select format('select %L, count(*) from %I.%I', 'satir '||n.nspname||'.'||relname, n.nspname, relname) from pg_class c join pg_namespace n on n.oid=relnamespace
  where (nspname in ('public','archive','supabase_migrations') and relkind in ('r','m')) or (nspname='auth' and relname in ('users','identities')) order by nspname, relname \gexec
-select 'izin', n.nspname, relname, relrowsecurity, (select string_agg(a::text, ',' order by a::text) from unnest(relacl) a) from pg_class c join pg_namespace n on n.oid=relnamespace where nspname in ('public','archive') and relkind in ('r','v','m','S') order by 2,3;
+select 'izin', n.nspname, relname, relrowsecurity, (select string_agg(a::text, ',' order by a::text) from unnest(coalesce(relacl, acldefault(case relkind when 'S' then 's' else 'r' end::"char", relowner))) a) from pg_class c join pg_namespace n on n.oid=relnamespace where nspname in ('public','archive') and relkind in ('r','v','m','S') order by 2,3;
+select 'sutun izni', relname, attname, (select string_agg(a::text, ',' order by a::text) from unnest(attacl) a) from pg_attribute t join pg_class c on c.oid=attrelid where attacl is not null and relnamespace in ('public'::regnamespace,'archive'::regnamespace) order by 2,3;
 select 'kural', schemaname, tablename, policyname, permissive, roles, cmd, md5(coalesce(qual,'')||'|'||coalesce(with_check,'')) from pg_policies where schemaname in ('public','archive','storage') order by 2,3,4;
 select 'dizin', schemaname, indexname, md5(indexdef) from pg_indexes where schemaname in ('public','archive') order by 2,3;
 select 'kisit', conrelid::regclass, conname, md5(pg_get_constraintdef(oid)) from pg_constraint where connamespace in ('public'::regnamespace,'archive'::regnamespace) order by 2::text,3;
