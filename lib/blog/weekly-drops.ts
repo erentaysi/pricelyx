@@ -11,6 +11,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isListedBlog } from '@/app/blog/_lib/quality';
+import { isPriceStale } from '@/lib/price-utils';
 
 export const WEEKLY_MIN_PRODUCTS = 5;
 const WEEKLY_MAX_PRODUCTS = 10;
@@ -48,7 +49,7 @@ export async function buildWeeklyDropsPost(db: SupabaseClient, now = new Date())
   if (!drops.length) return { post: null, reason: 'önbellekte fiyat düşüşü yok', candidates: 0 };
 
   const { data: products, error: pErr } = await db.from('products')
-    .select('slug, title, image_url, store_count, best_price, categories(name), brands(name), product_prices(price, product_url, vendors(name))')
+    .select('slug, title, image_url, store_count, best_price, categories(name), brands(name), product_prices(price, product_url, updated_at, last_updated_at, vendors(name, blocked_since))')
     .in('slug', drops.map((d: any) => d.slug)).is('canonical_id', null);
   if (pErr) throw new Error(`ürünler okunamadı: ${pErr.message}`);
   const bySlug = new Map((products || []).map((p: any) => [p.slug, p]));
@@ -57,7 +58,7 @@ export async function buildWeeklyDropsPost(db: SupabaseClient, now = new Date())
   for (const d of drops as any[]) {
     const p: any = bySlug.get(d.slug);
     if (!p) continue;
-    const prices = (p.product_prices || []).filter((x: any) => x.product_url && Number(x.price) > 0);
+    const prices = (p.product_prices || []).filter((x: any) => x.product_url && Number(x.price) > 0 && !isPriceStale(x));
     const name = (x: any) => (Array.isArray(x.vendors) ? x.vendors[0]?.name : x.vendors?.name) || null;
     const here = prices.filter((x: any) => name(x) === d.store).map((x: any) => Number(x.price));
     if (!here.length) continue;

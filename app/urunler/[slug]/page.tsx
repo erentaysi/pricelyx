@@ -182,6 +182,9 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   // 30 günden taze fiyatlar (fallback yok: taze yoksa lowestPrice = 0)
   const freshPrices = validPrices.filter((p: any) => !p.isStale && p.price > 0);
   const lowestPrice = freshPrices.length > 0 ? Math.min(...freshPrices.map((p: any) => p.price)) : 0;
+  // Amazon'un fiyatı gösterilemiyorsa (24 saatten eski ya da bilinmiyor) Amazon daha ucuz olabilir:
+  // bu durumda sayfanın hiçbir yerinde kesin "en ucuz" denmez.
+  const amazonPriceHidden = validPrices.some((p: any) => isAmazonPrice(p) && (p.isStale || !(Number(p.price) > 0)));
   const highestPrice = freshPrices.length > 0 ? Math.max(...freshPrices.map((p: any) => p.price)) : 0;
   const sortedPrices = [...validPrices].sort((a: any, b: any) => a.price - b.price);
 
@@ -304,7 +307,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
         name: `${product.title} en ucuz nerede?`,
         acceptedAnswer: {
           '@type': 'Answer',
-          text: `${product.title} için en düşük fiyat şu an ${lowestPrice > 0 ? trPrice(lowestPrice) : 'bulunamadı'}. Tüm mağaza fiyatlarını Piinti üzerinden karşılaştırabilirsiniz.`
+          text: `${product.title} için ${amazonPriceHidden ? 'fiyatı bilinen mağazalar arasında ' : ''}en düşük fiyat şu an ${lowestPrice > 0 ? trPrice(lowestPrice) : 'bulunamadı'}. Tüm mağaza fiyatlarını Piinti üzerinden karşılaştırabilirsiniz.`
         }
       },
       {
@@ -418,7 +421,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
               {lowestPrice > 0 && bestStorePrice ? (
                 <>
                   <p className="text-[13px] text-slate-600">
-                    {freshStoreCount > 1 ? `${freshStoreCount} mağaza içinde en ucuz` : 'Güncel fiyat'}
+                    {freshStoreCount > 1 ? `${amazonPriceHidden ? 'Fiyatı bilinen ' : ''}${freshStoreCount} mağaza içinde en ucuz` : 'Güncel fiyat'}
                     {bestStorePrice.vendors?.name && <> · <span className="font-semibold text-slate-800">{bestStorePrice.vendors.name}</span></>}
                   </p>
                   <div className="mt-1 flex flex-wrap items-end gap-x-3 gap-y-1">
@@ -428,6 +431,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                     )}
                   </div>
                   {bestStorePrice.timeAgoText && <p className="mt-1 text-xs text-slate-500">Güncellendi: {bestStorePrice.timeAgoText}</p>}
+                  {amazonPriceHidden && <p className="mt-1 text-xs text-slate-600">Bu ürün Amazon&apos;da da var ve orada daha ucuz olabilir. Almadan önce Amazon fiyatına da bakın.</p>}
                 </>
               ) : (
                 <>
@@ -444,7 +448,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                     vendorId={bestLink.vendor_id || bestLink.vendors?.id}
                     className="inline-flex items-center justify-center gap-1.5 h-12 px-6 rounded-lg bg-accent hover:bg-accent-dark text-white font-semibold whitespace-nowrap transition-colors"
                   >
-                    En ucuz mağazaya git <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    {freshStoreCount > 1 && !amazonPriceHidden ? 'En ucuz mağazaya git' : 'Mağazaya git'} <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </OutboundLink>
                 )}
                 {rawPrices.length > 1 && (
@@ -472,7 +476,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
             <ReportPriceButton
               productId={product.id}
               offers={Array.from(new Map(sortedPrices.map((sp: any) => [String(sp.vendor_id || sp.vendors?.id || sp.vendors?.name), sp])).values())
-                .map((sp: any) => ({ vendorId: sp.vendor_id || sp.vendors?.id || null, name: sp.vendors?.name || 'Mağaza', price: Number(sp.price) }))}
+                .map((sp: any) => ({ vendorId: sp.vendor_id || sp.vendors?.id || null, name: sp.vendors?.name || 'Mağaza', price: Number(sp.price) > 0 && !(sp.isStale && isAmazonPrice(sp)) ? Number(sp.price) : null }))}
             />
 
             {/* Fiyat geçmişi */}
@@ -529,7 +533,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
               )}
             </section>
 
-            <ScoreWidget productId={product.id} />
+            <ScoreWidget productId={product.id} hideBestPriceBadge={amazonPriceHidden} />
 
             <section className="bg-white border border-slate-200 rounded-xl p-4">
               <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">

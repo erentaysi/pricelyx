@@ -25,6 +25,9 @@ export default function StoreListView({ productId, productTitle, prices }: Store
   // "En ucuz" vurgusu sadece taze satırlar arasından seçilsin
   const lowestFreshPrice = activePrices.length > 0 ? Math.min(...activePrices.map((p: any) => p.price)) : null;
   const highestFreshPrice = activePrices.length > 0 ? Math.max(...activePrices.map((p: any) => p.price)) : null;
+  const priceHidden = (p: any) => isAmazonPrice(p) && (Boolean(p.isStale) || !(Number(p.price) > 0));
+  // "En ucuz" yalnız en az iki mağazanın fiyatı biliniyorsa ve fiyatı gizli Amazon satırı yoksa söylenir (Amazon daha ucuz olabilir).
+  const canSayCheapest = activeStoreCount > 1 && !prices.some(priceHidden);
   // En pahalı en ucuzun 2 katından fazlaysa, mağazalar farklı paket/model satıyor olabilir: kullanıcı uyarılır.
   const bigSpread = activePrices.length > 1 && lowestFreshPrice !== null && highestFreshPrice !== null && highestFreshPrice >= lowestFreshPrice * 2;
 
@@ -49,8 +52,8 @@ export default function StoreListView({ productId, productTitle, prices }: Store
           const isStale = Boolean(storeConfig.isStale);
           // Amazon: 24 saatten eski ya da bilinmeyen (0) fiyat gösterilmez (ortaklık kuralı);
           // ziyaretçi güncel fiyatı Amazon'da görür. Elle eklenen Amazon ürünleri fiyatsız (0) kaydedilir.
-          const hidePrice = isAmazonPrice(storeConfig) && (isStale || !(Number(storeConfig.price) > 0));
-          const isCheapest = !isStale && !hidePrice && lowestFreshPrice !== null && storeConfig.price === lowestFreshPrice;
+          const hidePrice = priceHidden(storeConfig);
+          const isCheapest = canSayCheapest && !isStale && !hidePrice && lowestFreshPrice !== null && storeConfig.price === lowestFreshPrice;
           const diff = !isStale && !hidePrice && lowestFreshPrice !== null ? storeConfig.price - lowestFreshPrice : 0;
           const hasLink = storeConfig.product_url && String(storeConfig.product_url).startsWith('http');
 

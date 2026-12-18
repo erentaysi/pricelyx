@@ -3,7 +3,8 @@
 import { useState, FormEvent } from 'react';
 import { Flag } from 'lucide-react';
 
-type Offer = { vendorId: number | null; name: string; price: number };
+/** price null: sitede fiyatı gösterilmeyen mağaza (ör. 24 saatten eski Amazon fiyatı); burada da gösterilmez. */
+type Offer = { vendorId: number | null; name: string; price: number | null };
 
 const REASONS: { value: string; label: string }[] = [
   { value: 'price', label: 'Mağazadaki fiyat farklı' },
@@ -64,7 +65,7 @@ export default function ReportPriceButton({ productId, offers }: { productId: st
           <span className="block text-slate-600 mb-1">Hangi mağaza?</span>
           <select value={vendor} onChange={(e) => setVendor(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white">
             {offers.map((o) => (
-              <option key={`${o.vendorId}-${o.name}`} value={String(o.vendorId ?? '')}>{o.name} · {tl(o.price)}</option>
+              <option key={`${o.vendorId}-${o.name}`} value={String(o.vendorId ?? '')}>{o.price != null ? `${o.name} · ${tl(o.price)}` : o.name}</option>
             ))}
             <option value="">Genel (mağaza seçmeden)</option>
           </select>

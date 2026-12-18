@@ -28,6 +28,8 @@ interface ProductScoreData {
 
 interface Props {
   productId: string;
+  /** Bir mağazanın fiyatı gizliyse (Amazon) "En uygun fiyat" rozeti gösterilmez: o mağaza daha ucuz olabilir. */
+  hideBestPriceBadge?: boolean;
 }
 
 function ScoreBar({ label, score, icon }: { label: string; score: number; icon: React.ReactNode }) {
@@ -45,7 +47,7 @@ function ScoreBar({ label, score, icon }: { label: string; score: number; icon: 
   );
 }
 
-export default function ScoreWidget({ productId }: Props) {
+export default function ScoreWidget({ productId, hideBestPriceBadge = false }: Props) {
   const [data, setData] = useState<ProductScoreData | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -74,6 +76,7 @@ export default function ScoreWidget({ productId }: Props) {
   }
 
   if (!data) return null;
+  const badges = data.badges.filter((b) => !(hideBestPriceBadge && b.type === 'best_price'));
 
   return (
     <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
@@ -99,9 +102,9 @@ export default function ScoreWidget({ productId }: Props) {
       </div>
 
       {/* Rozetler */}
-      {data.badges.length > 0 && (
+      {badges.length > 0 && (
         <div className="px-4 pt-3 pb-1 flex flex-wrap gap-2">
-          {data.badges.map((badge, idx) => {
+          {badges.map((badge, idx) => {
             const BadgeIcon = BADGE_ICONS[badge.type] || Award;
             return (
             <span
