@@ -4,7 +4,9 @@ import { NextResponse } from 'next/server';
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
-  const next = searchParams.get('next') ?? '/profil';
+  // Yalnız site içi yol: "@baska.com" ya da "//baska.com" ile dışarı yönlendirme yapılamasın.
+  const nextParam = searchParams.get('next');
+  const next = nextParam && /^\/(?![\/\\])/.test(nextParam) ? nextParam : '/hesabim';
 
   if (code) {
     const supabase = createClient();
@@ -15,5 +17,5 @@ export async function GET(request: Request) {
   }
 
   // Hata durumunda kullanıcıyı giriş sayfasına yönlendir
-  return NextResponse.redirect(`${origin}/giris?message=E-posta onayı sırasında bir hata oluştu. Lütfen tekrar deneyin.`);
+  return NextResponse.redirect(`${origin}/giris?hata=1`);
 }
