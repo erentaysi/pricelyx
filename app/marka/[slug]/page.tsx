@@ -12,7 +12,7 @@ import { withTimeoutRetry } from '@/lib/db-retry';
 
 const BRAND_MIN_LIVE = 3; // app/brands-sitemap.xml ile aynı eşik
 
-export const revalidate = 3600;
+export const revalidate = 21600; // 6 saat: fiyatlar günde iki kez gelir; saatlik yenileme Vercel önbellek yazma ücretini şişiriyordu
 export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
 
 type Props = {

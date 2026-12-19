@@ -72,7 +72,7 @@ export default async function BlogIndexPage() {
         {categories.length > 0 && (
           <div className="flex gap-2 overflow-x-auto hide-scrollbar -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap mb-4" aria-label="Kategoriler">
             {categories.map((c) => (
-              <Link key={c.slug} href={routes.category(c.slug)} className="shrink-0 h-9 px-3 inline-flex items-center rounded-full bg-white border border-slate-300 text-sm text-slate-700 hover:border-primary hover:text-primary transition-colors whitespace-nowrap">
+              <Link key={c.slug} prefetch={false} href={routes.category(c.slug)} className="shrink-0 h-9 px-3 inline-flex items-center rounded-full bg-white border border-slate-300 text-sm text-slate-700 hover:border-primary hover:text-primary transition-colors whitespace-nowrap">
                 {c.name} fiyatları
               </Link>
             ))}
@@ -86,7 +86,7 @@ export default async function BlogIndexPage() {
           </div>
           <div className="flex gap-2 overflow-x-auto hide-scrollbar -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap">
             {GUIDE_TOPICS.map((t) => (
-              <Link key={t.slug} href={`/en-ucuz/${t.slug}`} className="shrink-0 whitespace-nowrap h-9 px-3 inline-flex items-center rounded-full bg-slate-50 border border-slate-200 text-sm text-slate-700 hover:border-primary hover:text-primary transition-colors">
+              <Link key={t.slug} prefetch={false} href={`/en-ucuz/${t.slug}`} className="shrink-0 whitespace-nowrap h-9 px-3 inline-flex items-center rounded-full bg-slate-50 border border-slate-200 text-sm text-slate-700 hover:border-primary hover:text-primary transition-colors">
                 En ucuz {t.name.toLocaleLowerCase('tr-TR')}
               </Link>
             ))}
@@ -104,7 +104,7 @@ export default async function BlogIndexPage() {
           {blogs.map((blog) => (
             <Link
               key={blog.slug}
-              href={`/blog/${blog.slug}`}
+              prefetch={false} href={`/blog/${blog.slug}`}
               className="group bg-white rounded-xl overflow-hidden border border-slate-200 hover:border-primary transition-colors flex flex-col"
             >
               <div className="aspect-[16/10] relative overflow-hidden bg-slate-100">

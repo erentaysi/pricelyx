@@ -90,7 +90,7 @@ function HeaderSearch({ autoFocus = false }: { autoFocus?: boolean }) {
           {items.map((it, i) => (
             <li key={it.slug} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
               <Link
-                href={routes.product(it.slug)}
+                prefetch={false} href={routes.product(it.slug)}
                 onClick={() => setOpen(false)}
                 className={`flex items-center justify-between gap-3 px-3 py-2 text-sm ${i === active ? 'bg-slate-100' : 'hover:bg-slate-50'}`}
               >
@@ -172,7 +172,7 @@ export default function Navbar() {
             {catOpen && (
               <div className="absolute left-0 top-full mt-2 w-[520px] bg-white rounded-xl border border-slate-200 shadow-xl p-3 grid grid-cols-2 gap-1">
                 {NAV_CATEGORIES.map((c) => (
-                  <Link key={c.slug} href={routes.category(c.slug)} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-700 hover:bg-primary/5 hover:text-primary transition-colors">
+                  <Link key={c.slug} prefetch={false} href={routes.category(c.slug)} className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-slate-700 hover:bg-primary/5 hover:text-primary transition-colors">
                     <c.icon className="w-4 h-4 text-slate-400" aria-hidden="true" /> {c.name}
                   </Link>
                 ))}
@@ -186,13 +186,13 @@ export default function Navbar() {
 
           <nav className="hidden lg:flex items-center gap-1 ml-auto" aria-label="Ana menü">
             {NAV_LINKS.map((l) => (
-              <Link key={l.href} href={l.href} className={`px-3 h-11 flex items-center whitespace-nowrap text-sm font-medium rounded-lg hover:bg-slate-100 transition-colors ${pathname?.startsWith(l.href) ? 'text-primary' : 'text-slate-600'}`}>
+              <Link key={l.href} prefetch={false} href={l.href} className={`px-3 h-11 flex items-center whitespace-nowrap text-sm font-medium rounded-lg hover:bg-slate-100 transition-colors ${pathname?.startsWith(l.href) ? 'text-primary' : 'text-slate-600'}`}>
                 {l.name}
               </Link>
             ))}
           </nav>
 
-          <Link href={account.href} className="ml-auto lg:ml-0 h-11 px-3 flex items-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-100 transition-colors" aria-label={account.label}>
+          <Link prefetch={false} href={account.href} className="ml-auto lg:ml-0 h-11 px-3 flex items-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold text-slate-700 hover:bg-slate-100 transition-colors" aria-label={account.label}>
             <User className="w-5 h-5" aria-hidden="true" />
             <span className="hidden sm:inline">{account.label}</span>
           </Link>
@@ -215,11 +215,11 @@ export default function Navbar() {
             </div>
             <div className="overflow-y-auto flex-1 py-2">
               {NAV_LINKS.map((l) => (
-                <Link key={l.href} href={l.href} className="block px-5 py-3 text-[15px] font-semibold text-slate-800 hover:bg-slate-50">{l.name}</Link>
+                <Link key={l.href} prefetch={false} href={l.href} className="block px-5 py-3 text-[15px] font-semibold text-slate-800 hover:bg-slate-50">{l.name}</Link>
               ))}
               <p className="px-5 pt-4 pb-2 text-xs font-semibold text-slate-500 uppercase tracking-wide">Kategoriler</p>
               {NAV_CATEGORIES.map((c) => (
-                <Link key={c.slug} href={routes.category(c.slug)} className="flex items-center gap-3 px-5 py-3 text-[15px] text-slate-700 hover:bg-slate-50">
+                <Link key={c.slug} prefetch={false} href={routes.category(c.slug)} className="flex items-center gap-3 px-5 py-3 text-[15px] text-slate-700 hover:bg-slate-50">
                   <c.icon className="w-5 h-5 text-slate-400" aria-hidden="true" /> {c.name}
                 </Link>
               ))}

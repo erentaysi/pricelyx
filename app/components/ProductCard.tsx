@@ -75,7 +75,7 @@ export default function ProductCard({ product, badge }: ProductCardProps) {
 
   return (
     <div className="relative h-full">
-    <Link href={href} className="group block h-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+    <Link prefetch={false} href={href} className="group block h-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
       <article className="bg-white rounded-xl border border-slate-200 group-hover:border-slate-300 group-hover:shadow-md transition-[box-shadow,border-color] duration-200 flex flex-col h-full overflow-hidden">
         <div className="relative aspect-square bg-white p-4">
           {badge && (

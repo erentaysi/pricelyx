@@ -107,7 +107,7 @@ export default async function GuidePage({ params }: { params: { slug: string } }
             {biggestGap && (
               <p className="bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm rounded-xl p-4 mb-6">
                 <strong>Karşılaştırmanın farkı:</strong>{' '}
-                <Link href={routes.product(biggestGap.slug)} className="underline font-semibold">{biggestGap.title}</Link>{' '}
+                <Link prefetch={false} href={routes.product(biggestGap.slug)} className="underline font-semibold">{biggestGap.title}</Link>{' '}
                 mağazaya göre {trPrice(biggestGap.min_price)} ile {trPrice(biggestGap.max_price)} arasında satılıyor:{' '}
                 aynı ürün için {trPrice(biggestGap.max_price - biggestGap.min_price)} fark.
               </p>
@@ -117,7 +117,7 @@ export default async function GuidePage({ params }: { params: { slug: string } }
             <ol className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100 mb-6 overflow-hidden">
               {products.map((p, i) => (
                 <li key={p.slug}>
-                  <Link href={routes.product(p.slug)} className="flex items-center gap-3 md:gap-4 p-3 md:p-4 hover:bg-slate-50 transition-colors">
+                  <Link prefetch={false} href={routes.product(p.slug)} className="flex items-center gap-3 md:gap-4 p-3 md:p-4 hover:bg-slate-50 transition-colors">
                     <span className="w-6 text-center text-sm font-semibold text-slate-400 shrink-0">{i + 1}</span>
                     <div className="w-14 h-14 rounded-lg bg-white border border-slate-200 p-1 shrink-0 overflow-hidden flex items-center justify-center">
                       {p.image_url ? (
@@ -161,7 +161,7 @@ export default async function GuidePage({ params }: { params: { slug: string } }
           <h2 className="text-base font-bold text-slate-900 mb-3">Diğer fiyat rehberleri</h2>
           <div className="flex flex-wrap gap-2">
             {others.map((t) => (
-              <Link key={t.slug} href={`/en-ucuz/${t.slug}`} className="h-9 px-4 inline-flex items-center rounded-full bg-white border border-slate-300 text-sm text-slate-700 hover:border-primary hover:text-primary">
+              <Link key={t.slug} prefetch={false} href={`/en-ucuz/${t.slug}`} className="h-9 px-4 inline-flex items-center rounded-full bg-white border border-slate-300 text-sm text-slate-700 hover:border-primary hover:text-primary">
                 En ucuz {t.name.toLocaleLowerCase('tr-TR')}
               </Link>
             ))}

@@ -194,7 +194,7 @@ export default async function BlogDetailPage({ params }: { params: { slug: strin
                 <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
                   {links.products.map((p) => (
                     <li key={p.href}>
-                      <Link href={p.href} className="group flex gap-3 items-center p-3 rounded-lg border border-slate-200 hover:border-primary transition-colors h-full">
+                      <Link prefetch={false} href={p.href} className="group flex gap-3 items-center p-3 rounded-lg border border-slate-200 hover:border-primary transition-colors h-full">
                         <div className="w-16 h-16 shrink-0 rounded-lg bg-white overflow-hidden flex items-center justify-center">
                           {p.imageUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
@@ -218,12 +218,12 @@ export default async function BlogDetailPage({ params }: { params: { slug: strin
 
               <div className="flex flex-wrap gap-2">
                 {links.categories.map((c) => (
-                  <Link key={c.href} href={c.href} className="inline-flex items-center gap-1.5 bg-primary text-white px-4 h-10 rounded-lg font-semibold text-sm hover:bg-primary-dark transition-colors">
+                  <Link key={c.href} prefetch={false} href={c.href} className="inline-flex items-center gap-1.5 bg-primary text-white px-4 h-10 rounded-lg font-semibold text-sm hover:bg-primary-dark transition-colors">
                     {c.name} fiyatları <ArrowRight className="w-4 h-4" />
                   </Link>
                 ))}
                 {links.brands.map((b) => (
-                  <Link key={b.href} href={b.href} className="inline-flex items-center gap-1.5 border border-slate-300 text-slate-700 px-4 h-10 rounded-lg font-semibold text-sm hover:border-primary hover:text-primary transition-colors">
+                  <Link key={b.href} prefetch={false} href={b.href} className="inline-flex items-center gap-1.5 border border-slate-300 text-slate-700 px-4 h-10 rounded-lg font-semibold text-sm hover:border-primary hover:text-primary transition-colors">
                     <Store className="w-4 h-4" /> {b.name} ürünleri
                   </Link>
                 ))}
@@ -238,7 +238,7 @@ export default async function BlogDetailPage({ params }: { params: { slug: strin
             <ul className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {related.map((r) => (
                 <li key={r.slug}>
-                  <Link href={`/blog/${r.slug}`} className="group block h-full bg-white rounded-xl border border-slate-200 overflow-hidden hover:border-primary transition-colors">
+                  <Link prefetch={false} href={`/blog/${r.slug}`} className="group block h-full bg-white rounded-xl border border-slate-200 overflow-hidden hover:border-primary transition-colors">
                     <div className="aspect-[16/10] relative bg-slate-100">
                       <Image src={r.image_url || BLOG_FALLBACK_IMAGE} alt={r.title} fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover" />
                     </div>

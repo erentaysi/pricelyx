@@ -10,14 +10,14 @@ import Link from 'next/link';
 import { cache } from 'react';
 import { getCategory, getCategoryPageCount, getCategoryProducts } from '@/lib/category-listing';
 
-export const revalidate = 3600; // ISR (1 saat)
+export const revalidate = 21600; // 6 saat: fiyatlar günde iki kez gelir; saatlik yenileme Vercel önbellek yazma ücretini şişiriyordu
 export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
 
 type Props = {
   params: { slug: string };
 };
 
-// Boş liste: sayfalar ilk ziyarette üretilip 1 saat önbellekte tutulur (ISR). Yayın sırasında ~30 kategoriyi aynı anda
+// Boş liste: sayfalar ilk ziyarette üretilip 6 saat önbellekte tutulur (ISR). Yayın sırasında ~30 kategoriyi aynı anda
 // üretmek veritabanını zaman aşımına düşürüp yayını durduruyordu (9 Aralık 2026). Fonksiyon kalmalı: Next 14 onsuz
 // bu rotayı her istekte render eder.
 export async function generateStaticParams() {
@@ -141,10 +141,10 @@ export default async function CategoryPage({ params }: Props) {
           <ProductGrid products={products} />
           <Pagination page={1} totalPages={totalPages} href={(p) => routes.categoryPage(category.slug, p)} jump />
           <div className="flex flex-wrap justify-center gap-2">
-            <Link href={`/urunler?cat=${category.slug}`} className="inline-flex h-11 px-6 items-center rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:border-primary hover:text-primary transition-colors">
+            <Link prefetch={false} href={`/urunler?cat=${category.slug}`} className="inline-flex h-11 px-6 items-center rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:border-primary hover:text-primary transition-colors">
               Tüm {category.name} ürünlerini filtrele ve sırala
             </Link>
-            <Link href={`/urunler?cat=${category.slug}&multi=1`} className="inline-flex h-11 px-6 items-center rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:border-primary hover:text-primary transition-colors">
+            <Link prefetch={false} href={`/urunler?cat=${category.slug}&multi=1`} className="inline-flex h-11 px-6 items-center rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:border-primary hover:text-primary transition-colors">
               Yalnız 2+ mağazada satılanlar
             </Link>
           </div>

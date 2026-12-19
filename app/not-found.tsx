@@ -27,7 +27,7 @@ export default function NotFound() {
         </form>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           {NAV_CATEGORIES.slice(0, 6).map((c) => (
-            <Link key={c.slug} href={`/kategori/${c.slug}`} className="h-9 px-3 inline-flex items-center rounded-full border border-slate-300 text-sm text-slate-700 hover:border-primary hover:text-primary transition-colors">
+            <Link key={c.slug} prefetch={false} href={`/kategori/${c.slug}`} className="h-9 px-3 inline-flex items-center rounded-full border border-slate-300 text-sm text-slate-700 hover:border-primary hover:text-primary transition-colors">
               {c.short}
             </Link>
           ))}

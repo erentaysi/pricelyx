@@ -64,7 +64,7 @@ function HataIcerik() {
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             {urunId ? (
               <Link
-                href={`/urun/${urunId}`}
+                prefetch={false} href={`/urun/${urunId}`}
                 className="flex items-center justify-center gap-2 bg-primary hover:bg-primary-dark text-white font-semibold px-5 h-11 rounded-lg text-sm transition-colors"
               >
                 <ArrowLeft className="w-4 h-4" />

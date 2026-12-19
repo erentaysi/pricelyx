@@ -362,7 +362,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
           {categoryName && (
             <>
               <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <Link href={routes.category(categorySlug || generateSeoSlug(categoryName))} className="shrink-0 inline-flex items-center hover:text-primary">{categoryName}</Link>
+              <Link prefetch={false} href={routes.category(categorySlug || generateSeoSlug(categoryName))} className="shrink-0 inline-flex items-center hover:text-primary">{categoryName}</Link>
             </>
           )}
           <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -389,7 +389,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
 
           <div className="min-w-0 flex flex-col">
             {brandName && (brandHref ? (
-              <Link href={brandHref} className="self-start inline-flex items-center text-sm font-semibold text-primary hover:underline">
+              <Link prefetch={false} href={brandHref} className="self-start inline-flex items-center text-sm font-semibold text-primary hover:underline">
                 {brandName}
               </Link>
             ) : (
@@ -609,7 +609,7 @@ async function VariantPicker({ product }: { product: any }) {
                 {o.best_price != null && <span className="text-xs text-slate-600">{tl(o.best_price)} TL</span>}
               </span>
             ) : (
-              <Link href={routes.product(o.slug as string)} className="flex min-h-11 flex-col justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm hover:border-primary transition-colors">
+              <Link prefetch={false} href={routes.product(o.slug as string)} className="flex min-h-11 flex-col justify-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm hover:border-primary transition-colors">
                 <span className="font-medium text-slate-800">{o.label}</span>
                 <span className="text-xs text-slate-600">{tl(o.best_price)} TL{(o.store_count || 0) > 1 ? ` · ${o.store_count} mağaza` : ''}</span>
               </Link>
@@ -676,7 +676,7 @@ async function InternalLinks({ categoryId, brandId, currentProductId, currentTit
       {allLinks.map((item, idx) => (
         <Link 
           key={idx} 
-          href={`/urunler/${item.slug}`}
+          prefetch={false} href={`/urunler/${item.slug}`}
           className="inline-flex items-center bg-white border border-slate-200 hover:border-primary text-slate-700 hover:text-primary px-3 py-1.5 rounded-lg text-[13px] transition-colors"
         >
           {item.title}

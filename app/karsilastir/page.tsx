@@ -102,7 +102,7 @@ export default async function ComparePage({ searchParams }: { searchParams: { u?
                 <th scope="col" className="sticky left-0 z-10 w-20 md:w-36 bg-white p-2 md:p-3 text-left text-xs font-semibold text-slate-500">Ürün</th>
                 {products.map((p) => (
                   <th key={p.id} scope="col" className="min-w-[140px] md:min-w-[180px] border-l border-slate-100 p-2 md:p-3 text-left align-top font-normal">
-                    <Link href={p.slug ? routes.product(p.slug) : '#'} className="group block">
+                    <Link prefetch={false} href={p.slug ? routes.product(p.slug) : '#'} className="group block">
                       <div className="relative mx-auto mb-2 h-20 w-20 md:h-28 md:w-28">
                         <Image src={p.image_url?.startsWith('http') ? p.image_url.replace('http://', 'https://') : '/brand/piinti-logo.png'} alt="" fill sizes="112px" className="object-contain" />
                       </div>
@@ -134,7 +134,7 @@ export default async function ComparePage({ searchParams }: { searchParams: { u?
                 {products.map((p) => (
                   <td key={p.id} className="border-l border-slate-100 p-3">
                     {p.slug && (
-                      <Link href={routes.product(p.slug)} className="inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark">
+                      <Link prefetch={false} href={routes.product(p.slug)} className="inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-accent-dark">
                         Fiyatları gör
                       </Link>
                     )}

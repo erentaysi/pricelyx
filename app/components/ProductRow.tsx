@@ -24,7 +24,7 @@ export default function ProductRow({ title, subtitle, href, products, badges }: 
             {subtitle && <p className="text-[13px] text-slate-500 mt-0.5">{subtitle}</p>}
           </div>
           {href && (
-            <Link href={href} className="shrink-0 inline-flex items-center gap-0.5 text-sm font-semibold text-primary hover:underline underline-offset-4">
+            <Link prefetch={false} href={href} className="shrink-0 inline-flex items-center gap-0.5 text-sm font-semibold text-primary hover:underline underline-offset-4">
               Tümünü gör <ChevronRight className="w-4 h-4" aria-hidden="true" />
             </Link>
           )}

@@ -4,7 +4,15 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder';
 
 // Client-side / genel kullanım için (RLS'e tabi, anon key)
-export const supabase = createClient(supabaseUrl, supabaseKey);
+// next.internal: Next 14, sayfa üretirken yapılan her okumayı ayrıca önbelleğe yazıyordu (ürün sayfası başına 8-9 ücretli
+// Vercel "ISR write", üstelik fiyat iki kat geç tazeleniyordu). Sayfanın kendisi zaten önbellekte. 'no-store' kullanılamaz:
+// sayfayı her istekte üretilen hale getirir (ana sayfa ve /kampanyalar 19 Aralık 2026'ya kadar öyleydi).
+// Bayrak Next 14'e özgü; sürüm yükseltilince lib/supabase-fetch.test.js uyarır.
+const uncachedFetch = (input: any, init?: any) => fetch(input, { ...init, next: { internal: true } } as any);
+
+export const supabase = createClient(supabaseUrl, supabaseKey, {
+  global: { fetch: uncachedFetch },
+});
 
 // Server-only client — SADECE API route'larında ve server action'larda kullan.
 // Bu client RLS'i bypass eder, asla client component'e import etme.
@@ -22,6 +30,6 @@ export const supabaseAdmin = supabaseServiceKey
       },
       // Next.js fetch önbelleği kapalı: servis istemcisi her zaman güncel satırı okumalı
       // (önbellekten gelen eski vendors.sync_offset yüzünden Shopify senkronu hep aynı yerden başlıyordu).
-      global: { fetch: (input: any, init?: any) => fetch(input, { ...init, cache: 'no-store' }) },
+      global: { fetch: uncachedFetch },
     })
   : supabase; // fallback: key tanımlı değilse eski davranışa düş (kırılma olmasın)

@@ -18,7 +18,7 @@ export function ListingHeader({ crumbs, title, description, count }: {
           {crumbs.map((c, i) => (
             <span key={i} className="inline-flex items-center gap-1">
               {i > 0 && <ChevronRight className="w-3.5 h-3.5 text-slate-300" aria-hidden="true" />}
-              {c.href ? <Link href={c.href} className="inline-flex items-center hover:text-primary hover:underline">{c.name}</Link> : <span className="text-slate-700">{c.name}</span>}
+              {c.href ? <Link prefetch={false} href={c.href} className="inline-flex items-center hover:text-primary hover:underline">{c.name}</Link> : <span className="text-slate-700">{c.name}</span>}
             </span>
           ))}
         </nav>
@@ -38,7 +38,7 @@ export function ChipLinks({ label, links }: { label: string; links: { name: stri
     <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar -mx-4 px-4 md:mx-0 md:px-0 md:flex-wrap">
       <span className="shrink-0 text-[13px] font-semibold text-slate-500">{label}</span>
       {links.map((l) => (
-        <Link key={l.href} href={l.href} className="shrink-0 h-8 px-3 inline-flex items-center rounded-full border border-slate-300 bg-white text-[13px] text-slate-700 hover:border-primary hover:text-primary transition-colors whitespace-nowrap">
+        <Link key={l.href} prefetch={false} href={l.href} className="shrink-0 h-8 px-3 inline-flex items-center rounded-full border border-slate-300 bg-white text-[13px] text-slate-700 hover:border-primary hover:text-primary transition-colors whitespace-nowrap">
           {l.name}
         </Link>
       ))}
@@ -91,7 +91,7 @@ export function EmptyState({ title, text, href, cta }: { title: string; text: st
     <div className="py-16 px-6 text-center bg-white rounded-xl border border-slate-200">
       <h2 className="text-lg font-bold text-slate-900">{title}</h2>
       <p className="text-sm text-slate-600 mt-2 max-w-md mx-auto">{text}</p>
-      <Link href={href} className="mt-5 inline-flex h-10 px-5 items-center rounded-lg bg-primary hover:bg-primary-dark text-white text-sm font-semibold transition-colors">{cta}</Link>
+      <Link prefetch={false} href={href} className="mt-5 inline-flex h-10 px-5 items-center rounded-lg bg-primary hover:bg-primary-dark text-white text-sm font-semibold transition-colors">{cta}</Link>
     </div>
   );
 }

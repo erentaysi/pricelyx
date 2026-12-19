@@ -31,7 +31,7 @@ export default function CompareBar() {
         </ul>
         <button type="button" onClick={clear} className="hidden h-10 shrink-0 rounded-lg px-3 text-sm text-slate-500 hover:text-slate-800 sm:block cursor-pointer">Temizle</button>
         {ready ? (
-          <Link href={compareHref(items.map((i) => i.id))} className="inline-flex h-10 shrink-0 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-dark transition-colors">
+          <Link prefetch={false} href={compareHref(items.map((i) => i.id))} className="inline-flex h-10 shrink-0 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-dark transition-colors">
             Karşılaştır ({items.length}/{COMPARE_MAX})
           </Link>
         ) : (

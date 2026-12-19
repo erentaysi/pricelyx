@@ -4,8 +4,13 @@ import { Metadata } from "next";
 import { ListingHeader, ProductGrid, EmptyState } from "@/app/components/Listing";
 import { generateSeoSlug } from "@/lib/utils";
 
-export const revalidate = 3600;
+export const revalidate = 21600; // 6 saat: fiyatlar günde iki kez gelir; saatlik yenileme Vercel önbellek yazma ücretini şişiriyordu
 export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
+
+// Boş liste şart: Next 14 onsuz bu sayfayı önbelleğe almaz, her ziyarette yeniden üretir.
+export async function generateStaticParams() {
+  return [];
+}
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const { data: allVendors } = await supabase.from("vendors").select("name");

@@ -136,7 +136,7 @@ export default async function Home() {
             {NAV_CATEGORIES.slice(0, 16).map((c, i) => (
               <Link
                 key={c.slug}
-                href={routes.category(c.slug)}
+                prefetch={false} href={routes.category(c.slug)}
                 className={`flex flex-col items-center gap-1.5 rounded-xl border border-slate-200 px-1 py-3 text-center hover:border-primary/40 hover:bg-primary/5 transition-colors ${i >= 8 ? 'hidden lg:flex' : ''}`}
               >
                 <c.icon className="w-6 h-6 text-primary" aria-hidden="true" />
