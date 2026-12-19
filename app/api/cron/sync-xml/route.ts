@@ -184,9 +184,8 @@ async function dispatch(request: Request, authHeader: string) {
   const results = settled.map((s, i) =>
     s.status === 'fulfilled' ? s.value : { vendor: vendors[i].name, status: 'error', error: String(s.reason) }
   );
-  // Ürün kartlarındaki "N mağazada / en ucuz" özetleri: 30 günü geçip bayatlayan fiyatlar da düşsün.
-  const { data: offersUpdated } = await supabase.rpc('refresh_all_product_offers');
-  return NextResponse.json({ success: true, results, lanes, offersUpdated });
+  // Ürün kartı özetleri (en ucuz fiyat, mağaza sayısı) burada değil, pg_cron 'refresh-product-offers' işiyle yenilenir (API'nin 8 sn sınırına takılıyordu).
+  return NextResponse.json({ success: true, results, lanes });
 }
 
 async function syncOne(vendorId: number) {
