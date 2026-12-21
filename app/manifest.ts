@@ -4,7 +4,7 @@ import type { MetadataRoute } from 'next';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'Piinti: Fiyat Karşılaştırma',
+    name: 'Piinti',
     short_name: 'Piinti',
     description: 'Aynı ürünün mağazalardaki güncel fiyatlarını ve fiyat geçmişini karşılaştırın.',
     lang: 'tr',
