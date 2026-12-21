@@ -29,6 +29,7 @@ import {
   priceDate, 
   isPriceStale, 
   isAmazonPrice,
+  latestPerListing,
   formatPriceDate, 
   getPriceTimeAgoText, 
   STALE_PRICE_THRESHOLD_DAYS 
@@ -107,7 +108,7 @@ const getProductPageData = cache(async (slug: string) => {
   if (prices.error) throw new Error(`[urun] Fiyatlar okunamadı (${slug}): ${prices.error.message}`);
   if (history.error) console.error(`[UrunDetay] Fiyat geçmişi hatası (${slug}):`, history.error);
 
-  return { product, familyPrices: prices.data || [], familyHistoryRaw: history.data || [], realReviews: reviews.data };
+  return { product, familyPrices: latestPerListing(prices.data || []), familyHistoryRaw: history.data || [], realReviews: reviews.data };
 });
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {

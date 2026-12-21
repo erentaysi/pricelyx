@@ -66,6 +66,20 @@ export function isAmazonPrice(p: PriceRecordLike | null | undefined): boolean {
 }
 
 /**
+ * Aynı ilanın (aynı mağaza, aynı link) yalnız en yeni kaydını bırakır.
+ * Birleştirilmiş kartların her birinde aynı ilanın eski fiyatı kalabiliyor; eski kayıt listede tekrar ve yanlış "en ucuz" üretir.
+ */
+export function latestPerListing<T extends PriceRecordLike>(rows: T[]): T[] {
+  const latest = new Map<string, T>();
+  for (const row of rows) {
+    const key = `${row.vendor_id}|${row.product_url}`;
+    const prev = latest.get(key);
+    if (!prev || (priceDate(row)?.getTime() ?? 0) > (priceDate(prev)?.getTime() ?? 0)) latest.set(key, row);
+  }
+  return Array.from(latest.values());
+}
+
+/**
  * Fiyatın güncelleme tarihini Türkçe okunabilir formata çevirir.
  */
 export function formatPriceDate(p: PriceRecordLike | null | undefined): string {
