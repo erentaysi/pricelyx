@@ -13,6 +13,7 @@ const REPO = 'erentaysi/pricelyx';
 // GitHub iş akışları ve en fazla kaç saatte bir başarılı çalışmaları beklenir (GitHub zamanlaması saatlerce gecikebiliyor).
 const WORKFLOWS: Array<{ file: string; label: string; maxHours: number }> = [
   { file: 'koctas_sync.yml', label: 'Koçtaş fiyat güncellemesi (GitHub)', maxHours: 36 },
+  { file: 'barcode_feeds_sync.yml', label: 'D&R fiyat güncellemesi (GitHub)', maxHours: 36 },
   { file: 'social_reel.yml', label: 'Reels videosu (GitHub)', maxHours: 36 },
 ];
 const PAGES = ['/', '/kategori/elektronik', '/marka/philips', '/blog', '/kampanyalar'];

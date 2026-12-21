@@ -1,0 +1,34 @@
+name: Barcode Feeds Sync
+
+# Büyük ReklamAction feed'leri (D&R ~320 MB) Vercel'e sığmaz: burada günde bir okunur.
+# Yalnızca barkodu sitedeki bir ürünle aynı olan satırlar yazılır, ürün açılmaz (scripts/feeds/barcode-feed.mjs).
+# Feed başına günde en çok 15 indirme hakkı var; bu iş günde 1 kullanır.
+on:
+  schedule:
+    - cron: '50 4 * * *' # 07:50 TR (feed 00:00'da yenilenir; Koçtaş 07:20'de)
+  workflow_dispatch:
+
+concurrency:
+  group: barcode-feeds-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: D&R
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/feeds/barcode-feed.mjs --vendor="D&R" --min-items=100000
