@@ -94,9 +94,9 @@ async function apifyUsage() {
 }
 
 async function run() {
-  const targets = JSON.parse(readFileSync(`${DIR}/plan.json`, 'utf8')).filter((t) => !t.linked[VENDOR]).slice(0, Number(opt('max', 1e9)));
+  const targets = JSON.parse(readFileSync(`${DIR}/plan.json`, 'utf8')).filter((t) => !t.linked[VENDOR]).slice(Number(opt('skip', 0))).slice(0, Number(opt('max', 1e9)));
   const queries = [...new Set(targets.map((t) => t.query))];
-  const estimate = queries.length * LIMIT * mp.costPerItemUsd;
+  const estimate = queries.length * LIMIT * Number(opt('cost', mp.costPerItemUsd)); // --cost: aktörün güncel kalem fiyatı (21 Ara TY ≈ 0,0004 $)
   const u = await apifyUsage();
   console.log(`Apify bu ay: ${u.used.toFixed(2)} / ${u.max} $ (yenilenme ${u.resets}); bu arama ≈ ${estimate.toFixed(2)} $`);
   if (u.used + estimate > u.max - 0.25) throw new Error('Bütçe yetmiyor: arama başlatılmadı.');
