@@ -18,7 +18,7 @@
     "test:brochures": "node --test lib/brochures/parse.test.js",
     "test:summary": "node --test lib/price-summary.test.js lib/own-history.test.js lib/offer-color.test.js",
     "test:scrapers": "node --test scripts/scrapers/targets.test.js",
-    "test:feeds": "node --test lib/feeds/feed-formats.test.js lib/feeds/troy-brand.test.js lib/feeds/store-adapt.test.js",
+    "test:feeds": "node --test lib/feeds/feed-formats.test.js lib/feeds/troy-brand.test.js lib/feeds/store-adapt.test.js lib/feeds/sport-stores.test.js",
     "test:sync": "node --test lib/feeds/sync-vendor.test.mjs",
     "test:uptime": "node --test lib/monitoring/uptime.test.mjs",
     "test:report": "node --test lib/monitoring/google-report.test.mjs",

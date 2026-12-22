@@ -16,6 +16,7 @@ import { sharkNinjaTitle } from '@/lib/feeds/sharkninja-title';
 import { samsungTitle } from '@/lib/feeds/samsung-title';
 import { boschTitle, boschBrand } from '@/lib/feeds/bosch-title';
 import { troyBrand } from '@/lib/feeds/troy-brand';
+import { codesFromUrl } from '@/lib/feeds/sport-stores';
 import { adaptStoreItem } from '@/lib/feeds/store-adapt';
 import { parseRobots, isAllowed, type Robots } from '@/lib/feeds/robots';
 
@@ -180,7 +181,7 @@ async function refreshSitemapQueue(supabase: SupabaseClient, vendor: VendorRow, 
     const rows = urls.slice(i, i + 1000).map((url) => ({
       vendor_id: vendor.id,
       url,
-      priority: Array.from(fingerprint({ title: titleFromUrl(url) }).modelCodes).some((c) => codes.has(c)) ? 1 : 0,
+      priority: [...Array.from(fingerprint({ title: titleFromUrl(url) }).modelCodes), ...codesFromUrl(url)].some((c) => codes.has(c)) ? 1 : 0,
     }));
     const { error, count } = await supabase.from('sitemap_queue').upsert(rows, { onConflict: 'vendor_id,url', ignoreDuplicates: true, count: 'exact' });
     if (error) throw new Error(`Sitemap sırası yazılamadı: ${error.message}`);
