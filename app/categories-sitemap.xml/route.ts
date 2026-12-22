@@ -36,6 +36,9 @@ export async function GET() {
     <loc>${baseUrl}/magaza${path}</loc>
     <lastmod>${lastmod}</lastmod>
   </url>`).join('') : ''}
+  <url>
+    <loc>${baseUrl}/brosurler</loc>
+  </url>
 </urlset>`;
 
   return new NextResponse(xml, {

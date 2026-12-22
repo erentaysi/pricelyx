@@ -13,6 +13,7 @@ import BarcodeScanButton from './BarcodeScanButton';
 const NAV_LINKS = [
   { name: 'Tüm Ürünler', href: '/urunler' },
   { name: 'Kampanyalar', href: '/kampanyalar' },
+  { name: 'Broşürler', href: '/brosurler' },
   { name: 'Rehber', href: '/blog' },
 ];
 
@@ -190,13 +191,13 @@ export default function Navbar() {
             )}
           </div>
 
-          <div className="hidden md:block flex-1 max-w-2xl">
+          <div className="hidden md:block flex-1 min-w-0 max-w-2xl">
             <HeaderSearch />
           </div>
 
           <nav className="hidden lg:flex items-center gap-1 ml-auto" aria-label="Ana menü">
             {NAV_LINKS.map((l) => (
-              <Link key={l.href} prefetch={false} href={l.href} className={`px-3 h-11 flex items-center whitespace-nowrap text-sm font-medium rounded-lg hover:bg-slate-100 transition-colors ${pathname?.startsWith(l.href) ? 'text-primary' : 'text-slate-600'}`}>
+              <Link key={l.href} prefetch={false} href={l.href} className={`px-2 xl:px-3 h-11 flex items-center whitespace-nowrap text-sm font-medium rounded-lg hover:bg-slate-100 transition-colors ${pathname?.startsWith(l.href) ? 'text-primary' : 'text-slate-600'}`}>
                 {l.name}
               </Link>
             ))}

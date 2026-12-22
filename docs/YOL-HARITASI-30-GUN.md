@@ -75,6 +75,8 @@ Mağaza cevabı beklemeyen işlerin hepsi bitti (1–11, 15–16, 17–19, 23–
 
 Eldeki feed'lerde barkod ve kesin model koduyla birleştirilebilecekler birleştirildi (son iki tur 3+ mağazalı ürünü yalnız 579'dan 585'e çıkardı); 3+ ve 5+ hedefleri yeni mağaza gelmeden tutmaz.
 22 Aralık'ta plana ek yapıldı: 44 mağaza sayfası ve mağaza listesi (/magaza), 17 yeni fiyat rehberi, ana kategori ve kategori + marka sayfalarında gerçek sayılar.
+Boyner, IKEA ve Beymen eklendi (katalogları doluyor). Fiyat düşüşü yalnız aynı mağazanın kendi geçmişinden hesaplanıyor, Amazon mağaza sayısına giriyor.
+Market broşürleri sayfası (/brosurler) hazır. 6 yanlış mağaza fiyatı doğru karta taşındı; parça ve teşhir ürünü artık barkodu tutsa da ana ürüne bağlanmıyor. English Home stoğu sayfadan okunuyor.
 Kalan: yeni mağaza feed'leri (12–14 ve 20–22. günler), 13–14 Ocak son ölçüm.
 
 ## Kural

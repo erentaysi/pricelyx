@@ -109,6 +109,7 @@ function Footer() {
             <ul className="space-y-2">
               <li><Link href="/urunler" className={col}>Tüm ürünler</Link></li>
               <li><Link href="/kampanyalar" className={col}>Kampanyalar</Link></li>
+              <li><Link href="/brosurler" prefetch={false} className={col}>Market broşürleri</Link></li>
               <li><Link href="/blog" className={col}>Rehber & Blog</Link></li>
               <li><Link href="/hakkimizda" className={col}>Hakkımızda</Link></li>
               <li><Link href="/iletisim" className={col}>İletişim</Link></li>
