@@ -31,6 +31,7 @@ import {
   isAmazonPrice,
   latestPerListing,
   buyableOffers,
+  allSoldOut,
   formatPriceDate, 
   getPriceTimeAgoText, 
   STALE_PRICE_THRESHOLD_DAYS 
@@ -188,6 +189,9 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   // Amazon'un fiyatı gösterilemiyorsa (24 saatten eski ya da bilinmiyor) Amazon daha ucuz olabilir:
   // bu durumda sayfanın hiçbir yerinde kesin "en ucuz" denmez.
   const amazonPriceHidden = validPrices.some((p: any) => isAmazonPrice(p) && (p.isStale || !(Number(p.price) > 0)));
+  // Güncel fiyatı olan mağazaların hiçbirinde stok yok: sayfanın hiçbir yerinde "en ucuz" ya da "hemen al" denmez
+  const soldOut = allSoldOut(freshPrices);
+  const soldOutText = amazonPriceHidden ? 'Fiyatını bildiğimiz mağazalarda şu an stokta yok' : 'Takip ettiğimiz mağazalarda şu an stokta yok';
   const highestPrice = freshPrices.length > 0 ? Math.max(...freshPrices.map((p: any) => p.price)) : 0;
   // Stokta olmayanlar listenin sonunda
   const sortedPrices = [...validPrices].sort((a: any, b: any) => Number(a.in_stock === false) - Number(b.in_stock === false) || a.price - b.price);
@@ -311,7 +315,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
         name: `${product.title} en ucuz nerede?`,
         acceptedAnswer: {
           '@type': 'Answer',
-          text: `${product.title} için ${amazonPriceHidden ? 'fiyatı bilinen mağazalar arasında ' : ''}en düşük fiyat şu an ${lowestPrice > 0 ? trPrice(lowestPrice) : 'bulunamadı'}. Tüm mağaza fiyatlarını Piinti üzerinden karşılaştırabilirsiniz.`
+          text: soldOut ? `${product.title}: ${soldOutText.toLocaleLowerCase('tr')}. Son görülen en düşük fiyat ${trPrice(lowestPrice)}.` : `${product.title} için ${amazonPriceHidden ? 'fiyatı bilinen mağazalar arasında ' : ''}en düşük fiyat şu an ${lowestPrice > 0 ? trPrice(lowestPrice) : 'bulunamadı'}. Tüm mağaza fiyatlarını Piinti üzerinden karşılaştırabilirsiniz.`
         }
       },
       {
@@ -334,7 +338,9 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
     ]
   };
 
-  const analytics = analyzePriceTrend(recentHistory, lowestPrice);
+  const analytics = soldOut
+    ? { trend: 'insufficient_data', title: 'Şu an stokta yok', message: 'Ürün yeniden stoğa girdiğinde fiyat değerlendirmesi yapılır.', color: 'slate', actionText: '' }
+    : analyzePriceTrend(recentHistory, lowestPrice);
   const trendTone: Record<string, string> = {
     emerald: 'border-emerald-200 bg-emerald-50 text-emerald-800',
     rose: 'border-rose-200 bg-rose-50 text-rose-800',
@@ -422,7 +428,17 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
             )}
 
             <div className="mt-4 md:mt-auto rounded-xl border border-slate-200 bg-slate-50 p-4">
-              {lowestPrice > 0 && bestStorePrice ? (
+              {soldOut && bestStorePrice ? (
+                <>
+                  <p className="text-lg font-semibold text-rose-700">{soldOutText}</p>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Son görülen {freshStoreCount > 1 ? 'en düşük ' : ''}fiyat: <span className="font-semibold text-slate-800">{trPrice(lowestPrice)}</span>
+                    {bestStorePrice.vendors?.name && <> · {bestStorePrice.vendors.name}</>}
+                    {bestStorePrice.timeAgoText && <> · {bestStorePrice.timeAgoText}</>}
+                  </p>
+                  {amazonPriceHidden && <p className="mt-1 text-xs text-slate-600">Bu ürün Amazon&apos;da da var. Stok ve fiyat için Amazon&apos;a da bakın.</p>}
+                </>
+              ) : lowestPrice > 0 && bestStorePrice ? (
                 <>
                   <p className="text-[13px] text-slate-600">
                     {freshStoreCount > 1 ? `${amazonPriceHidden ? 'Fiyatı bilinen ' : ''}${freshStoreCount} mağaza içinde en ucuz` : 'Güncel fiyat'}
@@ -450,9 +466,9 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                     href={buildOutboundLink(bestLink.vendors?.name || '', bestLink.product_url, { productAffiliateUrl: bestLink.affiliate_url }).url}
                     productId={bestLink.product_id || product.id}
                     vendorId={bestLink.vendor_id || bestLink.vendors?.id}
-                    className="inline-flex items-center justify-center gap-1.5 h-12 px-6 rounded-lg bg-accent hover:bg-accent-dark text-white font-semibold whitespace-nowrap transition-colors"
+                    className={`inline-flex items-center justify-center gap-1.5 h-12 px-6 rounded-lg font-semibold whitespace-nowrap transition-colors ${soldOut ? 'border border-slate-300 bg-white text-slate-800 hover:border-primary hover:text-primary' : 'bg-accent hover:bg-accent-dark text-white'}`}
                   >
-                    {freshStoreCount > 1 && !amazonPriceHidden ? 'En ucuz mağazaya git' : 'Mağazaya git'} <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    {soldOut ? 'Mağazada kontrol et' : freshStoreCount > 1 && !amazonPriceHidden ? 'En ucuz mağazaya git' : 'Mağazaya git'} <ArrowRight className="w-4 h-4" aria-hidden="true" />
                   </OutboundLink>
                 )}
                 {rawPrices.length > 1 && (
@@ -469,7 +485,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
             </div>
 
             <div className="mt-3">
-              <PriceBadges priceHistory={recentHistory} currentPrice={lowestPrice} windowDays={30} />
+              {!soldOut && <PriceBadges priceHistory={recentHistory} currentPrice={lowestPrice} windowDays={30} />}
             </div>
           </div>
         </section>
@@ -537,7 +553,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
               )}
             </section>
 
-            <ScoreWidget productId={product.id} hideBestPriceBadge={amazonPriceHidden} />
+            <ScoreWidget productId={product.id} hideBestPriceBadge={amazonPriceHidden || soldOut} />
 
             <section className="bg-white border border-slate-200 rounded-xl p-4">
               <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -566,8 +582,8 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
         <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 text-sm text-slate-600 leading-relaxed">
           <h2 className="text-base font-bold text-slate-900 mb-2">{product.title} fiyat bilgisi</h2>
           <p>
-            Piinti&apos;de <strong>{product.title}</strong> için {lowestPrice > 0 && bestStorePrice ? <>en düşük fiyat şu an {bestStorePrice.vendors?.name} mağazasında <strong>{trPrice(lowestPrice)}</strong>.</> : 'son 30 günde güncellenmiş fiyat bulunmuyor.'}
-            {highestPrice > lowestPrice && lowestPrice > 0 && <> Aynı ürünün en pahalı fiyatı <strong>{trPrice(highestPrice)}</strong>.</>}
+            Piinti&apos;de <strong>{product.title}</strong> için {soldOut && bestStorePrice ? <>{soldOutText.toLocaleLowerCase('tr')}. Son görülen en düşük fiyat {bestStorePrice.vendors?.name} mağazasında <strong>{trPrice(lowestPrice)}</strong>.</> : lowestPrice > 0 && bestStorePrice ? <>en düşük fiyat şu an {bestStorePrice.vendors?.name} mağazasında <strong>{trPrice(lowestPrice)}</strong>.</> : 'son 30 günde güncellenmiş fiyat bulunmuyor.'}
+            {!soldOut && highestPrice > lowestPrice && lowestPrice > 0 && <> Aynı ürünün en pahalı fiyatı <strong>{trPrice(highestPrice)}</strong>.</>}
             {' '}Fiyat geçmişi grafiğinden ürünün son aylardaki fiyat değişimini inceleyebilirsiniz.
           </p>
         </section>

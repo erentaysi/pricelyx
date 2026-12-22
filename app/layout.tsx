@@ -12,6 +12,10 @@ import GoogleAnalytics from './components/GoogleAnalytics';
 import ServiceWorkerRegister from './components/ServiceWorkerRegister';
 import { Suspense } from 'react';
 import { SITE_URL } from '@/lib/routes';
+import { generateSeoSlug } from '@/lib/utils';
+
+// Sabit liste: alt kısım her sayfada var, veritabanına gitmesin. Tamamı /magaza sayfasında.
+const FOOTER_STORES = ['Hepsiburada', 'Trendyol', 'Teknosa', 'Vatan Bilgisayar', 'Turkcell', 'D&R', 'Karaca', 'Gratis', 'Rossmann', 'Koçtaş', 'English Home', 'Sportive', 'Puma', 'itopya', 'Troy', 'Boyner', 'IKEA', 'Beymen'];
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -130,6 +134,16 @@ function Footer() {
             {ALL_CATEGORIES.map((c) => (
               <li key={c.slug}><Link href={`/kategori/${c.slug}`} prefetch={false} className={col}>{c.name}</Link></li>
             ))}
+          </ul>
+        </nav>
+
+        <nav aria-label="Mağazalar" className="mt-8">
+          <h2 className="text-sm font-bold text-slate-900 mb-3">Mağazalar</h2>
+          <ul className="flex flex-wrap gap-x-5 gap-y-2">
+            {FOOTER_STORES.map((name) => (
+              <li key={name}><Link href={`/magaza/${generateSeoSlug(name)}`} prefetch={false} className={col}>{name}</Link></li>
+            ))}
+            <li><Link href="/magaza" prefetch={false} className={col}>Tüm mağazalar</Link></li>
           </ul>
         </nav>
 

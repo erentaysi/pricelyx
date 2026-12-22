@@ -61,7 +61,7 @@ async function isSafeUrl(targetUrl: string): Promise<boolean> {
 }
 
 // Güvenli XML Fetch İşlemi (SSRF, Redirect ve DoS korumalı)
-export async function fetchSecureXml(urlStr: string, redirectCount = 0): Promise<string> {
+export async function fetchSecureXml(urlStr: string, redirectCount = 0, maxBytes = MAX_FILE_SIZE): Promise<string> {
   if (redirectCount > MAX_REDIRECTS) {
     throw new Error('Too many redirects');
   }
@@ -80,7 +80,7 @@ export async function fetchSecureXml(urlStr: string, redirectCount = 0): Promise
     if (!location) throw new Error('Redirect hedefi (Location) bulunamadı.');
     
     const nextUrl = new URL(location, urlStr).toString();
-    return fetchSecureXml(nextUrl, redirectCount + 1);
+    return fetchSecureXml(nextUrl, redirectCount + 1, maxBytes);
   }
 
   if (!response.ok) {
@@ -102,8 +102,8 @@ export async function fetchSecureXml(urlStr: string, redirectCount = 0): Promise
     
     if (value) {
       receivedLength += value.length;
-      if (receivedLength > MAX_FILE_SIZE) {
-        throw new Error('Dosya boyutu sınırı aşıldı (Maksimum 10MB)');
+      if (receivedLength > maxBytes) {
+        throw new Error(`Dosya boyutu sınırı aşıldı (Maksimum ${Math.round(maxBytes / 1048576)}MB)`);
       }
       chunks.push(value);
     }

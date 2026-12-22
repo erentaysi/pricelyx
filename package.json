@@ -17,19 +17,19 @@
     "test:clicks": "node --test lib/rate-limit.test.js",
     "test:summary": "node --test lib/price-summary.test.js lib/offer-color.test.js",
     "test:scrapers": "node --test scripts/scrapers/targets.test.js",
-    "test:feeds": "node --test lib/feeds/feed-formats.test.js lib/feeds/troy-brand.test.js",
+    "test:feeds": "node --test lib/feeds/feed-formats.test.js lib/feeds/troy-brand.test.js lib/feeds/store-adapt.test.js",
     "test:sync": "node --test lib/feeds/sync-vendor.test.mjs",
     "test:uptime": "node --test lib/monitoring/uptime.test.mjs",
     "test:report": "node --test lib/monitoring/google-report.test.mjs",
     "test:pagination": "node --test lib/pagination.test.js",
-    "test:seo": "node --test lib/product-seo.test.js",
+    "test:seo": "node --test lib/product-seo.test.js lib/listing-insights.test.js lib/store-query.test.js",
     "test:security": "node --test lib/xml-security.test.js",
     "test:series": "node --test lib/price-series.test.js",
     "test:alerts": "node --test lib/alerts/notification-providers.test.js",
     "test:marketplaces": "node --test lib/marketplaces/apify-refresh.test.js",
     "test:social": "node --test lib/social/listing-match.test.js",
     "test:variants": "node --test lib/variants.test.js",
-    "test:search": "node --test lib/search-correct.test.js"
+    "test:search": "node --test lib/search-correct.test.js lib/search.test.js"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.2",

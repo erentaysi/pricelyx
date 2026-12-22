@@ -29,11 +29,37 @@ export function asBarcode(q: string | undefined): string | null {
  * Kelimeleri sorguya ekler. Düz kelime ("utu", "128") yalnız kelime başında eşleşir: "utu" "Futura"yı bulmaz.
  * Harf ve rakam karışık model kodu ("wh1000xm5") her yerde aranır; noktalamasız biçim de search_norm'da durur.
  * Kelimeler yalnız a-z0-9 içerir (searchTokens), bu yüzden düzenli ifadeye güvenle konur.
+ * ordered: kelimeler yazıldığı sırada. "dst 7510", "wh 1000 xm5" gibi aralıklı yazılan kod, bitişik yazılanı da bulur.
  */
-export function applySearchTokens<Q extends { ilike: Function; filter: Function }>(query: Q, tokens: string[]): Q {
+export function applySearchTokens<Q extends { ilike: Function; filter: Function }>(query: Q, tokens: string[], ordered = false): Q {
   let q: any = query;
-  for (const t of tokens) {
-    q = /[a-z]/.test(t) && /\d/.test(t) ? q.ilike('search_norm', `%${t}%`) : q.filter('search_norm', 'imatch', `\\m${t}`);
-  }
+  tokens.forEach((t, i) => {
+    const prev = ordered ? tokens[i - 1] : undefined;
+    // Önceki kelimeyle sınırı harf/rakam geçişi: "dst|7510", "1000|xm5"
+    const joined = prev && /[a-z]$/.test(prev) !== /^[a-z]/.test(t) ? `|${prev}${t}` : '';
+    // 3 harften kısa kod ("s8") her yerde aranırsa dizin işe yaramaz ve sorgu zaman aşımına düşer: kelime başında aranır.
+    const code = /[a-z]/.test(t) && /\d/.test(t) && t.length > 3;
+    q = code ? q.ilike('search_norm', `%${t}%`) : q.filter('search_norm', 'imatch', `\\m${t}${joined}`);
+  });
   return q;
+}
+
+type RankRow = { store_count?: number | null; best_price?: number | string | null; created_at?: string | null };
+
+/** Bu kadardan az eşleşme sırasız çekilip burada sıralanır (PostgREST da bir seferde en çok 1000 satır verir). */
+export const RANK_LIMIT = 1000;
+
+/**
+ * Liste sıralamasının aynısı (recommended: çok mağaza, ucuz, yeni; fiyatsızlar kendi grubunun sonunda).
+ * Az eşleşmeli aramada sıralamayı veritabanından istemek bütün ürünleri gezdirip 3 sn sınırına takılıyordu ("ps5", "nayk").
+ */
+export function rankRows<T extends RankRow>(rows: T[], sort = 'recommended'): T[] {
+  const price = (r: T) => (r.best_price == null ? Infinity : Number(r.best_price));
+  const cmp = (a: number, b: number) => (a === b ? 0 : a < b ? -1 : 1);
+  return [...rows].sort((a, b) => {
+    if (sort === 'price_asc') return cmp(price(a), price(b));
+    if (sort === 'price_desc') return cmp(price(b), price(a));
+    return cmp(b.store_count ?? 0, a.store_count ?? 0) || cmp(price(a), price(b))
+      || cmp(Date.parse(b.created_at || '') || 0, Date.parse(a.created_at || '') || 0);
+  });
 }

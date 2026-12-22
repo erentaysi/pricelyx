@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { SITE_URL } from '@/lib/routes';
+import { getStores } from '@/lib/stores';
 
 export const revalidate = 3600;
 
@@ -13,7 +14,11 @@ export async function GET() {
     .select('slug, products!inner(id)')
     .not('slug', 'is', null)
     .gt('products.store_count', 0)
+    .is('products.canonical_id', null) // kategori dizini yalnız ana ürünleri kapsar
     .limit(1, { foreignTable: 'products' });
+
+  // Mağaza sayfaları (/magaza/...) da burada. Okunamazsa kategoriler yine de verilir.
+  const stores = await getStores().catch(() => []);
 
   // Fiyatlar her gün yenilenir. lastmod yokken Google sayfaları Ağustos'tan beri (eski noindex hâliyle) okumamıştı.
   const lastmod = new Date().toISOString().slice(0, 10);
@@ -26,6 +31,11 @@ export async function GET() {
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>`).join('')}
+  ${stores.length ? ['', ...stores.map((s) => `/${s.slug}`)].map((path) => `
+  <url>
+    <loc>${baseUrl}/magaza${path}</loc>
+    <lastmod>${lastmod}</lastmod>
+  </url>`).join('') : ''}
 </urlset>`;
 
   return new NextResponse(xml, {

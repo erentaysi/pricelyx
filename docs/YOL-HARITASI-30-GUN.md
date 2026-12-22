@@ -61,6 +61,22 @@ Başvuru metni: `docs/buyuk-magaza-basvuru.md` (tek metin, yalnız mağaza adı 
 
 Her çarşamba 09:15: Telegram haftalık Google raporu (zaten çalışıyor). O gün plana göre neredeyiz, bir satırla.
 
+## Durum: 22 Aralık (7. gün)
+
+Mağaza cevabı beklemeyen işlerin hepsi bitti (1–11, 15–16, 17–19, 23–25 ve 26–27. günler). Yıl sonu yazısı yayında, paylaşımı sahibinde.
+
+| Ölçüm | 22 Aralık | Hedef (14 Ocak) |
+|---|---|---|
+| Google günlük tıklama (14–20 Ara ortalaması) | 29 | 60 |
+| 2+ mağazada ürün | 7.486 | – |
+| 3+ mağazada ürün | 585 | 2.000 |
+| Elektronikte 5+ mağazalı ürün | 18 | 300 |
+| Bağlı büyük mağaza (yeni) | 0 | 2 |
+
+Eldeki feed'lerde barkod ve kesin model koduyla birleştirilebilecekler birleştirildi (son iki tur 3+ mağazalı ürünü yalnız 579'dan 585'e çıkardı); 3+ ve 5+ hedefleri yeni mağaza gelmeden tutmaz.
+22 Aralık'ta plana ek yapıldı: 44 mağaza sayfası ve mağaza listesi (/magaza), 17 yeni fiyat rehberi, ana kategori ve kategori + marka sayfalarında gerçek sayılar.
+Kalan: yeni mağaza feed'leri (12–14 ve 20–22. günler), 13–14 Ocak son ölçüm.
+
 ## Kural
 
 - Mağaza cevapları plandan bağımsız gelir: cevap gelince o gün feed bağlamaya geçilir, sıradaki iş bir gün kayar.

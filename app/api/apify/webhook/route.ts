@@ -3,13 +3,48 @@ import { selfOrigin } from '@/lib/routes';
 import { timingSafeEqual } from 'crypto';
 import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { upsertPriceAndHistory } from '@/lib/matching/price-writer';
-import { MARKETPLACES, mapItem, urlKey, webhookSecret } from '@/lib/marketplaces/apify-refresh';
+import { MARKETPLACES, mapItem, missedLinks, stockAfterMiss, urlKey, webhookSecret } from '@/lib/marketplaces/apify-refresh';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
 export const maxDuration = 300;
 
 const APIFY = 'https://api.apify.com/v2';
+
+const HEPSIBURADA = 3;
+
+/**
+ * Sorunsuz biten Hepsiburada turunda sonuç gelmeyen linklerin stoğu: ilk seferde bilinmiyor, ikincide stokta yok.
+ * Fiyat ve tarih değişmez. Tur başladıktan sonra başka yoldan güncellenen satıra dokunulmaz.
+ */
+async function markMissedStock(run: any, auth: Record<string, string>): Promise<number> {
+  const get = (path: string) => fetch(`${APIFY}/${path}`, { headers: auth, signal: AbortSignal.timeout(40_000) })
+    .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const input = await get(`key-value-stores/${run.defaultKeyValueStoreId}/records/INPUT`);
+  const requested: string[] = (Array.isArray(input?.startUrls) ? input.startUrls : []).map((u: any) => (typeof u === 'string' ? u : u?.url)).filter(Boolean);
+  if (!requested.length || !run.startedAt) return 0;
+  const items: any[] = [];
+  for (;;) {
+    const page = await get(`datasets/${run.defaultDatasetId}/items?clean=1&fields=url,source_context&offset=${items.length}&limit=2000`);
+    if (!Array.isArray(page)) return 0; // eksik liste ile "gelmedi" denmez
+    items.push(...page);
+    if (page.length < 2000) break;
+  }
+  const missed = missedLinks(requested, items);
+  let changed = 0;
+  for (let i = 0; i < missed.length; i += 50) {
+    const { data: rows } = await supabase.from('product_prices').select('id, in_stock')
+      .eq('vendor_id', HEPSIBURADA).in('product_url', missed.slice(i, i + 50)).lt('last_updated_at', run.startedAt);
+    for (const next of [null, false] as const) {
+      const ids = (rows || []).filter((r) => r.in_stock !== false && stockAfterMiss(r.in_stock) === next).map((r) => r.id);
+      if (!ids.length) continue;
+      const { data: upd } = await supabase.from('product_prices').update({ in_stock: next })
+        .in('id', ids).lt('last_updated_at', run.startedAt).select('id');
+      changed += upd?.length || 0;
+    }
+  }
+  return changed;
+}
 
 function authorized(request: Request): boolean {
   const expected = webhookSecret(process.env.CRON_SECRET);
@@ -155,16 +190,19 @@ export async function GET(request: Request) {
     return NextResponse.json({ partial: true, vendor: mp.name, next_offset: offset, ...stats });
   }
 
-  await supabase.from('apify_runs').update({
+  const { data: closed } = await supabase.from('apify_runs').update({
     ...stats, next_offset: offset, status: 'done', finished_at: new Date().toISOString(),
     cost_usd: Number.isFinite(costUsd) ? costUsd : null, note: partialNote,
-  }).eq('run_id', runId);
+  }).eq('run_id', runId).eq('status', 'started').select('run_id');
+  // Defteri kapatan istek yapar: aynı tur iki kez sayılıp "bilinmiyor" hemen "stokta yok"a dönmesin
+  const missedStock = closed?.length && vendorId === HEPSIBURADA && status === 'SUCCEEDED'
+    ? await markMissedStock(run.data, auth).catch(() => 0) : 0;
   await supabase.from('feed_sync_logs').insert({
     vendor_id: vendorId,
     status: stats.updated > 0 ? 'success' : 'error',
-    error_details: `${partialNote ? partialNote + '. ' : ''}Apify tazeleme: ${stats.items} sonuç, ${stats.updated} fiyat, ${stats.ratings} puan, ${stats.unmatched} eşleşmeyen link`,
+    error_details: `${partialNote ? partialNote + '. ' : ''}Apify tazeleme: ${stats.items} sonuç, ${stats.updated} fiyat, ${stats.ratings} puan, ${stats.unmatched} eşleşmeyen link${missedStock ? `, ${missedStock} sonuçsuz linkin stoğu güncellendi` : ''}`,
     items_processed: stats.updated,
     items_rejected: stats.rejected + stats.unmatched,
   });
-  return NextResponse.json({ vendor: mp.name, ...stats });
+  return NextResponse.json({ vendor: mp.name, ...stats, missedStock });
 }

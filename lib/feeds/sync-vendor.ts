@@ -16,6 +16,7 @@ import { sharkNinjaTitle } from '@/lib/feeds/sharkninja-title';
 import { samsungTitle } from '@/lib/feeds/samsung-title';
 import { boschTitle, boschBrand } from '@/lib/feeds/bosch-title';
 import { troyBrand } from '@/lib/feeds/troy-brand';
+import { adaptStoreItem } from '@/lib/feeds/store-adapt';
 import { parseRobots, isAllowed, type Robots } from '@/lib/feeds/robots';
 
 // sitemap: mağazanın sitemap'indeki ürün sayfaları, sayfadaki schema.org Product (JSON-LD) bilgisiyle okunur.
@@ -58,6 +59,7 @@ const SHOPIFY_ITEM_DELAY_MS = 1_500;
 const SITEMAP_ITEM_DELAY_MS = 1_000;
 const SITEMAP_CONCURRENCY = 3;
 const SITEMAP_MAX_FILES = 60;
+const SITEMAP_MAX_BYTES = 30 * 1024 * 1024; // IKEA'nın ürün listesi tek dosyada 13 MB (22 Aralık 2026)
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -148,7 +150,7 @@ async function loadSitemapUrls(sitemapUrl: string, filter: string | null | undef
   const [first, second] = (filter || '').split(' || ');
   const re = first ? new RegExp(first, 'i') : null;
   const pageRe = second ? new RegExp(second, 'i') : null;
-  const root = parseSitemap(await fetchSecureText(sitemapUrl));
+  const root = parseSitemap(await fetchSecureText(sitemapUrl, 0, SITEMAP_MAX_BYTES));
   let pages: string[] = [];
   if (root.isIndex) {
     const files = root.locs.filter((u) => !re || re.test(u)).slice(0, SITEMAP_MAX_FILES);
@@ -160,8 +162,8 @@ async function loadSitemapUrls(sitemapUrl: string, filter: string | null | undef
     pages = root.locs.filter((u) => !re || re.test(u));
   }
   const host = new URL(sitemapUrl).host;
-  // www'li ve www'siz yazım aynı mağazadır (Gürgençler listesi www'siz, sayfaları www'li)
-  const bare = (h: string) => h.replace(/^www\./, '');
+  // www'li ve www'siz yazım aynı mağazadır (Gürgençler listesi www'siz, sayfaları www'li); Boyner'in listesi sitemap.boyner.com.tr'de
+  const bare = (h: string) => h.replace(/^(www|sitemap)\./, '');
   return Array.from(new Set(pages)).filter((u) => { try { return bare(new URL(u).host) === bare(host) && (!pageRe || pageRe.test(u)); } catch { return false; } });
 }
 
@@ -226,7 +228,7 @@ async function sitemapProduct(item: FeedItem, delayMs: number): Promise<FeedItem
     const product = productFromHtml(html, item.url);
     if (product?.title) product.title = [casperTitle, sharkNinjaTitle, samsungTitle, boschTitle].reduce((t, fix) => fix(t, item.url), product.title);
     if (product) product.brand = boschBrand(troyBrand(product.brand, product.title, item.url), item.url);
-    return product;
+    return product && adaptStoreItem(product, html, item.url);
   } catch (e: any) {
     // 429/403: mağaza yavaşlamamızı ya da durmamızı istiyor → bugün bırakılır, ısrar edilmez
     if (e?.status === 429 || e?.status === 403) throw new RateLimitedError(item.url);
@@ -370,6 +372,11 @@ export async function syncVendor(
     let dbFails = 0; // üst üste veritabanı zaman aşımı
     let pageFails = 0; // üst üste açılmayan ürün sayfası
     const noteDbError = (msg: string | undefined) => { if (DB_BUSY_RE.test(msg || '')) dbFails++; };
+    let categoryIds: Promise<Map<string, number>> | null = null; // yalnız mağaza kategori söylerse, turda bir kez okunur
+    const categoryId = async (slug: string) => {
+      categoryIds ??= Promise.resolve(supabase.from('categories').select('id, slug')).then(({ data }) => new Map((data || []).map((c: any) => [c.slug, c.id])));
+      return (await categoryIds).get(slug) ?? null;
+    };
     const specsFilled = new Set<string>(); // aynı turda bir ürüne bir kez yazılır
     const handle = async (raw: FeedItem) => {
       const isSitemap = vendor.source_type === 'sitemap' && !dryRun;
@@ -419,12 +426,15 @@ export async function syncVendor(
         }
         let barcode = cleanBarcode(raw.barcode);
         if (!barcode && vendor.source_type === 'shopify') barcode = cleanBarcode(await shopifyBarcode(raw));
+        const storeCategory = raw.categorySlug ? await categoryId(raw.categorySlug) : null;
         const input = {
           title,
           brand: raw.brand ? sanitizeText(raw.brand) : null,
           barcode,
           imageUrl: raw.image ? sanitizeText(raw.image).replace(/^\/\//, 'https://') : null, // Joker: "//www…" linki sitede açılmıyordu
-          fallbackCategoryId: vendor.default_category_id ?? null,
+          fallbackCategoryId: storeCategory ?? vendor.default_category_id ?? null,
+          categoryId: raw.categoryForced ? storeCategory : null,
+          strict: raw.strictMatch,
           url, // donanım yalnız linkte yazıyorsa oradan okunur
         };
         if (dryRun) {

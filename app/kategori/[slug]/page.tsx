@@ -8,7 +8,7 @@ import { usableStats, summaryText, faqItems, type ListingStats } from '@/lib/lis
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
-import { getCategory, getCategoryPageCount, getCategoryProducts } from '@/lib/category-listing';
+import { getCategory, getCategoryPageCount, getCategoryProducts, getSubcategoryHighlights } from '@/lib/category-listing';
 
 export const revalidate = 21600; // 6 saat: fiyatlar günde iki kez gelir; saatlik yenileme Vercel önbellek yazma ücretini şişiriyordu
 export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
@@ -73,6 +73,7 @@ export default async function CategoryPage({ params }: Props) {
   const pageData = await getCategoryPageData(params.slug);
   if (!pageData) notFound();
   const { category, products, totalPages, stats } = pageData;
+  const { subs, products: subProducts } = await getSubcategoryHighlights(category);
   const summary = stats ? summaryText(category.name, stats) : routes.seoContent.getCategoryDescription(category.name);
   const faqs = stats ? faqItems(category.name, stats) : [];
 
@@ -82,6 +83,7 @@ export default async function CategoryPage({ params }: Props) {
     .select('name, slug, products!inner(id)') // yalnızca ürünü olan kategoriler (boş kategori 404 döner)
     .eq('parent_id', category.parent_id || category.id)
     .neq('id', category.id)
+    .is('products.canonical_id', null) // kategori dizini yalnız ana ürünleri kapsar
     .limit(1, { foreignTable: 'products' })
     .order('name')
     // Tüm kardeşler: 5 ile sınırlıyken Elektronik'in 15 alt kategorisinden bazılarına hiç link gitmiyordu (15 Aralık 2026).
@@ -137,6 +139,14 @@ export default async function CategoryPage({ params }: Props) {
           description={summary}
         />
         <div className="container mx-auto px-4 py-5 space-y-5">
+          {subs.length > 0 && <ChipLinks label="Alt kategoriler:" links={subs.map((s) => ({ name: s.name, href: routes.category(s.slug) }))} />}
+          {subProducts.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-lg font-bold text-slate-900">En çok mağazada karşılaştırılanlar</h2>
+              <ProductGrid products={subProducts} />
+              <h2 className="pt-2 text-lg font-bold text-slate-900">Diğer {category.name} ürünleri</h2>
+            </section>
+          )}
           <ChipLinks label="Markalar:" links={brandSlugs.map((bs, idx) => ({ name: String(brands[idx]), href: routes.categoryBrand(category.slug, bs as string) }))} />
           <ProductGrid products={products} />
           <Pagination page={1} totalPages={totalPages} href={(p) => routes.categoryPage(category.slug, p)} jump />
@@ -148,7 +158,7 @@ export default async function CategoryPage({ params }: Props) {
               Yalnız 2+ mağazada satılanlar
             </Link>
           </div>
-          {relatedCategories && relatedCategories.length > 0 && (
+          {relatedCategories && relatedCategories.length > 0 && subs.length === 0 && (
             <ChipLinks label="Benzer kategoriler:" links={relatedCategories.map((rc) => ({ name: rc.name, href: routes.category(rc.slug) }))} />
           )}
           <ListingFaq title={`${category.name} hakkında sık sorulanlar`} items={faqs} />

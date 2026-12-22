@@ -3,6 +3,8 @@ import { supabase } from '@/lib/supabase';
 import { routes } from '@/lib/routes';
 import { findBrandBySlug, brandSlug } from '@/lib/brands';
 import { ListingHeader, ChipLinks, ProductGrid } from '@/app/components/Listing';
+import ListingFaq from '@/app/components/ListingFaq';
+import { usableStats, summaryText, faqItems, statsFromProducts } from '@/lib/listing-insights';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
@@ -27,7 +29,7 @@ const getCategoryBrandPageData = cache(async (catSlug: string, brandSlugParam: s
   if (!catRes.data || !brand) return null;
   const category = catRes.data;
 
-  const { data: products } = await supabase
+  const [{ data: products }, { data: offers }] = await Promise.all([supabase
     .from('products')
     .select(`
       id, title, slug, image_url, rating, reviews_count,
@@ -42,20 +44,31 @@ const getCategoryBrandPageData = cache(async (catSlug: string, brandSlugParam: s
     .order('store_count', { ascending: false }) // önce çok mağazada güncel fiyatı olanlar
     .order('best_price', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: false })
-    .limit(40);
+    .limit(40),
+  // Özet ve sorular bu markanın bu kategorideki bütün fiyatlı ürünlerinden hesaplanır (listede ilk 40 görünür)
+  supabase
+    .from('products')
+    .select('best_price, product_prices(vendor_id, price, last_updated_at, product_url, vendors(name, blocked_since))')
+    .eq('category_id', category.id)
+    .in('brand_id', brand.ids)
+    .is('canonical_id', null)
+    .gt('best_price', 0)
+    .limit(1000)]);
 
   // Zayıf İçerik Koruması (Thin Content)
   if (!products || products.length === 0) return null;
-  return { category, brand, products };
+  const stats = statsFromProducts((offers || []) as any[]);
+  // 1000 satır sınırına dayandıysa sayı eksik olur: özet gösterilmez
+  return { category, brand, products, stats: usableStats(stats) && stats.n < 1000 ? stats : null };
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const pageData = await getCategoryBrandPageData(params.slug, params.brand_slug);
   if (!pageData) notFound();
-  const { category, brand } = pageData;
+  const { category, brand, stats } = pageData;
 
   const title = `En Ucuz ${brand.name} ${category.name} Fiyatları`;
-  const description = routes.seoContent.getCategoryBrandDescription(category.name, brand.name);
+  const description = stats ? summaryText(`${brand.name} ${category.name}`, stats) : routes.seoContent.getCategoryBrandDescription(category.name, brand.name);
   const canonical = routes.categoryBrandCanonical(params.slug, params.brand_slug);
 
   return {
@@ -70,7 +83,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CategoryBrandPage({ params }: Props) {
   const pageData = await getCategoryBrandPageData(params.slug, params.brand_slug);
   if (!pageData) notFound();
-  const { category, brand, products } = pageData;
+  const { category, brand, products, stats } = pageData;
+  const name = `${brand.name} ${category.name}`;
 
   // Related Brands in this Category
   const { data: relatedProducts } = await supabase
@@ -121,12 +135,13 @@ export default async function CategoryBrandPage({ params }: Props) {
         <ListingHeader
           crumbs={[{ name: 'Ana sayfa', href: '/' }, { name: category.name, href: routes.category(category.slug) }, { name: brand.name }]}
           title={`En ucuz ${brand.name} ${category.name} fiyatları`}
-          description={routes.seoContent.getCategoryBrandDescription(category.name, brand.name)}
+          description={stats ? summaryText(name, stats) : routes.seoContent.getCategoryBrandDescription(category.name, brand.name)}
         />
         <div className="container mx-auto px-4 py-5 space-y-5">
           <ChipLinks label="Daha fazla:" links={[{ name: `Tüm ${category.name}`, href: routes.category(category.slug) }, { name: `Tüm ${brand.name} ürünleri`, href: routes.brand(brand.slug) }]} />
           <ProductGrid products={products} />
           <ChipLinks label="Diğer markalar:" links={Array.from(relatedBrandsMap.entries()).slice(0, 15).map(([bSlug, bName]) => ({ name: `${bName} ${category.name}`, href: routes.categoryBrand(category.slug, bSlug) }))} />
+          <ListingFaq title={`${name} hakkında sık sorulanlar`} items={stats ? faqItems(name, stats) : []} />
         </div>
       </div>
     </>

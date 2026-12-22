@@ -11,6 +11,8 @@ export type MappedItem = {
   shipping: string | null;
 };
 export function mapItem(vendorId: number, item: any): MappedItem | null;
+export function missedLinks(requested: string[], items: Array<{ url?: string; source_context?: { seed_value?: string } }>): string[];
+export function stockAfterMiss(inStock: boolean | null): false | null;
 export function selectTargets(
   rows: Array<{ product_id: string; vendor_id: number; product_url: string; last_updated_at: string | null }>,
   maxPerVendor?: number

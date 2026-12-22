@@ -3,7 +3,7 @@ import Image from 'next/image';
 import { Store, Truck, ChevronRight } from 'lucide-react';
 import OutboundLink from '@/app/components/OutboundLink';
 import { buildOutboundLink } from '@/lib/affiliate';
-import { buyableOffers, isAmazonPrice } from '@/lib/price-utils';
+import { allSoldOut, buyableOffers, isAmazonPrice } from '@/lib/price-utils';
 import { offerColor } from '@/lib/offer-color';
 
 interface StoreListViewProps {
@@ -29,7 +29,7 @@ export default function StoreListView({ productId, productTitle, prices }: Store
   const highestFreshPrice = activePrices.length > 0 ? Math.max(...activePrices.map((p: any) => p.price)) : null;
   const priceHidden = (p: any) => isAmazonPrice(p) && (Boolean(p.isStale) || !(Number(p.price) > 0));
   // "En ucuz" yalnız en az iki mağazanın fiyatı biliniyorsa ve fiyatı gizli Amazon satırı yoksa söylenir (Amazon daha ucuz olabilir).
-  const canSayCheapest = buyableStoreCount > 1 && !prices.some(priceHidden);
+  const canSayCheapest = !allSoldOut(activePrices) && buyableStoreCount > 1 && !prices.some(priceHidden);
   // En pahalı en ucuzun 2 katından fazlaysa, mağazalar farklı paket/model satıyor olabilir: kullanıcı uyarılır.
   const bigSpread = activePrices.length > 1 && highestFreshPrice !== null && highestFreshPrice >= Math.min(...activePrices.map((p: any) => p.price)) * 2;
 
@@ -61,7 +61,10 @@ export default function StoreListView({ productId, productTitle, prices }: Store
 
           const otherColor = hasLink ? offerColor(productTitle, storeConfig.product_url) : null;
 
-          const stock = storeConfig.in_stock === true
+          // 30 günden eski kaydın stoğu da eskidir: gösterilmez
+          const stock = isStale
+            ? null
+            : storeConfig.in_stock === true
             ? { text: 'Stokta', cls: 'text-emerald-600' }
             : storeConfig.in_stock === false
             ? { text: 'Stokta yok', cls: 'text-rose-600' }

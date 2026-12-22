@@ -31,6 +31,34 @@ export async function getCategoryPageCount(category: ListingCategory): Promise<n
 }
 
 /**
+ * Ana kategori: alt kategorileri ve onlarda en çok mağazada karşılaştırılan ürünler. Eskiden "Elektronik" sayfası yalnız
+ * doğrudan kendisine bağlı ürünleri gösteriyor, laptop/kulaklık/süpürge hiç görünmüyordu (22 Aralık 2026).
+ * Sayfalama değişmedi: alt kategorinin ürünleri kendi sayfalarında listelenir, aynı ürün iki yerde sayfalanmaz.
+ */
+export async function getSubcategoryHighlights(category: ListingCategory, limit = 20): Promise<{ subs: { name: string; slug: string }[]; products: any[] }> {
+  if (category.parent_id !== null) return { subs: [], products: [] };
+  const { data: subs } = await supabase.from('categories').select('id, name, slug, products!inner(id)')
+    .eq('parent_id', category.id).is('products.canonical_id', null).gt('products.store_count', 0)
+    .limit(1, { referencedTable: 'products' }).order('name');
+  if (!subs?.length) return { subs: [], products: [] };
+  const { data: products } = await supabase
+    .from('products')
+    .select(`
+      id, title, slug, image_url, rating, reviews_count,
+      brands (name),
+      product_prices (price, last_updated_at, updated_at, vendors(name, blocked_since))
+    `)
+    .in('category_id', subs.map((s) => s.id))
+    .is('canonical_id', null)
+    .gte('store_count', 2)
+    .neq('product_prices.product_url', '')
+    .order('store_count', { ascending: false })
+    .order('best_price', { ascending: true })
+    .limit(limit);
+  return { subs: subs.map((s) => ({ name: s.name, slug: s.slug })), products: products || [] };
+}
+
+/**
  * Bir sayfanın ürünleri. İki adım: önce sıradaki kimlikler, sonra yalnız onların fiyatları.
  * Tek sorguda OFFSET, atlanan binlerce ürünün fiyatlarını da okuyabiliyor.
  */

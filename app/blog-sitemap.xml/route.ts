@@ -4,7 +4,8 @@ import { getListedBlogs } from '@/app/blog/_lib/data';
 import { GUIDE_TOPICS } from '@/lib/guides/topics';
 import { getGuideProducts, GUIDE_MIN_PRODUCTS } from '@/lib/guides/data';
 
-export const revalidate = 3600;
+export const revalidate = 21600; // rehber sayfalarıyla aynı: her yenilemede bütün rehberlerin ürünleri okunur
+export const maxDuration = 60;
 
 // Yalnızca indexlenebilir, çift olmayan yazılar listelenir (bkz. app/blog/_lib/quality.ts).
 export async function GET() {

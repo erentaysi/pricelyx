@@ -12,7 +12,7 @@ import { generateProductSlug } from "@/lib/utils";
 import { routes, SITE_URL } from "@/lib/routes";
 import { brandSlug } from "@/lib/brands";
 import { withTimeoutRetry } from "@/lib/db-retry";
-import { searchTokens, asBarcode, applySearchTokens } from "@/lib/search";
+import { searchTokens, asBarcode, applySearchTokens, rankRows, RANK_LIMIT } from "@/lib/search";
 import { correctTokens } from "@/lib/search-correct";
 import { redirect } from "next/navigation";
 
@@ -110,18 +110,20 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
   // Arama: her kelime ayrı aranır, Türkçe karakter ve noktalama yok sayılır (products.search_norm, lib/search.ts).
   const tokens = q ? searchTokens(q) : [];
 
-  const buildQuery = (ids?: string[], toks: string[] = tokens) => {
-    let query = supabase.from('products').select(`
+  const buildQuery = (ids?: string[], toks: string[] = tokens, idsOnly = false, byIds = false, unsorted = false) => {
+    let query = supabase.from('products').select(idsOnly ? 'id, store_count, best_price, created_at' : `
     *,
     brands(name),
     categories${cat ? '' : '!inner'}(name, slug),
     product_prices!inner(price, vendor_id, last_updated_at, updated_at, vendors(id, name, blocked_since))${storeId ? ', sv:product_prices!inner(vendor_id)' : ''}
-  `, { count: q ? 'exact' : 'estimated' }).is('canonical_id', null).neq('product_prices.product_url', ''); // kopya ürünler ve linksiz fiyatlar listelenmez
+  `, unsorted ? {} : { count: q ? 'exact' : 'estimated' }).is('canonical_id', null) as any; // kopya ürünler ve linksiz fiyatlar listelenmez
+    if (!idsOnly) query = query.neq('product_prices.product_url', '');
 
     // Önerilen: önce daha çok mağazada güncel fiyatı olanlar, sonra ucuz olan; fiyata göre sıralamada fiyatsızlar dışarıda.
     if (sort === 'price_asc' || sort === 'price_desc') {
-      query = query.not('best_price', 'is', null).order('best_price', { ascending: sort === 'price_asc' });
-    } else {
+      query = query.not('best_price', 'is', null);
+      if (!unsorted) query = query.order('best_price', { ascending: sort === 'price_asc' });
+    } else if (!unsorted) {
       query = query
         .order('store_count', { ascending: false })
         .order('best_price', { ascending: true, nullsFirst: false })
@@ -129,7 +131,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
     }
 
     if (ids) query = query.in('id', ids);
-    else query = applySearchTokens(query, toks);
+    else query = applySearchTokens(query, toks, true);
     if (catRow) query = catRow.ids.length > 1 ? query.in('category_id', catRow.ids) : query.eq('category_id', catRow.id);
     if (brandRows && brandRows.length) query = query.in('brand_id', brandRows.map((b: any) => b.id));
     if (minPrice) query = query.gte('best_price', minPrice);
@@ -138,7 +140,21 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
     if (storeId) query = query.eq('sv.vendor_id', storeId).neq('sv.product_url', '')
       .gte('sv.last_updated_at', new Date(Date.now() - 30 * 864e5).toISOString());
     // Veritabanı yavaşken (kota dolu) 30 sn bekleyip 504 vermek yerine 9 sn'de vazgeçip hata mesajı gösterilir.
-    return query.range(from, to).abortSignal(AbortSignal.timeout(9000));
+    return (byIds ? query : unsorted ? query.limit(RANK_LIMIT) : query.range(from, to)).abortSignal(AbortSignal.timeout(9000));
+  };
+
+  // Arama iki adımdır: önce sıradaki kimlikler ve sayı, sonra yalnız onların ayrıntısı. Tek sorguda sıralama, fiyat ve
+  // nadir kelime birleşince veritabanı bütün ürünleri tarayıp 3 sn sınırına takılıyordu ("nayk", 22 Aralık 2026).
+  const search = async (toks: string[]): Promise<any> => {
+    if (!toks.length || storeId) return withTimeoutRetry(() => buildQuery(undefined, toks));
+    const few: any = await withTimeoutRetry(() => buildQuery(undefined, toks, true, false, true));
+    // Az eşleşme: hepsi geldi, sıralama ve sayfa burada. Çok eşleşme: veritabanı sıralama dizininden hızlıca verir.
+    const found: any = !few.error && few.data.length < RANK_LIMIT
+      ? { data: rankRows(few.data as any[], sort).slice(from, to + 1), error: null, count: few.data.length }
+      : await withTimeoutRetry(() => buildQuery(undefined, toks, true));
+    if (found.error || !found.data?.length) return found;
+    const res: any = await withTimeoutRetry(() => buildQuery(found.data.map((r: any) => r.id), toks, false, true));
+    return { ...res, count: found.count };
   };
 
   // Bilinmeyen kategori/marka ya da bulunamayan barkod: sorgu atılmaz, boş liste gösterilir
@@ -148,6 +164,8 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
   const canFix = !barcode && !unknownFilter && !barcodeMissing && tokens.length > 0 && searchParams.exact !== '1';
   const fix = canFix ? correctTokens(tokens) : null;
   let corrected: string | null = null;
+  // Filtre listesi ürünleri beklemez, aynı anda okunur. Aramada yalnız sonuçlardaki marka ve mağazalar listelenir.
+  const filtersPromise = getListingFilters(cat, fix?.sure ? fix.tokens : tokens);
   let products: any[] | null = null;
   let productsError: any = null;
   let totalCount: number | null = null;
@@ -155,7 +173,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
   // Ürün adlarında hiç geçmeyen kelime ("bosh"): asıl arama boşuna yapılmaz (eşleşmesiz arama 3 sn zaman
   // aşımını bekletiyordu), doğrudan düzeltilmiş hâliyle aranır; o da boşsa asıl aramaya dönülür.
   if (fix?.sure) {
-    const res = await withTimeoutRetry(() => buildQuery(undefined, fix.tokens));
+    const res = await search(fix.tokens);
     if (!res.error && (res.count ?? 0) > 0) {
       ({ data: products, count: totalCount } = res);
       corrected = fix.tokens.join(' ');
@@ -164,11 +182,11 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
   if (!corrected) {
     ({ data: products, error: productsError, count: totalCount } = unknownFilter || barcodeMissing
       ? { data: [] as any[], error: null, count: 0 }
-      : await withTimeoutRetry(() => buildQuery()));
+      : await search(tokens));
 
     // Hiç bulunmayan kelime aramayı zaman aşımına da düşürebiliyor: o durumda da düzeltilmiş hâli denenir.
     if (fix?.changed && !fix.sure && (productsError || (totalCount ?? 0) < 10)) {
-      const res = await withTimeoutRetry(() => buildQuery(undefined, fix.tokens));
+      const res = await search(fix.tokens);
       if (!res.error && (productsError || (res.count ?? 0) > (totalCount ?? 0))) {
         ({ data: products, count: totalCount } = res);
         productsError = null;
@@ -183,7 +201,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
     const { data: near } = await supabase.rpc('piinti_search_fuzzy', { q, lim: pageSize }).abortSignal(AbortSignal.timeout(5000));
     const ids = (near || []).map((r: any) => r.id);
     if (ids.length) {
-      const res = await withTimeoutRetry(() => buildQuery(ids));
+      const res: any = await withTimeoutRetry(() => buildQuery(ids));
       if (!res.error && res.data?.length) {
         ({ data: products, count: totalCount } = res);
         fuzzy = true;
@@ -198,8 +216,10 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
 
   // Aranan kelime kaydı (yalnız normalize metin + sonuç sayısı; IP, kullanıcı vb. yok). İlk sayfada, filtresiz aramada.
   // _up: site alarmının yoklaması (lib/monitoring/uptime.ts), gerçek arama değil.
+  // Yazma sayfayı bekletmez; sayfa bitmeden (aşağıda) tamamlanması beklenir.
+  let searchLogged: PromiseLike<void> | undefined;
   if (tokens.length && !searchParams._up && currentPage === 1 && !cat && !brand && !productsError) {
-    await supabaseAdmin.from('search_log').insert({ q: tokens.join(' ').slice(0, 120), results: totalCount ?? 0, fuzzy: fuzzy || !!corrected }).abortSignal(AbortSignal.timeout(3000))
+    searchLogged = supabaseAdmin.from('search_log').insert({ q: tokens.join(' ').slice(0, 120), results: totalCount ?? 0, fuzzy: fuzzy || !!corrected }).abortSignal(AbortSignal.timeout(3000))
       .then(() => {}, () => {});
   }
 
@@ -267,7 +287,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
     return `${base}${exact}${base.includes('?') || exact ? '&' : '?'}page=${targetPage}`;
   };
 
-  const filters = await getListingFilters(cat);
+  const [filters] = await Promise.all([filtersPromise, searchLogged]);
   const activeFilterCount = [cat, brand, minPrice || maxPrice, multi, storeId].filter(Boolean).length;
 
   // Schema.org: CollectionPage & ItemList & BreadcrumbList

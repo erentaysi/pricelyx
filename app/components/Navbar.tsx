@@ -24,6 +24,8 @@ function HeaderSearch({ autoFocus = false }: { autoFocus?: boolean }) {
   const pathname = usePathname();
   const [q, setQ] = useState('');
   const [items, setItems] = useState<Suggestion[]>([]);
+  const [links, setLinks] = useState<{ label: string; href: string }[]>([]);
+  const [corrected, setCorrected] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const boxRef = useRef<HTMLFormElement>(null);
@@ -37,7 +39,7 @@ function HeaderSearch({ autoFocus = false }: { autoFocus?: boolean }) {
     const ctrl = new AbortController();
     const t = setTimeout(() => {
       fetch(`/api/search-suggest?q=${encodeURIComponent(term)}`, { signal: ctrl.signal })
-        .then((r) => r.json()).then((d) => { setItems(d.items || []); setActive(-1); }).catch(() => {});
+        .then((r) => r.json()).then((d) => { setItems(d.items || []); setLinks(d.links || []); setCorrected(d.corrected || ''); setActive(-1); }).catch(() => {});
     }, 250);
     return () => { clearTimeout(t); ctrl.abort(); };
   }, [q]);
@@ -87,6 +89,14 @@ function HeaderSearch({ autoFocus = false }: { autoFocus?: boolean }) {
       </button>
       {showList && (
         <ul id={listId} role="listbox" className="absolute left-0 right-0 top-full mt-1 z-50 max-h-96 overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+          {corrected && (
+            <li role="presentation" className="px-3 py-1.5 text-xs text-slate-600">Bunu mu demek istedin: <strong>{corrected}</strong></li>
+          )}
+          {links.map((l) => (
+            <li key={l.href} role="option" aria-selected={false}>
+              <Link prefetch={false} href={l.href} onClick={() => setOpen(false)} className="block px-3 py-2 text-sm font-semibold text-primary hover:bg-slate-50">{l.label}</Link>
+            </li>
+          ))}
           {items.map((it, i) => (
             <li key={it.slug} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
               <Link

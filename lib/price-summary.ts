@@ -28,6 +28,11 @@ export function priceSummary(offers: SummaryOffer[], history: SummaryHistoryPoin
   const [best, next] = sorted;
   const lines: string[] = [];
 
+  // Hiçbir mağazada yoksa "en ucuz" karşılaştırması yapılmaz
+  if (sorted.every((o) => o.inStock === false)) {
+    return [`${sorted.length} mağaza da bu ürünü stokta yok gösteriyor. Son görülen en düşük fiyat: ${best.vendor}, ${tl(best.price)}.`];
+  }
+
   const diff = Math.round(next.price) - Math.round(best.price);
   if (diff < 1) {
     lines.push(`En düşük fiyat ${tl(best.price)}. ${best.vendor} ve ${next.vendor} aynı fiyatı veriyor.`);

@@ -20,6 +20,7 @@ export default function robots(): MetadataRoute.Robots {
         // Parametreli liste/arama varyasyonları (force-dynamic, noindex): tarama bütçesi ve CPU.
         // Sade /urunler ile /kategori, /marka sayfaları taranmaya açık.
         '/urunler?',
+        '/magaza/*/liste',
       ],
     }],
     sitemap: `${SITE_URL}/sitemap.xml`,

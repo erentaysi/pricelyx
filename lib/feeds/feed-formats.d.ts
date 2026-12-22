@@ -18,6 +18,11 @@ export interface FeedItem {
   groupId?: string | null;
   /** Kaynaktan okunan teknik özellikler (lib/specs.js). */
   specs?: Record<string, string>;
+  /** Yalnız barkod / model kodu (ya da hacmi aynı, çok yakın ad) ile eşleşir; ada bakarak bağlanmaz. */
+  strictMatch?: boolean;
+  /** Mağazanın kendi menüsünden kategori; categoryForced değilse önce ürün adına bakılır. */
+  categorySlug?: string | null;
+  categoryForced?: boolean;
 }
 export interface FeedFormat {
   name: string;

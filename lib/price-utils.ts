@@ -88,6 +88,11 @@ export function buyableOffers<T extends PriceRecordLike>(rows: T[]): T[] {
   return buyable.length > 0 ? buyable : rows;
 }
 
+/** Verilen tekliflerin hepsi "stokta yok" mu? Teklif yoksa ya da birinin stoğu bilinmiyorsa false. */
+export function allSoldOut(rows: PriceRecordLike[]): boolean {
+  return rows.length > 0 && rows.every((r) => r.in_stock === false);
+}
+
 /**
  * Fiyatın güncelleme tarihini Türkçe okunabilir formata çevirir.
  */

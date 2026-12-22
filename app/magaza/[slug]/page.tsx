@@ -1,8 +1,8 @@
-import { notFound } from "next/navigation";
-import { supabase } from "@/lib/supabase";
-import { Metadata } from "next";
-import { ListingHeader, ProductGrid, EmptyState } from "@/app/components/Listing";
-import { generateSeoSlug } from "@/lib/utils";
+import { notFound } from 'next/navigation';
+import type { Metadata } from 'next';
+import { SITE_URL, routes } from '@/lib/routes';
+import { getStores, getStoreOffers, parseStoreQuery, storeSummary } from '@/lib/stores';
+import StoreListing from '@/app/components/StoreListing';
 
 export const revalidate = 21600; // 6 saat: fiyatlar günde iki kez gelir; saatlik yenileme Vercel önbellek yazma ücretini şişiriyordu
 export const maxDuration = 30; // DB takılırsa 5 dk (ücretli) beklemek yerine 30 sn'de vazgeç: ISR eski sayfayı sunar
@@ -12,74 +12,44 @@ export async function generateStaticParams() {
   return [];
 }
 
+// Hiç ürünü olmayan mağaza kaydı (deneme kayıtları, bizi engelleyen mağazalar) boş sayfa olarak yayınlanmaz.
+const find = async (slug: string) => (await getStores()).find((s) => s.slug === slug);
+
+// notFound() metadata içinde de çağrılır: bkz. kategori/[slug] (soft 404).
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const { data: allVendors } = await supabase.from("vendors").select("name");
-  const vendor = (allVendors || []).find(v => generateSeoSlug(v.name) === params.slug);
-
-  if (!vendor) {
-    return { title: "Mağaza Bulunamadı" };
-  }
-
-  const title = `${vendor.name} Mağazası Ürünleri ve İndirimleri`;
-  const description = `${vendor.name} mağazasında satılan tüm ürünleri inceleyin. En uygun ${vendor.name} fiyatlarını ve kampanyalarını Piinti'de keşfedin.`;
-
-  return {
-    title,
-    description,
-    alternates: { canonical: `https://www.piinti.com/magaza/${generateSeoSlug(vendor.name)}` }
-  };
+  const store = await find(params.slug);
+  if (!store) notFound();
+  const title = `${store.name} Ürünleri ve Fiyatları`;
+  const description = storeSummary(store);
+  const canonical = `${SITE_URL}/magaza/${store.slug}`;
+  return { title, description, alternates: { canonical }, openGraph: { title, description, url: canonical, type: 'website' } };
 }
 
+/** Mağazanın ilk sayfası (önbellekli). Kategori, arama, sıralama ve sonraki sayfalar: ./liste */
 export default async function MagazaPage({ params }: { params: { slug: string } }) {
-  const { data: allVendors } = await supabase.from("vendors").select("id, name");
-  const vendor = (allVendors || []).find(v => generateSeoSlug(v.name) === params.slug);
-
-  if (!vendor) {
-    notFound();
-  }
-
-  // Bu mağazada linkli fiyatı olan ürünler; kartta diğer mağazaların fiyatları da görünsün diye fiyatlar ayrıca (filtresiz) çekilir.
-  const { data: products } = await supabase.from("products").select(`
-    id, title, slug, image_url, category_id, store_count,
-    brands (name),
-    here:product_prices!inner (vendor_id),
-    product_prices (price, vendor_id, product_url, last_updated_at, updated_at, vendors(id, name, blocked_since))
-  `)
-    .eq("here.vendor_id", vendor.id)
-    .neq("here.product_url", "")
-    .is("canonical_id", null)
-    .order("store_count", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(60);
-
-  const list = (products || []).map((p: any) => ({
-    ...p,
-    product_prices: (p.product_prices || []).filter((x: any) => x.product_url),
-  }));
-  // Hiç ürünü olmayan mağaza kaydı (deneme kayıtları, henüz bağlanmamış mağazalar) boş sayfa olarak yayınlanmaz.
-  if (list.length === 0) notFound();
-
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "CollectionPage",
-    name: vendor.name,
-    description: `${vendor.name} mağazasında satılan ürünler`,
-    url: `https://www.piinti.com/magaza/${generateSeoSlug(vendor.name)}`
-  };
-
+  const store = await find(params.slug);
+  if (!store) notFound();
+  const query = parseStoreQuery({});
+  const { offers, total } = await getStoreOffers(store.id, query);
+  const url = `${SITE_URL}/magaza/${store.slug}`;
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: routes.homeCanonical() },
+        { '@type': 'ListItem', position: 2, name: 'Mağazalar', item: `${SITE_URL}/magaza` },
+        { '@type': 'ListItem', position: 3, name: store.name, item: url },
+      ],
+    },
+    {
+      '@context': 'https://schema.org', '@type': 'CollectionPage', name: `${store.name} Ürünleri ve Fiyatları`, description: storeSummary(store), url,
+      mainEntity: { '@type': 'ItemList', itemListElement: offers.slice(0, 20).map((o, i) => ({ '@type': 'ListItem', position: i + 1, url: routes.productCanonical(o.slug) })) },
+    },
+  ];
   return (
-    <div className="bg-slate-50 min-h-screen">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-      <ListingHeader
-        crumbs={[{ name: "Ana sayfa", href: "/" }, { name: "Tüm ürünler", href: "/urunler" }, { name: vendor.name }]}
-        title={`${vendor.name} ürünleri ve fiyatları`}
-        description={`${vendor.name} mağazasındaki ürünler ve aynı ürünlerin diğer mağazalardaki fiyatları. Birden çok mağazada satılanlar önce gösterilir.`}
-      />
-      <div className="container mx-auto px-4 py-5">
-        {list.length > 0
-          ? <ProductGrid products={list} />
-          : <EmptyState title="Bu mağazanın ürünü bulunamadı" text="Mağazanın fiyatları şu an güncellenmiyor olabilir." href="/urunler" cta="Tüm ürünlere bak" />}
-      </div>
-    </div>
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <StoreListing store={store} offers={offers} total={total} query={query} />
+    </>
   );
 }

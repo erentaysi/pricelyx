@@ -19,7 +19,7 @@ export interface ProductRow {
   barcode: string | null;
   canonical_id: string | null;
 }
-export interface MatchInput { title: string; brand?: string | null; barcode?: string | number | null; url?: string | null }
+export interface MatchInput { title: string; brand?: string | null; barcode?: string | number | null; url?: string | null; strict?: boolean }
 
 export function foldTr(text: string): string;
 export function normalizeTitle(title: string): string;

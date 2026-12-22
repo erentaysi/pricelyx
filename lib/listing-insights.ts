@@ -34,6 +34,46 @@ export function usableStats(s: ListingStats | null | undefined): s is ListingSta
   return !!s && s.n >= 5 && s.min_price != null && Date.now() - new Date(s.updated_at).getTime() < MAX_AGE_MS;
 }
 
+type OfferRow = {
+  best_price: number | string | null;
+  product_prices?: { vendor_id: number; price: number | string; last_updated_at: string | null; product_url?: string | null; vendors?: any }[] | null;
+};
+
+const median = (v: number[]) => {
+  if (!v.length) return null;
+  const s = [...v].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+/** Gece özeti olmayan listeler (kategori + marka) için aynı sayılar, ürünlerin kendisinden. Yalnız son 30 günün fiyatları. */
+export function statsFromProducts(rows: OfferRow[], now = Date.now()): ListingStats {
+  const prices: number[] = [];
+  const gaps: number[] = [];
+  const vendors = new Set<number>();
+  const wins = new Map<string, number>();
+  for (const r of rows) {
+    if (!(Number(r.best_price) > 0)) continue;
+    prices.push(Number(r.best_price));
+    const fresh = (r.product_prices || []).filter((p) => p.product_url && Number(p.price) > 0
+      && now - Date.parse(p.last_updated_at || '') < 30 * 864e5 && !(Array.isArray(p.vendors) ? p.vendors[0] : p.vendors)?.blocked_since);
+    fresh.forEach((p) => vendors.add(p.vendor_id));
+    if (new Set(fresh.map((p) => p.vendor_id)).size < 2) continue;
+    const min = Math.min(...fresh.map((p) => Number(p.price)));
+    gaps.push((Math.max(...fresh.map((p) => Number(p.price))) - min) / min);
+    const best = fresh.find((p) => Number(p.price) === min);
+    const name = (Array.isArray(best?.vendors) ? best?.vendors[0] : best?.vendors)?.name;
+    if (name) wins.set(name, (wins.get(name) || 0) + 1);
+  }
+  return {
+    kind: 'category', ref_id: 0, n: prices.length, multi: gaps.length,
+    min_price: prices.length ? Math.min(...prices) : null, median_price: median(prices),
+    median_gap: median(gaps), gap_n: gaps.length, vendors: vendors.size,
+    top_vendors: Array.from(wins, ([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n).slice(0, 3),
+    top_related: [], updated_at: new Date(now).toISOString(),
+  };
+}
+
 /** Başlık altındaki tek paragraf. En düşük fiyat burada yok: tek bir hatalı mağaza fiyatı başlığa çıkmasın (ortanca etkilenmez). */
 export function summaryText(name: string, s: ListingStats): string {
   const where = s.kind === 'category' ? `${name} kategorisinde` : `${name} markasında`;

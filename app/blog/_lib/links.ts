@@ -101,7 +101,7 @@ export async function getBlogLinks(title: string, content: string): Promise<Blog
 
   // "Anc", "Tws" gibi özellik adıyla açılmış markaları ele: en az MIN_BRAND_PRODUCTS ürünü olan markaya link ver
   const brandCounts = await Promise.all(
-    nameMatches.map((b) => supabase.from('products').select('id', { count: 'exact', head: true }).eq('brand_id', b.id))
+    nameMatches.map((b) => supabase.from('products').select('id', { count: 'exact', head: true }).eq('brand_id', b.id).is('canonical_id', null))
   );
   const matchedBrands = nameMatches.filter((_, i) => (brandCounts[i].count || 0) >= MIN_BRAND_PRODUCTS).slice(0, 3);
 
