@@ -15,6 +15,7 @@ import OutboundLink from '@/app/components/OutboundLink';
 import { buildOutboundLink } from '@/lib/affiliate';
 import FavoriteButton from '@/app/components/FavoriteButton';
 import { priceSummary } from '@/lib/price-summary';
+import { ownHistory, priceBadges } from '@/lib/own-history';
 import ScoreWidget from '@/app/components/ScoreWidget';
 import ShareButton from '@/app/components/ShareButton';
 import CompareToggle from '@/app/components/CompareToggle';
@@ -34,8 +35,7 @@ import {
   allSoldOut,
   formatPriceDate, 
   getPriceTimeAgoText, 
-  STALE_PRICE_THRESHOLD_DAYS 
-} from '@/lib/price-utils';
+  STALE_PRICE_THRESHOLD_DAYS, sortOffers } from '@/lib/price-utils';
 import Image from 'next/image';
 import { Metadata } from 'next';
 import { cache } from 'react';
@@ -97,7 +97,7 @@ const getProductPageData = cache(async (slug: string) => {
       .neq('product_url', '')),
     supabase
       .from('price_history')
-      .select('id, price, recorded_at, vendor_id, vendors(name)')
+      .select('id, price, recorded_at, vendor_id, product_id, vendors(name)')
       .in('product_id', familyIds),
     // Gerçek yorumlar — sahte veri KULLANILMAZ
     supabase
@@ -193,8 +193,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   const soldOut = allSoldOut(freshPrices);
   const soldOutText = amazonPriceHidden ? 'Fiyatını bildiğimiz mağazalarda şu an stokta yok' : 'Takip ettiğimiz mağazalarda şu an stokta yok';
   const highestPrice = freshPrices.length > 0 ? Math.max(...freshPrices.map((p: any) => p.price)) : 0;
-  // Stokta olmayanlar listenin sonunda
-  const sortedPrices = [...validPrices].sort((a: any, b: any) => Number(a.in_stock === false) - Number(b.in_stock === false) || a.price - b.price);
+  const sortedPrices = sortOffers(validPrices);
 
   // En ucuz vurgusu ve ana mağaza linki sadece taze satırlar arasından seçilsin
   const bestStorePrice = freshPrices.length > 0
@@ -265,17 +264,9 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
     } : undefined
   };
 
-  const ninetyDaysAgo = new Date();
-  ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
-  const recentHistory = (familyHistory || [])
-    .filter((h: any) => new Date(h.recorded_at) >= ninetyDaysAgo)
-    .sort((a: any, b: any) => new Date(a.recorded_at).getTime() - new Date(b.recorded_at).getTime())
-    .map((h: any) => ({
-      date: h.recorded_at,
-      recorded_at: h.recorded_at,
-      price: h.price,
-      vendor: h.vendors?.name || 'Bilinmeyen Mağaza'
-    }));
+  // Düşüş, "en düşük fiyat" ve değerlendirme yalnız en ucuz mağazanın kendi geçmişinden (mağazalar arası fark indirim değildir)
+  const bestHistory = ownHistory(familyHistory, bestStorePrice);
+  const badges = priceBadges(bestStorePrice, familyHistory);
 
   // Fiyat özeti: yalnız bu sayfadaki fiyatlardan hesaplanır (lib/price-summary.ts), en az 2 mağaza varsa gösterilir.
   const summaryLines = priceSummary(
@@ -340,7 +331,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
 
   const analytics = soldOut
     ? { trend: 'insufficient_data', title: 'Şu an stokta yok', message: 'Ürün yeniden stoğa girdiğinde fiyat değerlendirmesi yapılır.', color: 'slate', actionText: '' }
-    : analyzePriceTrend(recentHistory, lowestPrice);
+    : analyzePriceTrend(bestHistory, lowestPrice);
   const trendTone: Record<string, string> = {
     emerald: 'border-emerald-200 bg-emerald-50 text-emerald-800',
     rose: 'border-rose-200 bg-rose-50 text-rose-800',
@@ -485,7 +476,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
             </div>
 
             <div className="mt-3">
-              {!soldOut && <PriceBadges priceHistory={recentHistory} currentPrice={lowestPrice} windowDays={30} />}
+              {!soldOut && <PriceBadges store={bestStorePrice?.vendors?.name || 'Mağaza'} {...badges} />}
             </div>
           </div>
         </section>

@@ -241,7 +241,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
 
     const { data: historyData, error: historyErr } = await supabase
       .from('price_history')
-      .select('product_id, price, recorded_at')
+      .select('product_id, vendor_id, price, recorded_at')
       .in('product_id', productIds)
       .gte('recorded_at', thirtyDaysAgo)
       .order('recorded_at', { ascending: false })

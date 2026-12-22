@@ -1,6 +1,8 @@
 // Ürün sayfasındaki "Fiyat özeti": yalnız sayfadaki gerçek fiyatlardan hesaplanır, yorum ya da tahmin içermez.
 // 13 Ara 2026'ya kadar bu kutuyu bir yapay zekâ modeli yazıyordu; puanı kendisi verdiği için kaldırıldı.
 
+import { HISTORY_START } from './own-history';
+
 export interface SummaryOffer {
   vendorId: number | string;
   vendor: string;
@@ -14,8 +16,6 @@ export interface SummaryHistoryPoint {
   at: Date;
 }
 
-/** Gerçek fiyat geçmişi bu tarihte başladı; öncesi karşılaştırmaya girmez. */
-const HISTORY_START = new Date('2026-12-03T00:00:00+03:00');
 const DAY = 86_400_000;
 const OLD_DAYS = 7;
 

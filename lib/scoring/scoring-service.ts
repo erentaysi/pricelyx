@@ -8,6 +8,8 @@ import { supabase } from '@/lib/supabase';
 import { ProductScore, ScoringInput, SCORING_ENGINE_VERSION } from './types';
 import { assignBadges } from './badge-engine';
 import { getVerifiedRating } from '@/lib/ratings';
+import { ownHistory } from '@/lib/own-history';
+import { buyableOffers, isPriceStale } from '@/lib/price-utils';
 
 export class ScoringService {
 
@@ -210,9 +212,9 @@ export class ScoringService {
     // Değer ve trend birlikte yorumlanır: "dibe yakın" ile "beklemek mantıklı" aynı anda söylenmez
     const nearLow = scores.valueScore >= 75;
     if (nearLow && scores.trendScore <= 30) {
-      parts.push(`Fiyat son günlerde biraz yükseldi ama hâlâ 90 günlük aralığının alt kısmında.`);
+      parts.push(`Fiyat son günlerde biraz yükseldi ama hâlâ takip ettiğimiz dönemin alt kısmında.`);
     } else if (nearLow) {
-      parts.push(`Fiyat son 90 günün en düşük seviyelerine yakın.`);
+      parts.push(`Fiyat, takip ettiğimiz dönemin en düşük seviyelerine yakın.`);
     } else if (scores.trendScore >= 75) {
       parts.push(`Fiyatı son dönemde düşüş eğiliminde.`);
     } else if (scores.trendScore <= 30) {
@@ -234,7 +236,7 @@ export class ScoringService {
       .from('products')
       .select(`
         id, rating, reviews_count, category_id,
-        product_prices (price, vendor_id),
+        product_prices (price, vendor_id, in_stock, product_url, last_updated_at, updated_at, vendors (name, blocked_since)),
         price_history (price, vendor_id, date:recorded_at)
       `)
       .eq('id', productId)
@@ -243,14 +245,11 @@ export class ScoringService {
 
     if (error || !product) throw new Error(`Product ${productId} not found for scoring`);
 
-    const prices = ((product.product_prices || []) as any[]).map(p => p.price).filter((p: number) => p > 0);
-    const currentPrice = prices.length > 0 ? Math.min(...prices) : 0;
-
-    // Yalnızca linkli fiyatı olan mağazaların geçmişi (uydurma fiyatların geçmişi skora girmez)
-    const linkedVendorIds = new Set(((product.product_prices || []) as any[]).map((p) => p.vendor_id));
-    const history = ((product.price_history || []) as any[])
-      .filter((h: any) => linkedVendorIds.has(h.vendor_id))
-      .sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    // Güncel ve alınabilir en ucuz teklif; geçmiş yalnız o mağazanın kendisinden (mağazalar arası fark düşüş/zam değildir)
+    const offers = buyableOffers(((product.product_prices || []) as any[]).filter((p) => Number(p.price) > 0 && !isPriceStale(p)));
+    const best = [...offers].sort((a, b) => a.price - b.price)[0];
+    const currentPrice = best?.price ?? 0;
+    const history = ownHistory((product.price_history || []) as any[], best).reverse();
 
     const historyPrices = history.map((h: any) => h.price);
     const averagePrice = historyPrices.length > 0
@@ -306,7 +305,7 @@ export class ScoringService {
       reviewsCount: verifiedRating?.reviewsCount ?? 0,
       competitorPrices,
       segmentAvgPrice,
-      dataPointCount: history.length + prices.length,
+      dataPointCount: history.length + offers.length,
     };
   }
 

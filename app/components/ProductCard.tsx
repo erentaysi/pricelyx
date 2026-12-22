@@ -6,6 +6,7 @@ import { Store, TrendingDown, Target, Clock, Minus } from "lucide-react";
 import { generateProductSlug } from "@/lib/utils";
 import { routes } from "@/lib/routes";
 import { analyzePriceTrend } from "@/lib/analytics";
+import { ownHistory } from "@/lib/own-history";
 import { isPriceStale } from "@/lib/price-utils";
 import CompareToggle from "./CompareToggle";
 import PriceAlertModal from "./PriceAlertModal";
@@ -53,7 +54,7 @@ export default function ProductCard({ product, badge }: ProductCardProps) {
     return new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(Math.round(price)) + ' ₺';
   };
 
-  const analytics = analyzePriceTrend(product.price_history || [], minPrice);
+  const analytics = analyzePriceTrend(ownHistory(product.price_history, cheapest), minPrice);
   const TrendIcon = analytics.trend === 'best' ? TrendingDown : analytics.trend === 'good' ? Target : analytics.trend === 'bad' ? Clock : Minus;
 
   const isLG = product.brands?.name?.toLowerCase() === 'lg' || product.brand?.toLowerCase() === 'lg';

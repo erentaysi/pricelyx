@@ -88,6 +88,23 @@ export function buyableOffers<T extends PriceRecordLike>(rows: T[]): T[] {
   return buyable.length > 0 ? buyable : rows;
 }
 
+/** Amazon satırı ama fiyatı gösterilemiyor (24 saatten eski ya da bilinmiyor): "Fiyat Amazon'da" yazılır. */
+export function isPriceHidden(p: PriceRecordLike): boolean {
+  return isAmazonPrice(p) && (Boolean(p.isStale) || !(Number(p.price) > 0));
+}
+
+/** Sayfadaki sıra: güncel fiyatlar ucuzdan pahalıya, fiyatı gösterilemeyen Amazon, stokta olmayanlar, güncel olmayanlar. */
+export function sortOffers<T extends PriceRecordLike>(rows: T[]): T[] {
+  const group = (p: T) => (isPriceHidden(p) ? 1 : p.isStale ? 3 : p.in_stock === false ? 2 : 0);
+  return [...rows].sort((a, b) => group(a) - group(b) || Number(a.price) - Number(b.price));
+}
+
+/** Listedeki mağaza sayısı: güncel fiyatı olanlar ve fiyatı yalnız kendi sitesinde görülen Amazon. Aynı mağaza bir kez sayılır. */
+export function countStores(rows: PriceRecordLike[]): number {
+  return new Set(rows.filter((p) => isPriceHidden(p) || (!p.isStale && Number(p.price) > 0))
+    .map((p) => p.vendor_id ?? p.vendors?.name ?? p.product_url)).size;
+}
+
 /** Verilen tekliflerin hepsi "stokta yok" mu? Teklif yoksa ya da birinin stoğu bilinmiyorsa false. */
 export function allSoldOut(rows: PriceRecordLike[]): boolean {
   return rows.length > 0 && rows.every((r) => r.in_stock === false);

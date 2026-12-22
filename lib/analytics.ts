@@ -4,7 +4,7 @@ export interface PricePoint {
   recorded_at?: string;
 }
 
-export function analyzePriceTrend(history: PricePoint[], currentPrice: number) {
+export function analyzePriceTrend(history: (Omit<PricePoint, "date"> & { date?: string })[], currentPrice: number) {
   const MIN_POINTS = 10;
   const MIN_SPAN_DAYS = 30;
   // Son kayıt bundan eskiyse fiyat bayattır: "dip seviyede / hemen al" gibi bir hüküm verilmez.
