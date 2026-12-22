@@ -412,7 +412,7 @@ export async function syncVendor(
         }
       } else {
         // Stokta olmayan, sitede henüz olmayan ürün için yeni kayıt açılmaz (karşılaştırmada işe yaramaz)
-        if (!raw.inStock && (vendor.source_type === 'xml' || isSitemap)) {
+        if (raw.inStock === false && (vendor.source_type === 'xml' || isSitemap)) {
           if (isSitemap) await markSitemapUrl(supabase, vendor.id, url, null); // haftaya yeniden bakılır
           result.processed++;
           return;
@@ -449,6 +449,7 @@ export async function syncVendor(
       }
       const res = await upsertPriceAndHistory(supabase, productId!, vendor.id, price, url, raw.inStock, {
         ...priceOpts,
+        shippingInfo: raw.shipping,
         canonicalResolved: !known.has(url),
       });
       if (res.success) { result.processed++; dbFails = 0; } else { result.rejected++; noteDbError(res.error); }

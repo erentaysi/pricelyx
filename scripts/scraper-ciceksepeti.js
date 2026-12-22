@@ -114,7 +114,6 @@ async function scrapeCiceksepeti() {
                 image: p.image,
                 url: p.url,
                 vendorId: vendorId,
-                shippingInfo: 'Standart Kargo'
             });
             if (result) processedCount++;
         } catch (e) {

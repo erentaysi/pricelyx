@@ -152,7 +152,7 @@ export class AlertService {
       .from('product_prices')
       .select('product_id, price')
       .in('product_id', productIds)
-      .eq('in_stock', true)
+      .or('in_stock.is.null,in_stock.eq.true')
       .gte('last_updated_at', freshSince);
 
     // Ürün bazında en düşük fiyatı bul

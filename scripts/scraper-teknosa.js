@@ -102,7 +102,6 @@ async function scrapeTeknosa() {
                 image: p.image,
                 url: p.url,
                 vendorId: vendorId,
-                shippingInfo: 'Ücretsiz Kargo'
             });
             if (result) processedCount++;
         } catch (e) {

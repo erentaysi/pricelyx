@@ -80,6 +80,15 @@ export function latestPerListing<T extends PriceRecordLike>(rows: T[]): T[] {
 }
 
 /**
+ * "En ucuz" hesabına giren teklifler: stokta olmayanlar çıkarılır (alınamayan fiyat en ucuz sayılmaz).
+ * Hiçbiri stokta değilse hepsi kalır. Stoğu bilinmeyen (null) teklif girer. SQL: refresh_product_offer ile aynı kural.
+ */
+export function buyableOffers<T extends PriceRecordLike>(rows: T[]): T[] {
+  const buyable = rows.filter((r) => r.in_stock !== false);
+  return buyable.length > 0 ? buyable : rows;
+}
+
+/**
  * Fiyatın güncelleme tarihini Türkçe okunabilir formata çevirir.
  */
 export function formatPriceDate(p: PriceRecordLike | null | undefined): string {

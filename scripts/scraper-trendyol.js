@@ -104,7 +104,6 @@ async function scrapeTrendyol() {
             image: p.image,
             url: p.url,
             vendorId: vendorId,
-            shippingInfo: 'Kargo Bedava'
         });
         if (pid) processedCount++;
     }

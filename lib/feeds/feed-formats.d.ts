@@ -6,8 +6,11 @@ export interface FeedItem {
   url: string | null;
   barcode: string | null;
   brand: string | null;
-  inStock: boolean;
+  /** null: kaynak stok bilgisi vermiyor (stokta sayılmaz, "stokta yok" da denmez). */
+  inStock: boolean | null;
   image: string | null;
+  /** Kargo yazısı; null: kaynak söylemiyor (eskisi silinir), undefined: bu kaynaktan kargo okunmaz. */
+  shipping?: string | null;
   handle?: string;
   /** Ortaklık (affiliate) takip linki; varsa "Mağazaya git" bunu kullanır, url temiz mağaza linkidir. */
   affiliateUrl?: string | null;

@@ -30,6 +30,7 @@ import {
   isPriceStale, 
   isAmazonPrice,
   latestPerListing,
+  buyableOffers,
   formatPriceDate, 
   getPriceTimeAgoText, 
   STALE_PRICE_THRESHOLD_DAYS 
@@ -122,7 +123,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   // Başlık ve açıklama sayfadaki gerçek veriden: hangi mağazalar, en düşük güncel fiyat (lib/product-seo.ts).
   const brandObj: any = Array.isArray(product.brands) ? product.brands[0] : product.brands;
   const name = nameWithBrand(product.title, brandObj?.name);
-  const fresh = familyPrices.filter((p: any) => !isPriceStale(p) && Number(p.price) > 0);
+  const fresh = buyableOffers(familyPrices.filter((p: any) => !isPriceStale(p) && Number(p.price) > 0));
   const storeNames = Array.from(new Set(fresh.map((p: any) => (Array.isArray(p.vendors) ? p.vendors[0]?.name : p.vendors?.name)).filter(Boolean))) as string[];
   const lowest = fresh.length ? Math.min(...fresh.map((p: any) => Number(p.price))) : 0;
 
@@ -181,13 +182,15 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   const minDaysDiff = validPrices.length > 0 ? Math.min(...validPrices.map((p: any) => p.daysDiff)) : 0;
 
   // 30 günden taze fiyatlar (fallback yok: taze yoksa lowestPrice = 0)
-  const freshPrices = validPrices.filter((p: any) => !p.isStale && p.price > 0);
+  // Stokta olmayan mağaza "en ucuz" sayılmaz (hiçbiri stokta değilse hepsi hesaba girer)
+  const freshPrices = buyableOffers(validPrices.filter((p: any) => !p.isStale && p.price > 0));
   const lowestPrice = freshPrices.length > 0 ? Math.min(...freshPrices.map((p: any) => p.price)) : 0;
   // Amazon'un fiyatı gösterilemiyorsa (24 saatten eski ya da bilinmiyor) Amazon daha ucuz olabilir:
   // bu durumda sayfanın hiçbir yerinde kesin "en ucuz" denmez.
   const amazonPriceHidden = validPrices.some((p: any) => isAmazonPrice(p) && (p.isStale || !(Number(p.price) > 0)));
   const highestPrice = freshPrices.length > 0 ? Math.max(...freshPrices.map((p: any) => p.price)) : 0;
-  const sortedPrices = [...validPrices].sort((a: any, b: any) => a.price - b.price);
+  // Stokta olmayanlar listenin sonunda
+  const sortedPrices = [...validPrices].sort((a: any, b: any) => Number(a.in_stock === false) - Number(b.in_stock === false) || a.price - b.price);
 
   // En ucuz vurgusu ve ana mağaza linki sadece taze satırlar arasından seçilsin
   const bestStorePrice = freshPrices.length > 0

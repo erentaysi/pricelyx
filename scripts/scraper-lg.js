@@ -119,7 +119,6 @@ async function scrapeLG() {
             image: p.image,
             url: `https://kjuzv.com/g/kzqyy0q257e3ccfa16cbef2202fc4d/?ulp=${encodeURIComponent(p.url)}`,
             vendorId: vendorId,
-            shippingInfo: 'Ücretsiz Kargo & Kurulum',
             brand: p.brand
         });
         if (pid) processedCount++;

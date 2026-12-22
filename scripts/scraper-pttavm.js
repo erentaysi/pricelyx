@@ -96,7 +96,6 @@ async function scrapePttAVM() {
                 image: p.image,
                 url: p.url,
                 vendorId: vendorId,
-                shippingInfo: 'PTT Kargo'
             });
             if (result) processedCount++;
         } catch (e) {

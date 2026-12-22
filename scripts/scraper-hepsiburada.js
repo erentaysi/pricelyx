@@ -93,7 +93,6 @@ async function scrapeHepsiburada() {
             image: p.image,
             url: p.url,
             vendorId: vendorId,
-            shippingInfo: 'Ücretsiz Kargo'
         });
         if (pid) processedCount++;
     }

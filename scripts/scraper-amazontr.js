@@ -93,7 +93,6 @@ async function scrapeAmazon() {
             image: p.image,
             url: p.url,
             vendorId: vendorId,
-            shippingInfo: 'Bedava Kargo (Prime)'
         });
         if (pid) processedCount++;
     }

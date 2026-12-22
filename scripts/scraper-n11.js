@@ -91,7 +91,6 @@ async function scrapeN11() {
             image: p.image,
             url: p.url,
             vendorId: vendorId,
-            shippingInfo: 'Standart Kargo'
         });
         if (pid) processedCount++;
     }

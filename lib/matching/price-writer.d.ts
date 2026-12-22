@@ -8,7 +8,7 @@ export function sanitizeOriginalPrice(original: unknown, price: number): number 
 export function shouldRecordHistory(last: { price: number | string; recorded_at: string } | null, price: number, now?: number): boolean;
 export function listingDecision(
   existing: { price: number | string; product_url: string | null; in_stock: boolean | null; updated_at: string } | null,
-  url: string, price: number, inStock?: boolean, now?: number
+  url: string, price: number, inStock?: boolean | null, now?: number
 ): 'write' | 'switch' | 'skip';
 export interface PriceRow {
   price: number | string;
@@ -21,7 +21,7 @@ export interface PriceRow {
   seller_name?: string | null;
 }
 export function buildPriceRow(
-  price: number, url: string, inStock?: boolean,
+  price: number, url: string, inStock?: boolean | null,
   opts?: { originalPrice?: unknown; shippingInfo?: string | null; sellerName?: string | null; affiliateUrl?: string | null }
 ): PriceRow;
 export function isUnchangedRecent(existing: PriceRow | null | undefined, row: PriceRow, now?: number): boolean;
@@ -31,6 +31,6 @@ export function upsertPriceAndHistory(
   vendorId: number,
   price: unknown,
   url: string,
-  inStock?: boolean,
+  inStock?: boolean | null,
   opts?: { originalPrice?: unknown; shippingInfo?: string | null; sellerName?: string | null; canonicalResolved?: boolean; affiliateUrl?: string | null }
 ): Promise<{ success: boolean; productId?: string; isNew?: boolean; historyInserted?: boolean; skipped?: 'variant'; error?: string }>;
