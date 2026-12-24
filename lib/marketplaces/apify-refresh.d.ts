@@ -26,4 +26,5 @@ export function selectWanted(
 ): Record<number, string[]>;
 export function estimateCostUsd(targets: Record<number, string[]>): number;
 export function fitsBudget(currentUsd: number, maxUsd: number, estimateUsd: number): boolean;
+export function trimToBudget(targets: Record<number, string[]>, currentUsd: number, maxUsd: number): Record<number, string[]>;
 export function webhookSecret(cronSecret: string | undefined | null): string | null;

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { waitUntil } from '@vercel/functions';
 import { supabaseAdmin as supabase } from '@/lib/supabase';
+import { selfOrigin } from '@/lib/routes';
 import { buildOutboundLink } from '@/lib/affiliate';
 import { v4 as uuidv4 } from 'uuid';
 import { isRateLimited, isBotUserAgent, isFromOwnSite } from '@/lib/rate-limit';
@@ -19,7 +20,7 @@ export async function GET(
   if (!productId || !vendorIdParam) {
     console.error('[git/redirect] Eksik parametre:', { productId, vendorIdParam });
     return NextResponse.redirect(
-      new URL(`/hata?kod=eksik-parametre`, request.nextUrl.origin),
+      new URL(`/hata?kod=eksik-parametre`, selfOrigin(request)),
       307
     );
   }
@@ -28,7 +29,7 @@ export async function GET(
   if (isNaN(vendorIdInt)) {
     console.error('[git/redirect] Geçersiz vendor_id:', vendorIdParam);
     return NextResponse.redirect(
-      new URL(`/hata?kod=gecersiz-vendor`, request.nextUrl.origin),
+      new URL(`/hata?kod=gecersiz-vendor`, selfOrigin(request)),
       307
     );
   }
@@ -52,7 +53,7 @@ export async function GET(
     });
     // Kullanıcıya anasayfaya sessizce atmak yerine açıklayıcı hata sayfası göster
     return NextResponse.redirect(
-      new URL(`/hata?kod=magaza-bulunamadi&urun=${productId}`, request.nextUrl.origin),
+      new URL(`/hata?kod=magaza-bulunamadi&urun=${productId}`, selfOrigin(request)),
       307
     );
   }
@@ -62,7 +63,7 @@ export async function GET(
   if (!productUrl || !productUrl.startsWith('http')) {
     console.error('[git/redirect] Geçersiz product_url:', productUrl);
     return NextResponse.redirect(
-      new URL(`/hata?kod=gecersiz-url&urun=${productId}`, request.nextUrl.origin),
+      new URL(`/hata?kod=gecersiz-url&urun=${productId}`, selfOrigin(request)),
       307
     );
   }

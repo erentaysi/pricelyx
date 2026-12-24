@@ -18,6 +18,7 @@ import { boschTitle, boschBrand } from '@/lib/feeds/bosch-title';
 import { troyBrand } from '@/lib/feeds/troy-brand';
 import { codesFromUrl } from '@/lib/feeds/sport-stores';
 import { adaptStoreItem } from '@/lib/feeds/store-adapt';
+import { healthStoreCategory } from '@/lib/categories/classify';
 import { parseRobots, isAllowed, type Robots } from '@/lib/feeds/robots';
 
 // sitemap: mağazanın sitemap'indeki ürün sayfaları, sayfadaki schema.org Product (JSON-LD) bilgisiyle okunur.
@@ -89,6 +90,16 @@ const STORE_DOWN_LIMIT = 9; // üst üste bu kadar açılmayan sayfada tur durur
 const DB_BUSY_RE = /timeout|timed out|fetch failed|connection|upstream|\b50[0234]\b/i;
 const DB_BUSY_LIMIT = 10; // üst üste bu kadar zaman aşımında tur durur
 
+// Ürün listesi: 429/403 (robot doğrulaması dahil) mağazanın reddidir, mağaza o gün atlanır.
+async function fetchSitemap(url: string): Promise<string> {
+  try {
+    return await fetchSecureText(url, 0, SITEMAP_MAX_BYTES);
+  } catch (e: any) {
+    if (e?.status === 429 || e?.status === 403) throw new RateLimitedError(url);
+    throw e;
+  }
+}
+
 async function fetchShopify(url: string): Promise<string> {
   try {
     return await fetchSecureText(url);
@@ -151,21 +162,26 @@ async function loadSitemapUrls(sitemapUrl: string, filter: string | null | undef
   const [first, second] = (filter || '').split(' || ');
   const re = first ? new RegExp(first, 'i') : null;
   const pageRe = second ? new RegExp(second, 'i') : null;
-  const root = parseSitemap(await fetchSecureText(sitemapUrl, 0, SITEMAP_MAX_BYTES));
+  const root = parseSitemap(await fetchSitemap(sitemapUrl));
   let pages: string[] = [];
   if (root.isIndex) {
     const files = root.locs.filter((u) => !re || re.test(u)).slice(0, SITEMAP_MAX_FILES);
+    let lastError: unknown = null;
     for (const f of files) {
       if (Date.now() > deadline) throw new Error('Süre doldu: sitemap okunurken.');
-      try { pages = pages.concat(parseSitemap(await fetchSecureText(f)).locs); } catch { /* tek dosya okunamadı: diğerleriyle devam */ }
+      try { pages = pages.concat(parseSitemap(await fetchSitemap(f)).locs); } catch (e) { lastError = e; /* tek dosya okunamadı: diğerleriyle devam */ }
     }
+    if (!pages.length && lastError) throw lastError;
   } else {
     pages = root.locs.filter((u) => !re || re.test(u));
   }
   const host = new URL(sitemapUrl).host;
   // www'li ve www'siz yazım aynı mağazadır (Gürgençler listesi www'siz, sayfaları www'li); Boyner'in listesi sitemap.boyner.com.tr'de
   const bare = (h: string) => h.replace(/^(www|sitemap)\./, '');
-  return Array.from(new Set(pages)).filter((u) => { try { return bare(new URL(u).host) === bare(host) && (!pageRe || pageRe.test(u)); } catch { return false; } });
+  const urls = Array.from(new Set(pages)).filter((u) => { try { return bare(new URL(u).host) === bare(host) && (!pageRe || pageRe.test(u)); } catch { return false; } });
+  // Boş liste "0 ürün, başarılı" sayılmaz: Reebok, Lumberjack ve InStreet 22 Aralık'ta böyle sessizce boş kalmıştı.
+  if (!urls.length) throw new Error('Sitemap boş: ürün linki bulunamadı.');
+  return urls;
 }
 
 /**
@@ -388,7 +404,17 @@ export async function syncVendor(
           throw e;
         });
         pageFails = 0;
-        if (!page) { await markSitemapUrl(supabase, vendor.id, raw.url!, -1); return; } // ürün sayfası değil: hata sayılmaz, bir daha okunmaz
+        if (!page) {
+          // Fiyatı sitede duran ürünün sayfası kalkmış (mağaza kategoriye yönlendiriyor): "stokta yok" yazılır, haftaya bir kez
+          // daha bakılır; o da boşsa elenir. Eskiden fiyat 30 gün "stokta" kalıyordu (24 Aralık 2026: yalnız Gratis'te 1.847 ürün).
+          const gone = known.has(raw.url) && known.get(raw.url)!.in_stock !== false;
+          if (gone) {
+            const { error } = await supabase.from('product_prices').update({ in_stock: false }).eq('vendor_id', vendor.id).eq('product_url', raw.url);
+            if (error) throw new Error(error.message); // işaretlenmedi: sayfa sırada kalır
+          }
+          await markSitemapUrl(supabase, vendor.id, raw.url, gone ? null : -1); // fiyatı yoksa ürün sayfası değildir: bir daha okunmaz
+          return;
+        }
         raw = page;
       }
       const title = sanitizeText(raw.title);
@@ -427,14 +453,18 @@ export async function syncVendor(
         }
         let barcode = cleanBarcode(raw.barcode);
         if (!barcode && vendor.source_type === 'shopify') barcode = cleanBarcode(await shopifyBarcode(raw));
-        const storeCategory = raw.categorySlug ? await categoryId(raw.categorySlug) : null;
+        // Vitamin mağazasının tişörtü, çantası ve kedi macunu "Sağlık Ürünleri"ne düşmesin
+        const realSlug = !raw.categorySlug && vendor.default_category_id != null && vendor.default_category_id === await categoryId('saglik-urunleri')
+          ? healthStoreCategory(title) : null;
+        const storeCategory = raw.categorySlug || realSlug ? await categoryId((raw.categorySlug || realSlug)!) : null;
         const input = {
           title,
           brand: raw.brand ? sanitizeText(raw.brand) : null,
           barcode,
+          barcodes: raw.barcodes,
           imageUrl: raw.image ? sanitizeText(raw.image).replace(/^\/\//, 'https://') : null, // Joker: "//www…" linki sitede açılmıyordu
           fallbackCategoryId: storeCategory ?? vendor.default_category_id ?? null,
-          categoryId: raw.categoryForced ? storeCategory : null,
+          categoryId: raw.categoryForced || realSlug ? storeCategory : null,
           strict: raw.strictMatch,
           url, // donanım yalnız linkte yazıyorsa oradan okunur
         };

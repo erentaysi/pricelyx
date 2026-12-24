@@ -3,6 +3,7 @@
 //
 // Adımlar (her biri ayrı çalıştırılır; ara dosyalar .cache/store-links/ altında):
 //   node scripts/find-store-links.mjs plan                     ürünler + arama metinleri + tahmini maliyet (ücretsiz)
+//     (--liste=aranan: elektronik listesi yerine Google'da ilk sayfaya yakın, tek mağazalı ürünler; run ve match'e de eklenir)
 //   node scripts/find-store-links.mjs run --vendor=3 [--limit=3] [--max=N]   Apify araması (bütçe yetmiyorsa başlamaz)
 //   node scripts/find-store-links.mjs match --vendor=3          sonuçları ürünlerle eşleştirir, kontrol listesi yazar (yazmaz)
 //   node scripts/find-store-links.mjs write --vendor=3          kontrol listesindeki "evet" satırlarını fiyat olarak yazar
@@ -22,6 +23,7 @@ const { MARKETPLACES } = require('../lib/marketplaces/apify-refresh.js');
 const [cmd = 'plan'] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const opt = (k, d) => { const a = process.argv.find((x) => x.startsWith(`--${k}=`)); return a ? a.split('=')[1] : d; };
 const VENDOR = Number(opt('vendor', 3));
+const PLAN = opt('liste') === 'aranan' ? 'plan-aranan.json' : 'plan.json'; // run ve match adımlarına da aynı --liste verilir
 const LIMIT = Number(opt('limit', 3)); // arama başına en çok sonuç: maliyet = ürün × LIMIT × kalem fiyatı
 const DIR = '.cache/store-links';
 mkdirSync(DIR, { recursive: true });
@@ -59,8 +61,22 @@ function queryFor(title, brand) {
   return (b + head.join(' ')).trim();
 }
 
+/** Google'da ilk sayfaya yakın (searched_products) ama tek mağazası olan ürünler: --liste=aranan (23 Aralık 2026). */
+async function searchedSingleStore() {
+  const { data, error } = await sb.from('searched_products').select('product_id, impressions').limit(1000);
+  if (error) throw new Error(error.message);
+  const single = new Set();
+  for (let i = 0; i < data.length; i += 150) {
+    const r = await sb.from('products').select('id').eq('store_count', 1).in('id', data.slice(i, i + 150).map((x) => x.product_id));
+    if (r.error) throw new Error(r.error.message);
+    for (const p of r.data) single.add(p.id);
+  }
+  return data.filter((x) => single.has(x.product_id)).map((x) => ({ id: x.product_id, impressions: x.impressions }));
+}
+
 async function plan() {
-  const rows = readCsv('docs/elektronik-2000.csv').filter((r) => Number(r.impressions) > 0 && Number(r.stores) === 0);
+  const rows = opt('liste') === 'aranan' ? await searchedSingleStore()
+    : readCsv('docs/elektronik-2000.csv').filter((r) => Number(r.impressions) > 0 && Number(r.stores) === 0);
   const ids = rows.map((r) => r.id);
   const products = [];
   for (let i = 0; i < ids.length; i += 200) {
@@ -79,7 +95,7 @@ async function plan() {
     .map((p) => ({ id: p.id, slug: p.slug, title: p.title, brand: p.brands?.name || null, barcode: p.barcode, impressions: imp.get(p.id) || 0,
       query: queryFor(p.title, p.brands?.name || null), linked: { 2: linked.has(`2|${p.id}`), 3: linked.has(`3|${p.id}`) } }))
     .sort((a, b) => b.impressions - a.impressions);
-  writeFileSync(`${DIR}/plan.json`, JSON.stringify(targets, null, 1));
+  writeFileSync(`${DIR}/${PLAN}`, JSON.stringify(targets, null, 1));
   for (const vid of [3, 2]) {
     const n = targets.filter((t) => !t.linked[vid]).length;
     console.log(`${MARKETPLACES[vid].name}: ${n} arama × ${LIMIT} sonuç ≈ ${(n * LIMIT * MARKETPLACES[vid].costPerItemUsd).toFixed(2)} $`);
@@ -94,9 +110,9 @@ async function apifyUsage() {
 }
 
 async function run() {
-  const targets = JSON.parse(readFileSync(`${DIR}/plan.json`, 'utf8')).filter((t) => !t.linked[VENDOR]).slice(Number(opt('skip', 0))).slice(0, Number(opt('max', 1e9)));
+  const targets = JSON.parse(readFileSync(`${DIR}/${PLAN}`, 'utf8')).filter((t) => !t.linked[VENDOR]).slice(Number(opt('skip', 0))).slice(0, Number(opt('max', 1e9)));
   const queries = [...new Set(targets.map((t) => t.query))];
-  const estimate = queries.length * LIMIT * Number(opt('cost', mp.costPerItemUsd)); // --cost: aktörün güncel kalem fiyatı (21 Ara TY ≈ 0,0004 $)
+  const estimate = queries.length * LIMIT * Number(opt('cost', mp.costPerItemUsd)); // --cost: aktörün güncel kalem fiyatı (21 Ara TY ≈ 0,00093 $, arama başına ~5 sonuç)
   const u = await apifyUsage();
   console.log(`Apify bu ay: ${u.used.toFixed(2)} / ${u.max} $ (yenilenme ${u.resets}); bu arama ≈ ${estimate.toFixed(2)} $`);
   if (u.used + estimate > u.max - 0.25) throw new Error('Bütçe yetmiyor: arama başlatılmadı.');
@@ -132,7 +148,7 @@ function itemOf(it) {
 }
 
 function match() {
-  const targets = JSON.parse(readFileSync(`${DIR}/plan.json`, 'utf8')).filter((t) => !t.linked[VENDOR]);
+  const targets = JSON.parse(readFileSync(`${DIR}/${PLAN}`, 'utf8')).filter((t) => !t.linked[VENDOR]);
   const items = JSON.parse(readFileSync(`${DIR}/items-${VENDOR}.json`, 'utf8')).map(itemOf).filter((i) => i.url && i.price > 0);
   const byQuery = new Map();
   for (const i of items) (byQuery.get(i.query) || byQuery.set(i.query, []).get(i.query)).push(i);

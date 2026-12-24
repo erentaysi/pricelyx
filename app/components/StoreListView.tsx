@@ -99,8 +99,8 @@ export default function StoreListView({ productId, productTitle, prices }: Store
                   {!hidePrice && stock && <span className={stock.cls}>{stock.text}</span>}
                   {hidePrice ? null : isStale ? (
                     <span>Güncel değil · son güncelleme {storeConfig.formattedDate || 'bilinmiyor'}</span>
-                  ) : storeConfig.timeAgoText ? (
-                    <span>Güncellendi: {storeConfig.timeAgoText}</span>
+                  ) : storeConfig.priceDate ? (
+                    <span>Güncellendi: {storeConfig.formattedDate}</span>
                   ) : null}
                 </div>
               </div>

@@ -13,6 +13,8 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
+  // Kendi sunucumuz (Dockerfile.web): küçük, tek başına çalışan çıktı. Vercel'de kapalı.
+  output: process.env.SELF_HOSTED === '1' ? 'standalone' : undefined,
   images: {
     unoptimized: true,
     remotePatterns: [

@@ -57,7 +57,7 @@ export function priceSummary(offers: SummaryOffer[], history: SummaryHistoryPoin
 
   const old = [best, next].filter((o) => o.updatedAt && now.getTime() - o.updatedAt.getTime() > OLD_DAYS * DAY);
   if (old.length) {
-    const list = old.map((o) => `${o.vendor} ${Math.floor((now.getTime() - o.updatedAt!.getTime()) / DAY)} gün önce`).join(', ');
+    const list = old.map((o) => `${o.vendor} ${o.updatedAt!.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', timeZone: 'Europe/Istanbul' })}`).join(', ');
     lines.push(`Son güncelleme: ${list}. Almadan önce mağazadaki fiyatı kontrol et.`);
   }
   return lines;

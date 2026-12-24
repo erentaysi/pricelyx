@@ -8,6 +8,8 @@ import { usableStats, summaryText, faqItems, type ListingStats } from '@/lib/lis
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
+import { searchedLinks } from '@/lib/related-links';
+import { shorten } from '@/lib/product-seo';
 import { getCategory, getCategoryPageCount, getCategoryProducts, getSubcategoryHighlights } from '@/lib/category-listing';
 
 export const revalidate = 21600; // 6 saat: fiyatlar günde iki kez gelir; saatlik yenileme Vercel önbellek yazma ücretini şişiriyordu
@@ -73,7 +75,7 @@ export default async function CategoryPage({ params }: Props) {
   const pageData = await getCategoryPageData(params.slug);
   if (!pageData) notFound();
   const { category, products, totalPages, stats } = pageData;
-  const { subs, products: subProducts } = await getSubcategoryHighlights(category);
+  const [{ subs, products: subProducts }, searched] = await Promise.all([getSubcategoryHighlights(category), searchedLinks(category.id, 24)]);
   const summary = stats ? summaryText(category.name, stats) : routes.seoContent.getCategoryDescription(category.name);
   const faqs = stats ? faqItems(category.name, stats) : [];
 
@@ -158,6 +160,7 @@ export default async function CategoryPage({ params }: Props) {
               Yalnız 2+ mağazada satılanlar
             </Link>
           </div>
+          {searched.length > 0 && <ChipLinks label="Çok aranan ürünler:" links={searched.map((p) => ({ name: shorten(p.title, 60), href: routes.product(p.slug) }))} />}
           {relatedCategories && relatedCategories.length > 0 && subs.length === 0 && (
             <ChipLinks label="Benzer kategoriler:" links={relatedCategories.map((rc) => ({ name: rc.name, href: routes.category(rc.slug) }))} />
           )}

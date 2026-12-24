@@ -6,7 +6,7 @@ import {
   selectTargets,
   selectWanted,
   estimateCostUsd,
-  fitsBudget,
+  trimToBudget,
   webhookSecret,
 } from '@/lib/marketplaces/apify-refresh';
 import { searchedProductSlugs } from '@/lib/monitoring/google-report';
@@ -89,10 +89,10 @@ async function logOutcome(status: 'success' | 'error' | 'skipped', details: unkn
 }
 
 /**
- * GET /api/cron/refresh-marketplaces   (Vercel cron, ayda 2 kez)
+ * GET /api/cron/refresh-marketplaces   (Vercel cron, haftada bir: ayın 5, 12, 20 ve 27'si)
  * Karşılaştırılan ürünlerin ve Google'da aranan elektronik ürünlerin Trendyol/Hepsiburada linklerini Apify'a verir. Apify bitince sonuçları
  * /api/apify/webhook'a gönderir; fiyat, stok ve puan orada yazılır.
- * Aylık Apify bütçesini aşacaksa hiç başlatmaz. ?dry=1 → yalnızca kaç link ve tahmini maliyeti döndürür.
+ * Kalan Apify kredisine sığan kadar link gönderir, kredi bittiyse başlatmaz. Ücretsiz kredi (5 $) bir tam tura ve biraz fazlasına yeter; haftalık tam tur için ücretli paket (19 $) gerekir. ?dry=1 → yalnızca kaç link ve tahmini maliyeti döndürür.
  */
 export async function GET(request: Request) {
   const cronSecret = process.env.CRON_SECRET;
@@ -116,15 +116,16 @@ export async function GET(request: Request) {
       return {} as Record<number, string[]>;
     });
     for (const [vid, urls] of Object.entries(wanted)) {
-      targets[Number(vid)] = [...targets[Number(vid)], ...urls];
+      targets[Number(vid)] = [...urls, ...targets[Number(vid)]]; // bütçe yetmezse sondakiler kesilir: aranan ürünler önde
       wantedCount += urls.length;
     }
   } catch (e: any) {
     await logOutcome('error', String(e?.message || e));
     return NextResponse.json({ error: String(e?.message || e) }, { status: 500 });
   }
-  const estimate = estimateCostUsd(targets);
-  const counts = { ...Object.fromEntries(Object.entries(targets).map(([v, u]) => [MARKETPLACES[Number(v)].name, u.length])), arananEk: wantedCount };
+  let estimate = estimateCostUsd(targets);
+  const count = () => ({ ...Object.fromEntries(Object.entries(targets).map(([v, u]) => [MARKETPLACES[Number(v)].name, u.length])), arananEk: wantedCount });
+  let counts = count();
 
   const auth = { Authorization: `Bearer ${token}` };
   const limitsRes = await fetch(`${APIFY}/users/me/limits`, { headers: auth }).catch(() => null);
@@ -135,9 +136,13 @@ export async function GET(request: Request) {
     await logOutcome('error', { msg: 'Apify harcama bilgisi okunamadı', http: limitsRes?.status ?? null, apify: limits?.error?.type ?? null, counts, estimate });
     return NextResponse.json({ error: 'Apify harcama bilgisi okunamadı; başlatılmadı.', counts, estimate }, { status: 502 });
   }
-  const budget = { usedUsd: Math.round(used * 100) / 100, maxUsd: max, estimateUsd: estimate };
+  const fullEstimateUsd = estimate;
+  targets = trimToBudget(targets, used, max);
+  estimate = estimateCostUsd(targets);
+  counts = count();
+  const budget = { usedUsd: Math.round(used * 100) / 100, maxUsd: max, estimateUsd: estimate, fullEstimateUsd };
   if (new URL(request.url).searchParams.get('dry') === '1') return NextResponse.json({ dry: true, counts, budget });
-  if (!fitsBudget(used, max, estimate)) {
+  if (!Object.values(targets).some((u) => u.length)) {
     await logOutcome('skipped', { msg: 'Aylık Apify bütçesi yetmiyor', counts, budget });
     return NextResponse.json({ skipped: 'Aylık Apify bütçesi yetmiyor; bu tur atlandı.', counts, budget });
   }

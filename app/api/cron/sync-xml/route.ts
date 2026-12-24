@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { waitUntil } from '@vercel/functions';
-import { selfOrigin } from '@/lib/routes';
+import { internalOrigin } from '@/lib/routes';
 // RLS sonrası product_prices/price_history'ye yalnız service role yazabilir.
 import { supabaseAdmin as supabase } from '@/lib/supabase';
 import { syncVendor, type VendorRow } from '@/lib/feeds/sync-vendor';
@@ -149,13 +149,13 @@ async function startNextShopify(request: Request, authHeader: string, afterId: n
     .order('id');
   const data = (all || []).filter((v) => v.id % LANES === lane).slice(0, 1);
   if (!data[0]) return null;
-  const ok = await handoff(`${selfOrigin(request)}/api/cron/sync-xml?vendor=${data[0].id}&chain=1`, authHeader);
+  const ok = await handoff(`${internalOrigin(request)}/api/cron/sync-xml?vendor=${data[0].id}&chain=1`, authHeader);
   return { vendorId: data[0].id, started: ok };
 }
 
 // Aynı mağazanın bir sonraki turunu başlatır (başladığı doğrulanır).
 async function continueShopify(request: Request, authHeader: string, vendorId: number, round: number) {
-  return handoff(`${selfOrigin(request)}/api/cron/sync-xml?vendor=${vendorId}&chain=1&round=${round}`, authHeader);
+  return handoff(`${internalOrigin(request)}/api/cron/sync-xml?vendor=${vendorId}&chain=1&round=${round}`, authHeader);
 }
 
 async function dispatch(request: Request, authHeader: string) {
@@ -168,7 +168,7 @@ async function dispatch(request: Request, authHeader: string) {
     .not('xml_feed_url', 'is', null);
   if (error || !vendors) return NextResponse.json({ error: 'Satıcılar çekilemedi.' }, { status: 500 });
 
-  const origin = selfOrigin(request);
+  const origin = internalOrigin(request);
   // Her şeridin ilk mağazası başlatılır (başladığı doğrulanır); her adım bitince sıradakini kendisi başlatır.
   const lanes = [];
   for (let lane = 0; lane < LANES; lane++) lanes.push(await startNextShopify(request, authHeader, 0, lane));

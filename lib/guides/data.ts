@@ -54,7 +54,7 @@ export const getGuideProducts = cache(async (topic: GuideTopic): Promise<GuidePr
     }
   }
   return Array.from(bySlug.values())
-    .sort((a, b) => b.store_count - a.store_count || a.min_price - b.min_price)
+    .sort((a, b) => b.store_count - a.store_count || a.min_price - b.min_price || a.slug.localeCompare(b.slug))
     .slice(0, GUIDE_LIMIT);
 });
 

@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import { createClient } from '@supabase/supabase-js';
+import { internalOrigin } from '@/lib/routes';
 import type { Slide, ItemSlide, CoverSlide, OutroSlide, SocialPostRow } from '@/lib/social/build';
 
 /**
@@ -137,7 +138,7 @@ export async function GET(req: Request, { params }: { params: { id: string; n: s
   const slide: Slide | undefined = post?.slides?.[n - 1];
   if (!post || !slide) return new Response('Bulunamadı', { status: 404 });
 
-  const origin = new URL(req.url).origin;
+  const origin = internalOrigin(req);
   LOGO = `${origin}/brand/piinti-logo.png`;
   const [r400, e400, r800, e800, img] = await Promise.all([
     font(origin, 'inter-latin-400-normal.woff'), font(origin, 'inter-latin-ext-400-normal.woff'),

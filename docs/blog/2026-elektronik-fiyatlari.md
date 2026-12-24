@@ -60,9 +60,8 @@ Takip ettiğimiz 754 fiyatın 112'si düştü. En az 5 okumalı, düzenli seyred
 | [Anker Soundcore P41i Kablosuz Kulaklık](/urunler/anker-soundcore-p41i-dahili-powerbank-ozellikli-kablosuz-kulaklik-lightning-adaptorlu-siyah-93b737fc-0631-45c3-a533-2f7738175484) | Hepsiburada | 4.118 TL | 2.949 TL | -%28 |
 | [Soundcore R50i Kablosuz Kulaklık](/urunler/soundcore-r50i-tws-bluetooth-kablosuz-kulaklik-siyah-ios-ve-android-uyumlu-a3949-062a4cbb-bc56-4b40-b731-f6158d28008a) | Hepsiburada | 1.574 TL | 1.202 TL | -%24 |
 | [Roborock Qrevo Edge 2 Robot Süpürge](/urunler/roborock-qrevo-edge-2-akilli-robot-supurge-25000-pa-beyaz-2cdef322-3612-402b-bf23-edd523e65bcd) | Hepsiburada | 64.999 TL | 49.999 TL | -%23 |
-| [Apple MacBook Pro M5 Pro 24 GB 1 TB](/urunler/apple-macbook-pro-m5-pro-24gb-1tb-ssd-macos-14-tasinabilir-bilgisayar-uzay-siyahi-mgdr4tua-4274f19e-2e94-4c84-a485-6deeccf0fbf1) | Hepsiburada | 199.999 TL | 154.899 TL | -%23 |
 
-Laptoplarda ucuzlayan neredeyse yok: 180 fiyattan yalnız 3'ü düştü, MacBook Pro M5 Pro bunlardan biri.
+Laptoplarda ucuzlayan neredeyse yok: 180 fiyattan yalnız 3'ü düştü.
 
 ## Yöntem: neyi saydık, neyi saymadık?
 

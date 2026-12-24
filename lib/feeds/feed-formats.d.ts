@@ -5,6 +5,8 @@ export interface FeedItem {
   originalPrice: string | null;
   url: string | null;
   barcode: string | null;
+  /** Aynı rengin bütün beden barkodları (birden çoksa). */
+  barcodes?: string[];
   brand: string | null;
   /** null: kaynak stok bilgisi vermiyor (stokta sayılmaz, "stokta yok" da denmez). */
   inStock: boolean | null;

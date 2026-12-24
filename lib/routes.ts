@@ -10,9 +10,15 @@ const BASE_URL = SITE_URL;
 /**
  * Sunucunun kendini (ya da Apify'ın bizi) çağıracağı adres. Vercel production'da isteğin geldiği adres
  * korumalı bir *.vercel.app deployment linki olabilir (dışarıdan 401); bu yüzden orada herkese açık alan adı kullanılır.
+ * Kendi sunucumuzda (SELF_HOSTED=1, Coolify) request.url konteynerin iç adresidir (0.0.0.0:3000); orada da alan adı kullanılır.
  */
 export function selfOrigin(request: Request): string {
-  return process.env.VERCEL_ENV === 'production' ? SITE_URL : new URL(request.url).origin;
+  return process.env.VERCEL_ENV === 'production' || process.env.SELF_HOSTED === '1' ? SITE_URL : new URL(request.url).origin;
+}
+
+/** Sunucunun kendi kendini çağırdığı adres: kendi sunucumuzda aynı süreç (internete çıkmaz), Vercel'de herkese açık alan adı. */
+export function internalOrigin(request: Request): string {
+  return process.env.SELF_HOSTED === '1' ? `http://127.0.0.1:${process.env.PORT || 3000}` : selfOrigin(request);
 }
 
 export const routes = {

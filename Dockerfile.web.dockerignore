@@ -1,0 +1,22 @@
+# Dockerfile.web'e özel ignore (BuildKit). Kök .dockerignore scraper imajı içindir ve app/lib'i dışlar.
+node_modules
+.next
+.git
+.env
+.env.*
+*.zip
+*.log
+brain
+piinti_en_son_guncel
+data
+scripts
+*.sql
+*.json.bak
+backup_*.json
+*_backup*.json
+deleted_products_backup_test.json
+duplicate_report.json
+video
+social-video
+docs
+.claude

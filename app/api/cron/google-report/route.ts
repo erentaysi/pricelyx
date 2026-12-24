@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
-import { buildGoogleReport } from '@/lib/monitoring/google-report';
+import { buildGoogleReport, searchedProductPages } from '@/lib/monitoring/google-report';
+import { refreshSearchedProducts } from '@/lib/monitoring/searched-products';
+import { supabaseAdmin } from '@/lib/supabase';
 import { ownerTelegram } from '@/lib/monitoring/uptime';
 
 export const dynamic = 'force-dynamic';
@@ -33,6 +35,15 @@ export async function GET(request: Request) {
       refreshToken: env.GOOGLE_REPORT_REFRESH_TOKEN, gaProperty: env.GOOGLE_REPORT_GA_PROPERTY,
     });
     if (!dry) await send(text);
+    // İç link listesi haftada bir yenilenir; hata raporu bozmaz, eski liste kalır.
+    if (!dry) {
+      try {
+        const pages = await searchedProductPages({ clientId: env.GOOGLE_REPORT_CLIENT_ID, clientSecret: env.GOOGLE_REPORT_CLIENT_SECRET, refreshToken: env.GOOGLE_REPORT_REFRESH_TOKEN });
+        await refreshSearchedProducts(supabaseAdmin, pages);
+      } catch (e: any) {
+        console.error('[google-report] çok aranan ürün listesi yenilenemedi:', e?.message || e);
+      }
+    }
     return NextResponse.json({ sent: !dry, text });
   } catch (e: any) {
     const message = String(e?.message || e);

@@ -15,7 +15,7 @@
     },
     {
       "path": "/api/cron/refresh-marketplaces",
-      "schedule": "0 2 1,16 * *"
+      "schedule": "0 2 5,12,20,27 * *"
     },
     {
       "path": "/api/cron/apify-reconcile",

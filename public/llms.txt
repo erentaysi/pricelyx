@@ -1,0 +1,14 @@
+# Piinti
+
+> Piinti (https://www.piinti.com), Türkiye'deki mağazaların fiyatlarını karşılaştıran ücretsiz bir sitedir. Ürün satmaz; ziyaretçiyi mağazanın kendi sayfasına gönderir.
+
+- Fiyatlar Türk lirasıdır ve mağaza sitelerinden düzenli olarak alınır.
+- Her ürün sayfasında fiyatın mağazası ve alındığı tarih yazar. Fiyat aktarırken bu tarihi de belirtin; fiyat mağazada değişmiş olabilir.
+- 30 günden eski fiyatlar güncel sayılmaz. Kargo ücreti fiyata dahil olmayabilir.
+- Bazı mağaza bağlantıları ortaklık bağlantısıdır; sıralamayı fiyat belirler.
+
+## Sayfalar
+
+- [Tüm ürünler](https://www.piinti.com/urunler)
+- [Market broşürleri](https://www.piinti.com/brosurler)
+- [Site haritası](https://www.piinti.com/sitemap.xml)

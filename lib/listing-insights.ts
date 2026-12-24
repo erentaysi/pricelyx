@@ -15,6 +15,8 @@ export type ListingStats = {
   top_vendors: { name: string; n: number }[];
   top_related: { id: number; name: string; slug?: string; n: number }[];
   updated_at: string;
+  /** Sayfada yazan tarih: en yeni fiyatın tarihi. Yoksa updated_at yazılır. */
+  data_date?: string;
 };
 
 export type Faq = { q: string; a: string };
@@ -52,12 +54,13 @@ export function statsFromProducts(rows: OfferRow[], now = Date.now()): ListingSt
   const gaps: number[] = [];
   const vendors = new Set<number>();
   const wins = new Map<string, number>();
+  let newest = '';
   for (const r of rows) {
     if (!(Number(r.best_price) > 0)) continue;
     prices.push(Number(r.best_price));
     const fresh = (r.product_prices || []).filter((p) => p.product_url && Number(p.price) > 0
       && now - Date.parse(p.last_updated_at || '') < 30 * 864e5 && !(Array.isArray(p.vendors) ? p.vendors[0] : p.vendors)?.blocked_since);
-    fresh.forEach((p) => vendors.add(p.vendor_id));
+    fresh.forEach((p) => { vendors.add(p.vendor_id); if (p.last_updated_at! > newest) newest = p.last_updated_at!; });
     if (new Set(fresh.map((p) => p.vendor_id)).size < 2) continue;
     const min = Math.min(...fresh.map((p) => Number(p.price)));
     gaps.push((Math.max(...fresh.map((p) => Number(p.price))) - min) / min);
@@ -71,6 +74,8 @@ export function statsFromProducts(rows: OfferRow[], now = Date.now()): ListingSt
     median_gap: median(gaps), gap_n: gaps.length, vendors: vendors.size,
     top_vendors: Array.from(wins, ([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n).slice(0, 3),
     top_related: [], updated_at: new Date(now).toISOString(),
+    // "Bugün" yerine en yeni fiyatın tarihi: hem doğru, hem fiyat gelmeyen gün sayfa boşuna değişmez
+    data_date: newest || undefined,
   };
 }
 
@@ -79,12 +84,12 @@ export function summaryText(name: string, s: ListingStats): string {
   const where = s.kind === 'category' ? `${name} kategorisinde` : `${name} markasında`;
   const stores = s.vendors > 1 ? `${s.vendors} mağazadan` : 'mağazasından';
   const multi = s.multi > 0 ? ` Bunların ${num(s.multi)} tanesi birden çok mağazada satılıyor, yan yana karşılaştırabilirsin.` : '';
-  return `${where} ${num(s.n)} ürünün güncel fiyatını ${stores} takip ediyoruz.${multi} Ürünlerin yarısının fiyatı ${tl(s.median_price)} ve altında. (${trDate(s.updated_at)} verisi)`;
+  return `${where} ${num(s.n)} ürünün güncel fiyatını ${stores} takip ediyoruz.${multi} Ürünlerin yarısının fiyatı ${tl(s.median_price)} ve altında. (${trDate(s.data_date || s.updated_at)} verisi)`;
 }
 
 /** Sık sorulan sorular: yalnız verisi yeterli olanlar. */
 export function faqItems(name: string, s: ListingStats): Faq[] {
-  const date = trDate(s.updated_at);
+  const date = trDate(s.data_date || s.updated_at);
   const out: Faq[] = [];
   const of = `${name} ürünü`;
 

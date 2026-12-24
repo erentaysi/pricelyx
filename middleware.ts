@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
 import { userIsAdmin } from '@/lib/admin';
+import { selfOrigin } from '@/lib/routes';
 
 // Middleware yalnızca oturum gerektiren yollarda çalışır (bkz. config.matcher).
 // Eskiden ürün, kategori, blog, görsel, robots.txt ve sitemap dahil her istekte çalışıp Supabase oturumunu
@@ -19,11 +20,11 @@ export async function middleware(request: NextRequest) {
   // Admin Koruması
   if (request.nextUrl.pathname.startsWith('/admin')) {
     if (!user) {
-      return NextResponse.redirect(new URL('/satici/basvuru', request.url));
+      return NextResponse.redirect(new URL('/satici/basvuru', selfOrigin(request)));
     }
     // Yetki: admin@piinti.com ya da public.admins tablosundaki kullanıcı (lib/admin.ts)
     if (!(await userIsAdmin(supabase, user))) {
-      return NextResponse.redirect(new URL('/', request.url));
+      return NextResponse.redirect(new URL('/', selfOrigin(request)));
     }
   }
 

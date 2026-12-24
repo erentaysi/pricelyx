@@ -41,7 +41,8 @@ export default async function Kampanyalar() {
     // İndirim yalnızca son 7 günde güncellenmiş fiyattan hesaplanır: bayat fiyatla "%39 indirim" gösterilmez.
     .gte('product_prices.last_updated_at', new Date(Date.now() - DEAL_FRESH_DAYS * 86400000).toISOString())
     .not('product_prices.original_price', 'is', null)
-    .limit(200);
+    // Sırasız 200 ürün her yenilemede başka ürünler getiriyordu; önce çok mağazada satılanlar
+    .order('store_count', { ascending: false }).order('id').limit(200);
 
   let realDeals: any[] = [];
   if (discountedProducts) {

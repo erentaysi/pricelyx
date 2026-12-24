@@ -6,7 +6,7 @@ import Link from 'next/link';
 import PriceHistoryChart from '@/app/components/PriceHistoryChart';
 import dynamic from 'next/dynamic';
 const PriceAlertModal = dynamic(() => import('@/app/components/PriceAlertModal'), { ssr: false });
-import ProductRow from '@/app/components/ProductRow';
+import MiniProductRow from '@/app/components/MiniProductRow';
 import ReviewSummary from '@/app/components/ReviewSummary';
 import PriceBadges from '@/app/components/PriceBadges';
 import StoreListView from '@/app/components/StoreListView';
@@ -24,6 +24,10 @@ import { isAccessoryTitle } from '@/lib/matching/product-matching';
 import { specsFromTitle, mergeSpecs } from '@/lib/specs';
 import { variantOf, searchWords, buildVariantOptions } from '@/lib/variants';
 import { applySearchTokens } from '@/lib/search';
+import ListingFaq from '@/app/components/ListingFaq';
+import { relatedLinks } from '@/lib/related-links';
+import { alternativesFor } from '@/lib/alternatives';
+import ProductCard from '@/app/components/ProductCard';
 import { Star, LineChart, Package, ChevronRight, ShieldCheck, ArrowRight, Sparkles, AlertTriangle } from 'lucide-react';
 import { analyzePriceTrend } from '@/lib/analytics';
 import { 
@@ -34,13 +38,12 @@ import {
   buyableOffers,
   allSoldOut,
   formatPriceDate, 
-  getPriceTimeAgoText, 
   STALE_PRICE_THRESHOLD_DAYS, sortOffers } from '@/lib/price-utils';
 import Image from 'next/image';
 import { Metadata } from 'next';
 import { cache } from 'react';
 import { withTimeoutRetry } from '@/lib/db-retry';
-import { nameWithBrand, productTitle, productDescription } from '@/lib/product-seo';
+import { nameWithBrand, productTitle, productDescription, priceFaq, titleName, validGtin } from '@/lib/product-seo';
 import { generateSeoMetadata, generateProductSchema } from '@/lib/seo';
 import { FeatureFlags } from '@/lib/feature-flags';
 import { getVerifiedRating, formatRatingSource } from '@/lib/ratings';
@@ -130,7 +133,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 
   return generateSeoMetadata({
     title: productTitle(name, lowest, storeNames.length),
-    description: productDescription(name, storeNames, lowest),
+    description: productDescription(titleName(name), storeNames, lowest),
     path: routes.product(params.slug), // generateSeoMetadata SITE_URL ekler: tam URL verilirse çift domain oluşur
     imageUrl: product.image_url?.replace('http://', 'https://'),
   });
@@ -165,14 +168,10 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   const validPrices = rawPrices.map((p: any) => {
     const isStale = isPriceStale(p, STALE_PRICE_THRESHOLD_DAYS);
     const date = priceDate(p);
-    const { timeAgoText, daysDiff, hoursDiff } = getPriceTimeAgoText(p);
     const formattedDate = formatPriceDate(p);
 
     return { 
       ...p, 
-      hoursDiff, 
-      daysDiff, 
-      timeAgoText, 
       formattedDate,
       isStale,
       priceDate: date
@@ -180,7 +179,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   });
 
   const allPricesStale = validPrices.length > 0 && validPrices.every((p: any) => p.isStale);
-  const minDaysDiff = validPrices.length > 0 ? Math.min(...validPrices.map((p: any) => p.daysDiff)) : 0;
+  const newestPrice = validPrices.filter((p: any) => p.priceDate).sort((a: any, b: any) => b.priceDate.getTime() - a.priceDate.getTime())[0];
 
   // 30 günden taze fiyatlar (fallback yok: taze yoksa lowestPrice = 0)
   // Stokta olmayan mağaza "en ucuz" sayılmaz (hiçbiri stokta değilse hepsi hesaba girer)
@@ -205,7 +204,8 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   }
 
   const priceValidUntil = new Date();
-  priceValidUntil.setDate(priceValidUntil.getDate() + 7); // 1 haftalık geçerlilik
+  // En az 1 hafta, pazar gününe yuvarlanır: her gün değişen tarih, fiyat aynı kalsa da sayfayı yeniden yazdırıyordu (Vercel ücreti)
+  priceValidUntil.setUTCDate(priceValidUntil.getUTCDate() + 7 + ((7 - priceValidUntil.getUTCDay()) % 7));
   
   // JSON-LD teklifleri: yalnızca 30 günden taze fiyatlar (sayfada eski fiyatlar "güncel değil" diye soluk gösteriliyor;
   // Google'a doğrulanamayan fiyat vermemek için bilinçli olarak dışarıda). Mağaza başına tek teklif (en ucuz).
@@ -215,6 +215,13 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
     const prev = freshByVendor.get(key);
     if (!prev || Number(sp.price) < Number(prev.price)) freshByVendor.set(key, sp);
   }
+  // Fiyat, mağaza ve tarih tek yerde kurulur: sayfadaki sorular, ürün açıklaması ve yapısal veri aynı cümleyi kullanır
+  const faqs = priceFaq(
+    titleName(displayTitle),
+    Array.from(freshByVendor.values()).map((sp: any) => ({ vendor: sp.vendors?.name || 'Mağaza', price: Number(sp.price), date: sp.priceDate ? sp.formattedDate : null })),
+    { soldOut, amazonHidden: amazonPriceHidden },
+  );
+  const gtin = validGtin(product.barcode);
   const offerList = Array.from(freshByVendor.values()).map((sp: any) => ({
     '@type': 'Offer',
     price: Number(sp.price),
@@ -247,14 +254,12 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   const productLd: any = {
     '@context': 'https://schema.org',
     '@type': 'Product',
-    name: product.title || 'Ürün',
+    name: displayTitle || 'Ürün',
     image: product.image_url ? [product.image_url.replace('http://', 'https://')] : undefined,
-    description: (product.title || 'Ürün') + ' modeli en ucuz fiyat seçenekleriyle Piinti\'de! Tüm mağazaların fiyatlarını tek ekranda karşılaştırın.',
+    description: faqs[0].a,
     sku: product.id.toString(),
-    brand: {
-      '@type': 'Brand',
-      name: brandName || 'Diğer',
-    },
+    ...(gtin ? { gtin } : {}),
+    ...(brandName ? { brand: { '@type': 'Brand', name: brandName } } : {}),
     ...(offersSchema ? { offers: offersSchema } : {}),
     // Yalnızca kaynağı doğrulanmış puan yapısal veriye girer (bkz. lib/ratings.ts)
     aggregateRating: verifiedRating ? {
@@ -297,38 +302,6 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
     ]
   };
 
-  const faqLd = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: [
-      {
-        '@type': 'Question',
-        name: `${product.title} en ucuz nerede?`,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: soldOut ? `${product.title}: ${soldOutText.toLocaleLowerCase('tr')}. Son görülen en düşük fiyat ${trPrice(lowestPrice)}.` : `${product.title} için ${amazonPriceHidden ? 'fiyatı bilinen mağazalar arasında ' : ''}en düşük fiyat şu an ${lowestPrice > 0 ? trPrice(lowestPrice) : 'bulunamadı'}. Tüm mağaza fiyatlarını Piinti üzerinden karşılaştırabilirsiniz.`
-        }
-      },
-      {
-        '@type': 'Question',
-        name: `${product.title} fiyatı düştü mü?`,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: `Son 90 günlük fiyat geçmişini grafiklerimizden inceleyebilir, ${product.title} fiyatının düşüp düşmediğini öğrenebilirsiniz.`
-        }
-      },
-      // E-posta gönderimi kurulana kadar "e-posta ile haber veririz" denmez.
-      ...(FeatureFlags.ENABLE_PRICE_ALERTS ? [{
-        '@type': 'Question',
-        name: `${product.title} için fiyat alarmı nasıl kurulur?`,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: `Fiyat alarmı butonuna tıklayarak ${product.title} ürününün belirlediğiniz fiyata düştüğünde size e-posta ile haber vermesini sağlayabilirsiniz.`
-        }
-      }] : []),
-    ]
-  };
-
   const analytics = soldOut
     ? { trend: 'insufficient_data', title: 'Şu an stokta yok', message: 'Ürün yeniden stoğa girdiğinde fiyat değerlendirmesi yapılır.', color: 'slate', actionText: '' }
     : analyzePriceTrend(bestHistory, lowestPrice);
@@ -347,13 +320,22 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
   const hasImage = product.image_url && (product.image_url.startsWith('http') || product.image_url.includes('data:image'));
   const bestLink = bestStorePrice && bestStorePrice.product_url && String(bestStorePrice.product_url).startsWith('http') ? bestStorePrice : null;
 
+  // Hepsi burada beklenir: ayrı ayrı akıtılınca bölümlerin sırası her üretimde değişiyor, içerik aynı kalsa da
+  // Vercel sayfayı yeniden yazıp ücret alıyordu.
+  const [variantPicker, alternatives, similarProducts, internalLinks] = await Promise.all([
+    VariantPicker({ product }),
+    soldOut || lowestPrice === 0 ? Alternatives({ product, brand: brandName || null, price: lowestPrice }) : null,
+    SimilarProducts({ categoryId: product.category_id, currentProductId: product.id, currentTitle: product.title, categoryName, categorySlug }),
+    InternalLinks({ product }),
+  ]);
+
   return (
     <main className="min-h-screen pb-12 bg-slate-50">
       <script
         type="application/ld+json"
         // Product yalnız teklif ya da doğrulanmış puan varken verilir: ikisi de yoksa Google "offers, review veya
         // aggregateRating eksik" hatası sayıyor (Search Console Ürün snippet'leri uyarıları, Eylül-Aralık 2026).
-        dangerouslySetInnerHTML={{ __html: JSON.stringify([...(productLd.offers || productLd.aggregateRating ? [productLd] : []), breadcrumbLd, faqLd]).replace(/</g, '\\u003c') }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify([...(productLd.offers || productLd.aggregateRating ? [productLd] : []), breadcrumbLd]).replace(/</g, '\\u003c') }}
       />
 
       <div className="container mx-auto px-4 pt-3 md:pt-4">
@@ -409,12 +391,12 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
               </div>
             )}
 
-            <VariantPicker product={product} />
+            {variantPicker}
 
             {allPricesStale && (
               <p className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                 <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
-                Bu fiyatlar {minDaysDiff} gün önce güncellendi, mağazadaki güncel fiyat farklı olabilir.
+                Bu fiyatların son güncellenme tarihi: {newestPrice?.formattedDate || 'bilinmiyor'}. Mağazadaki güncel fiyat farklı olabilir.
               </p>
             )}
 
@@ -425,7 +407,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                   <p className="mt-1 text-sm text-slate-600">
                     Son görülen {freshStoreCount > 1 ? 'en düşük ' : ''}fiyat: <span className="font-semibold text-slate-800">{trPrice(lowestPrice)}</span>
                     {bestStorePrice.vendors?.name && <> · {bestStorePrice.vendors.name}</>}
-                    {bestStorePrice.timeAgoText && <> · {bestStorePrice.timeAgoText}</>}
+                    {bestStorePrice.priceDate && <> · {bestStorePrice.formattedDate}</>}
                   </p>
                   {amazonPriceHidden && <p className="mt-1 text-xs text-slate-600">Bu ürün Amazon&apos;da da var. Stok ve fiyat için Amazon&apos;a da bakın.</p>}
                 </>
@@ -441,7 +423,7 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
                       <span className="pb-1 text-sm text-slate-500">en pahalısı {trPrice(highestPrice)}</span>
                     )}
                   </div>
-                  {bestStorePrice.timeAgoText && <p className="mt-1 text-xs text-slate-500">Güncellendi: {bestStorePrice.timeAgoText}</p>}
+                  {bestStorePrice.priceDate && <p className="mt-1 text-xs text-slate-500">Güncellendi: {bestStorePrice.formattedDate}</p>}
                   {amazonPriceHidden && <p className="mt-1 text-xs text-slate-600">Bu ürün Amazon&apos;da da var ve orada daha ucuz olabilir. Almadan önce Amazon fiyatına da bakın.</p>}
                 </>
               ) : (
@@ -480,6 +462,8 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
             </div>
           </div>
         </section>
+
+        {alternatives}
 
         <div className="mt-4 grid gap-4 lg:grid-cols-3 items-start">
           <div className="lg:col-span-2 space-y-4 min-w-0">
@@ -559,25 +543,18 @@ export default async function UrunDetay({ params }: { params: { slug: string } }
         </div>
       </div>
 
-      <SimilarProducts categoryId={product.category_id} currentProductId={product.id} currentTitle={product.title} categoryName={categoryName} categorySlug={categorySlug} />
+      {similarProducts}
 
       <div className="container mx-auto px-4 space-y-4">
         <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5">
           <h2 className="text-base font-bold text-slate-900 mb-3">Benzer {categoryName || ''} modelleri</h2>
           <div className="flex flex-wrap gap-2">
-            <InternalLinks categoryId={product.category_id} brandId={product.brand_id} currentProductId={product.id} currentTitle={product.title} />
+            {internalLinks}
           </div>
         </section>
 
-        {/* SEO metni: yalnız sayfadaki gerçek veriden */}
-        <section className="bg-white border border-slate-200 rounded-xl p-4 md:p-5 text-sm text-slate-600 leading-relaxed">
-          <h2 className="text-base font-bold text-slate-900 mb-2">{product.title} fiyat bilgisi</h2>
-          <p>
-            Piinti&apos;de <strong>{product.title}</strong> için {soldOut && bestStorePrice ? <>{soldOutText.toLocaleLowerCase('tr')}. Son görülen en düşük fiyat {bestStorePrice.vendors?.name} mağazasında <strong>{trPrice(lowestPrice)}</strong>.</> : lowestPrice > 0 && bestStorePrice ? <>en düşük fiyat şu an {bestStorePrice.vendors?.name} mağazasında <strong>{trPrice(lowestPrice)}</strong>.</> : 'son 30 günde güncellenmiş fiyat bulunmuyor.'}
-            {!soldOut && highestPrice > lowestPrice && lowestPrice > 0 && <> Aynı ürünün en pahalı fiyatı <strong>{trPrice(highestPrice)}</strong>.</>}
-            {' '}Fiyat geçmişi grafiğinden ürünün son aylardaki fiyat değişimini inceleyebilirsiniz.
-          </p>
-        </section>
+        {/* Fiyat, mağaza ve tarih: yalnız sayfadaki gerçek veriden (lib/product-seo.ts priceFaq) */}
+        <ListingFaq title={`${displayTitle} fiyat bilgisi`} items={faqs} />
       </div>
     </main>
   );
@@ -632,9 +609,27 @@ async function VariantPicker({ product }: { product: any }) {
   );
 }
 
+/** Alınamayan ürünün (tükenmiş ya da güncel fiyatı yok) hemen altında stokta olan benzerleri: ziyaretçi boş dönmesin. */
+async function Alternatives({ product, brand, price }: { product: any; brand: string | null; price: number }) {
+  const products = await alternativesFor(product, brand, price);
+  if (products.length === 0) return null;
+  return (
+    <section aria-labelledby="benzer-stok-baslik" className="mt-4 bg-white border border-slate-200 rounded-xl p-4 md:p-5">
+      <h2 id="benzer-stok-baslik" className="text-base md:text-lg font-bold text-slate-900">Stokta olan benzer ürünler</h2>
+      <div className="mt-3 -mx-4 px-4 flex gap-3 overflow-x-auto snap-x snap-mandatory hide-scrollbar pb-1 md:mx-0 md:px-0 md:grid md:grid-cols-4 lg:grid-cols-5 md:overflow-visible">
+        {products.map((p) => (
+          <div key={p.id} className="snap-start shrink-0 w-[46%] sm:w-[31%] md:w-auto">
+            <ProductCard product={p} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 const CARD_FIELDS = `id, title, slug, image_url, category_id, store_count,
   brands (name),
-  product_prices!inner (price, original_price, vendor_id, last_updated_at, updated_at, vendors(id, name, blocked_since))`;
+  product_prices!inner (price, vendor_id, product_url, in_stock, last_updated_at, updated_at, vendors(id, name, blocked_since))`;
 
 /** Aynı kategoride, birden çok mağazada fiyatı olan ürünler: kartlı sıra. Aksesuarlar ana ürünün yanında gösterilmez. */
 async function SimilarProducts({ categoryId, currentProductId, currentTitle, categoryName, categorySlug }: { categoryId: number | null; currentProductId: string; currentTitle: string; categoryName?: string; categorySlug?: string | null }) {
@@ -642,10 +637,10 @@ async function SimilarProducts({ categoryId, currentProductId, currentTitle, cat
   const { data } = await supabase.from('products').select(CARD_FIELDS)
     .eq('category_id', categoryId).is('canonical_id', null).neq('id', currentProductId)
     .not('image_url', 'is', null).neq('product_prices.product_url', '')
-    .order('store_count', { ascending: false }).limit(12);
-  const products = (data || []).filter((p: any) => isAccessoryTitle(currentTitle) || !isAccessoryTitle(p.title)).slice(0, 10);
+    .order('store_count', { ascending: false }).order('id').limit(12);
+  const products = (data || []).filter((p: any) => isAccessoryTitle(currentTitle) || !isAccessoryTitle(p.title)).slice(0, 5);
   return (
-    <ProductRow
+    <MiniProductRow
       title={categoryName ? `${categoryName} kategorisinde karşılaştırılanlar` : 'Benzer ürünler'}
       href={categorySlug ? routes.category(categorySlug) : undefined}
       products={products}
@@ -654,40 +649,15 @@ async function SimilarProducts({ categoryId, currentProductId, currentTitle, cat
 }
 
 
-async function InternalLinks({ categoryId, brandId, currentProductId, currentTitle }: { categoryId: number | null, brandId: number | null, currentProductId: string, currentTitle: string }) {
-  // Kategorisi ya da markası olmayan üründe o sorgu hiç atılmaz: eq(..., null) PostgREST'e "eq.null" gider ve 400 döner.
-  const related = (column: 'category_id' | 'brand_id', value: number | null, limit: number) =>
-    value == null
-      ? Promise.resolve({ data: [] as { title: string; slug: string }[] })
-      : supabase
-          .from('products')
-          .select('title, slug')
-          .eq(column, value)
-          .order('store_count', { ascending: false })
-          .neq('id', currentProductId)
-          .is('canonical_id', null)
-          .not('slug', 'is', null)
-          .limit(limit);
-
-  const [{ data: related10 }, { data: brandRelated }] = await Promise.all([
-    related('category_id', categoryId, 25),
-    related('brand_id', brandId, 10),
-  ]);
-
-  // Ana ürün sayfasında kılıf, yedek filtre gibi aksesuarlar "benzer model" sayılmaz
-  const allLinks = [...(related10 || []), ...(brandRelated || [])]
-    .filter((v,i,a)=>a.findIndex(t=>(t.slug === v.slug))===i)
-    .filter((v) => isAccessoryTitle(currentTitle) || !isAccessoryTitle(v.title))
-    .slice(0, 15);
-
-  if (allLinks.length === 0) return <span className="text-sm text-slate-500">Şu an benzer ürün yok.</span>;
-
+async function InternalLinks({ product }: { product: any }) {
+  const links = await relatedLinks(product);
+  if (links.length === 0) return <span className="text-sm text-slate-500">Şu an benzer ürün yok.</span>;
   return (
     <>
-      {allLinks.map((item, idx) => (
-        <Link 
-          key={idx} 
-          prefetch={false} href={`/urunler/${item.slug}`}
+      {links.map((item) => (
+        <Link
+          key={item.slug}
+          prefetch={false} href={routes.product(item.slug)}
           className="inline-flex items-center bg-white border border-slate-200 hover:border-primary text-slate-700 hover:text-primary px-3 py-1.5 rounded-lg text-[13px] transition-colors"
         >
           {item.title}

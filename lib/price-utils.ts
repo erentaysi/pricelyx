@@ -112,6 +112,8 @@ export function allSoldOut(rows: PriceRecordLike[]): boolean {
 
 /**
  * Fiyatın güncelleme tarihini Türkçe okunabilir formata çevirir.
+ * Sayfada "5 saat önce" yerine bu yazılır: sayfa 12 saat önbellekte kalır, göreli süre yanlışa düşer ve her
+ * yenilemede sayfayı değiştirip ücretli yazma oluşturur.
  */
 export function formatPriceDate(p: PriceRecordLike | null | undefined): string {
   const date = priceDate(p);
@@ -119,34 +121,7 @@ export function formatPriceDate(p: PriceRecordLike | null | undefined): string {
   return date.toLocaleDateString('tr-TR', {
     day: 'numeric',
     month: 'long',
-    year: 'numeric'
+    year: 'numeric',
+    timeZone: 'Europe/Istanbul'
   });
-}
-
-/**
- * Kaç gün/saat önce güncellendiğine dair metin döner.
- */
-export function getPriceTimeAgoText(p: PriceRecordLike | null | undefined): {
-  timeAgoText: string;
-  daysDiff: number;
-  hoursDiff: number;
-} {
-  const date = priceDate(p);
-  if (!date) {
-    return { timeAgoText: 'Bilinmiyor', daysDiff: 9999, hoursDiff: 99999 };
-  }
-  const now = Date.now();
-  const hoursDiff = Math.max(0, Math.floor((now - date.getTime()) / (1000 * 60 * 60)));
-  const daysDiff = Math.floor(hoursDiff / 24);
-
-  let timeAgoText = 'Bilinmiyor';
-  if (hoursDiff < 1) {
-    timeAgoText = 'Az önce';
-  } else if (hoursDiff < 24) {
-    timeAgoText = `${hoursDiff} saat önce`;
-  } else {
-    timeAgoText = `${daysDiff} gün önce`;
-  }
-
-  return { timeAgoText, daysDiff, hoursDiff };
 }

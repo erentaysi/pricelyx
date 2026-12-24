@@ -1,0 +1,45 @@
+# Piinti web sitesi (Next.js) — Coolify / herhangi bir Docker sunucusu için.
+# Not: Kök dizindeki Dockerfile scraper botu (piinti-brain) içindir; site bu dosyayla build edilir.
+
+FROM node:24-alpine AS deps
+WORKDIR /app
+RUN apk add --no-cache libc6-compat
+COPY package.json package-lock.json ./
+RUN npm ci
+
+FROM node:24-alpine AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+# NEXT_PUBLIC_* değişkenleri build sırasında koda gömülür: Coolify'da "Build Variable" olarak tanımlanmalı.
+ARG NEXT_PUBLIC_SUPABASE_URL
+ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
+ARG NEXT_PUBLIC_SITE_URL=https://www.piinti.com
+ARG NEXT_PUBLIC_GA_ID
+ARG NEXT_PUBLIC_ENABLE_PRICE_ALERTS
+ARG NEXT_PUBLIC_ENABLE_NEW_PRODUCT_LAYOUT
+# Ana sayfa, kampanyalar ve site haritası derlenirken bu anahtarla okur. Yalnız bu geçici aşamada kalır, son imaja geçmez;
+# yine de imajı herkese açık bir kayıt deposuna gönderme (derleme önbelleği dahil).
+ARG SUPABASE_SERVICE_ROLE_KEY
+# SELF_HOSTED: standalone çıktı + yönlendirmeler alan adına (lib/routes.ts)
+ENV SELF_HOSTED=1
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm run build
+
+FROM node:24-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production \
+    SELF_HOSTED=1 \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
+RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
+COPY --from=builder /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+# Zamanlayıcı ve mağaza erişim denemesi (docker-compose.coolify.yml)
+COPY vercel.json ./vercel.json
+COPY deploy ./deploy
+USER nextjs
+EXPOSE 3000
+CMD ["node", "server.js"]

@@ -60,6 +60,9 @@ async function isSafeUrl(targetUrl: string): Promise<boolean> {
   }
 }
 
+// "Robot değilim" sayfası 200 koduyla gelir (Reebok, Lumberjack, InStreet, 23 Aralık 2026): içerik değil, ret (403) sayılır; aşılmaz.
+const CHALLENGE_RE = /<base href="https:\/\/www\.google\.com\/recaptcha\/challengepage\//i;
+
 // Güvenli XML Fetch İşlemi (SSRF, Redirect ve DoS korumalı)
 export async function fetchSecureXml(urlStr: string, redirectCount = 0, maxBytes = MAX_FILE_SIZE): Promise<string> {
   if (redirectCount > MAX_REDIRECTS) {
@@ -120,7 +123,11 @@ export async function fetchSecureXml(urlStr: string, redirectCount = 0, maxBytes
   if (chunksAll[0] === 0x1f && chunksAll[1] === 0x8b) {
     return new TextDecoder('utf-8').decode(gunzipSync(chunksAll, { maxOutputLength: 5 * MAX_FILE_SIZE }));
   }
-  return new TextDecoder('utf-8').decode(chunksAll);
+  const text = new TextDecoder('utf-8').decode(chunksAll);
+  if (CHALLENGE_RE.test(text.slice(0, 2000))) {
+    throw Object.assign(new Error('HTTP Hatası: 403 (robot doğrulama sayfası)'), { status: 403, retryAfter: null });
+  }
+  return text;
 }
 
 /**

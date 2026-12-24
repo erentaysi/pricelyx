@@ -20,6 +20,12 @@ export function reportWeeks(now: number): { last: Week; prev: Week } {
 
 /** Son 28 günde Google'da görünen ürün sayfaları: slug → gösterim (yalnız Search Console okunur). */
 export async function searchedProductSlugs(env: Omit<ReportEnv, 'gaProperty'>, now = Date.now(), fetchImpl: Fetch = fetch): Promise<Map<string, number>> {
+  const pages = await searchedProductPages(env, now, fetchImpl);
+  return new Map(Array.from(pages, ([slug, v]) => [slug, v.impressions]));
+}
+
+/** Aynı liste, ortalama sırayla birlikte (gösterime göre ağırlıklı). */
+export async function searchedProductPages(env: Omit<ReportEnv, 'gaProperty'>, now = Date.now(), fetchImpl: Fetch = fetch): Promise<Map<string, { impressions: number; position: number }>> {
   const post = async (url: string, init: any) => {
     const res = await fetchImpl(url, { cache: 'no-store', signal: AbortSignal.timeout(15_000), method: 'POST', ...init });
     const json = await res.json().catch(() => null);
@@ -33,10 +39,13 @@ export async function searchedProductSlugs(env: Omit<ReportEnv, 'gaProperty'>, n
     headers: { Authorization: `Bearer ${access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ startDate: iso(now - 30 * DAY), endDate: iso(now - 2 * DAY), dimensions: ['page'], rowLimit: 25000 }),
   });
-  const out = new Map<string, number>();
+  const out = new Map<string, { impressions: number; position: number }>();
   for (const r of rows) {
     const slug = /\/urunler\/([^/?#]+)/.exec(r.keys[0])?.[1];
-    if (slug) out.set(slug, (out.get(slug) || 0) + r.impressions);
+    if (!slug) continue;
+    const o = out.get(slug) || { impressions: 0, position: 0 };
+    const impressions = o.impressions + r.impressions;
+    out.set(slug, { impressions, position: impressions ? (o.position * o.impressions + (r.position || 0) * r.impressions) / impressions : 0 });
   }
   return out;
 }

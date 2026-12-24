@@ -1,0 +1,71 @@
+# Coolify: New Resource → Docker Compose, dosya /docker-compose.coolify.yml. Rehber: docs/DEPLOY-COOLIFY.md
+# web    = ziyaretçilerin gördüğü site (alan adı yalnız buna bağlanır)
+# worker = aynı site, dışarı kapalı; mağaza okumaları burada çalışır, siteyi yavaşlatmaz
+# cron   = vercel.json'daki görevleri saatinde çağırır (CRON_ENABLED=1 olana kadar kapalı)
+x-build: &build
+  context: .
+  dockerfile: Dockerfile.web
+  args:
+    NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+    SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+    NEXT_PUBLIC_SITE_URL: https://www.piinti.com
+    NEXT_PUBLIC_GA_ID: ${NEXT_PUBLIC_GA_ID}
+    NEXT_PUBLIC_ENABLE_PRICE_ALERTS: ${NEXT_PUBLIC_ENABLE_PRICE_ALERTS}
+    NEXT_PUBLIC_ENABLE_NEW_PRODUCT_LAYOUT: ${NEXT_PUBLIC_ENABLE_NEW_PRODUCT_LAYOUT}
+
+x-env: &env
+  NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+  NEXT_PUBLIC_SITE_URL: https://www.piinti.com
+  ALERT_FROM_EMAIL: ${ALERT_FROM_EMAIL}
+  ALERT_LINK_SECRET: ${ALERT_LINK_SECRET}
+  ALERT_REPLY_TO: ${ALERT_REPLY_TO}
+  AMAZON_ACCESS_KEY: ${AMAZON_ACCESS_KEY}
+  AMAZON_ASSOCIATE_TAG: ${AMAZON_ASSOCIATE_TAG}
+  AMAZON_REGION: ${AMAZON_REGION}
+  AMAZON_SECRET_KEY: ${AMAZON_SECRET_KEY}
+  APIFY_API_TOKEN: ${APIFY_API_TOKEN}
+  CRON_SECRET: ${CRON_SECRET}
+  DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL}
+  GEMINI_API_KEY: ${GEMINI_API_KEY}
+  GEMINI_MODEL: ${GEMINI_MODEL}
+  GOOGLE_REPORT_CLIENT_ID: ${GOOGLE_REPORT_CLIENT_ID}
+  GOOGLE_REPORT_CLIENT_SECRET: ${GOOGLE_REPORT_CLIENT_SECRET}
+  GOOGLE_REPORT_GA_PROPERTY: ${GOOGLE_REPORT_GA_PROPERTY}
+  GOOGLE_REPORT_REFRESH_TOKEN: ${GOOGLE_REPORT_REFRESH_TOKEN}
+  HEALTH_ALERT_EMAIL: ${HEALTH_ALERT_EMAIL}
+  INGEST_SECRET_KEY: ${INGEST_SECRET_KEY}
+  OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+  RESEND_API_KEY: ${RESEND_API_KEY}
+  SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+  TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+  TELEGRAM_OWNER_CHAT_ID: ${TELEGRAM_OWNER_CHAT_ID}
+  VENDOR_INVITE_CODE: ${VENDOR_INVITE_CODE}
+
+services:
+  web:
+    build: *build
+    environment: *env
+    expose: ["3000"]
+    restart: unless-stopped
+    healthcheck: &health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/robots.txt"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+  worker:
+    build: *build
+    environment: *env
+    expose: ["3000"]
+    restart: unless-stopped
+    mem_limit: 3g
+    healthcheck: *health
+  cron:
+    build: *build
+    command: ["node", "deploy/cron-runner.mjs"]
+    environment:
+      CRON_SECRET: ${CRON_SECRET}
+      CRON_ENABLED: ${CRON_ENABLED:-0}
+    restart: unless-stopped

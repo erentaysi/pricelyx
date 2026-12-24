@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { extractIdFromSlug } from '@/lib/utils';
-import { routes } from '@/lib/routes';
+import { routes, selfOrigin } from '@/lib/routes';
 
 // Eski /urun/<baslik>-<uuid> adresleri -> kalıcı /urunler/<slug>.
 // page.tsx + ISR ile permanentRedirect statik üretimde 200 + meta refresh dönüyordu;
@@ -29,7 +29,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
   return new NextResponse(null, {
     status: 308,
     headers: {
-      Location: new URL(routes.product(product.slug), request.url).toString(),
+      Location: new URL(routes.product(product.slug), selfOrigin(request)).toString(),
       'Cache-Control': REDIRECT_CACHE,
     },
   });
