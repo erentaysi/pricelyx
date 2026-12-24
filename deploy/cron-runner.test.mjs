@@ -17,7 +17,7 @@ test('vercel.json görevleri doğru sayıda çalışır', () => {
   assert.equal(perWeek('/api/cron/uptime'), 7 * 144);
   assert.equal(perWeek('/api/cron/telegram-deals'), 7 * 24);
   assert.equal(perWeek('/api/cron/blog-weekly'), 1);
-  assert.equal(countIn(crons.find((c) => c.path === '/api/cron/refresh-marketplaces').schedule, '2027-01-01T00:00:00Z', 31), 2);
+  assert.equal(countIn(crons.find((c) => c.path === '/api/cron/refresh-marketplaces').schedule, '2027-01-01T00:00:00Z', 31), 4); // 5, 12, 20, 27
   for (const c of crons) assert.ok(countIn(c.schedule, '2027-01-01T00:00:00Z', 31) > 0, c.path);
 });
 

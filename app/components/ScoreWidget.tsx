@@ -66,7 +66,8 @@ export default function ScoreWidget({ productId, hideBestPriceBadge = false }: P
 
   if (loading) {
     return (
-      <div className="bg-white rounded-xl p-5 border border-slate-200 animate-pulse h-40 flex items-center justify-center">
+      // key: dolu kutu ayrı öğe olsun. Aynı öğe dönüşünce tarayıcı bunu sayfa zıplaması sayıyordu (CLS 0,18; Google sınırı 0,1).
+      <div key="loading" className="bg-white rounded-xl p-5 border border-slate-200 animate-pulse h-40 flex items-center justify-center">
         <div className="flex flex-col items-center gap-2">
           <Award className="w-6 h-6 text-slate-300" />
           <span className="text-xs text-slate-400 font-bold">Skor hazırlanıyor…</span>
@@ -79,7 +80,7 @@ export default function ScoreWidget({ productId, hideBestPriceBadge = false }: P
   const badges = data.badges.filter((b) => !(hideBestPriceBadge && b.type === 'best_price'));
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+    <div key="score" className="bg-white rounded-xl border border-slate-200 overflow-hidden">
       {/* Header */}
       <div className="p-4 flex items-center justify-between border-b border-slate-100">
         <div className="flex items-center gap-3">

@@ -5,7 +5,8 @@ import { routes } from '@/lib/routes';
 import Link from 'next/link';
 import PriceHistoryChart from '@/app/components/PriceHistoryChart';
 import dynamic from 'next/dynamic';
-const PriceAlertModal = dynamic(() => import('@/app/components/PriceAlertModal'), { ssr: false });
+// Sunucuda da çizilir: sonradan eklenince altındaki her şeyi aşağı itiyordu.
+const PriceAlertModal = dynamic(() => import('@/app/components/PriceAlertModal'));
 import MiniProductRow from '@/app/components/MiniProductRow';
 import ReviewSummary from '@/app/components/ReviewSummary';
 import PriceBadges from '@/app/components/PriceBadges';
