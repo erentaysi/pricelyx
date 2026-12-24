@@ -33,15 +33,20 @@ export function asBarcode(q: string | undefined): string | null {
  */
 export function applySearchTokens<Q extends { ilike: Function; filter: Function }>(query: Q, tokens: string[], ordered = false): Q {
   let q: any = query;
-  tokens.forEach((t, i) => {
+  for (const f of tokenFilters(tokens, ordered)) q = f.like ? q.ilike('search_norm', f.like) : q.filter('search_norm', 'imatch', f.regex);
+  return q;
+}
+
+/** Her kelimenin search_norm koşulu: düzenli ifade ya da ilike kalıbı (search_products fonksiyonu da bunları alır). */
+export function tokenFilters(tokens: string[], ordered = false): { regex?: string; like?: string }[] {
+  return tokens.map((t, i) => {
     const prev = ordered ? tokens[i - 1] : undefined;
     // Önceki kelimeyle sınırı harf/rakam geçişi: "dst|7510", "1000|xm5"
     const joined = prev && /[a-z]$/.test(prev) !== /^[a-z]/.test(t) ? `|${prev}${t}` : '';
     // 3 harften kısa kod ("s8") her yerde aranırsa dizin işe yaramaz ve sorgu zaman aşımına düşer: kelime başında aranır.
     const code = /[a-z]/.test(t) && /\d/.test(t) && t.length > 3;
-    q = code ? q.ilike('search_norm', `%${t}%`) : q.filter('search_norm', 'imatch', `\\m${t}${joined}`);
+    return code ? { like: `%${t}%` } : { regex: `\\m${t}${joined}` };
   });
-  return q;
 }
 
 type RankRow = { store_count?: number | null; best_price?: number | string | null; created_at?: string | null };

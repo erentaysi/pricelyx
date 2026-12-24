@@ -12,7 +12,7 @@ import { generateProductSlug } from "@/lib/utils";
 import { routes, SITE_URL } from "@/lib/routes";
 import { brandSlug } from "@/lib/brands";
 import { withTimeoutRetry } from "@/lib/db-retry";
-import { searchTokens, asBarcode, applySearchTokens, rankRows, RANK_LIMIT } from "@/lib/search";
+import { searchTokens, asBarcode, applySearchTokens, tokenFilters, rankRows, RANK_LIMIT } from "@/lib/search";
 import { correctTokens, isCommonWord } from "@/lib/search-correct";
 import { redirect } from "next/navigation";
 
@@ -155,8 +155,33 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
 
   // Arama iki adımdır: önce sıradaki kimlikler ve sayı, sonra yalnız onların ayrıntısı. Tek sorguda sıralama, fiyat ve
   // nadir kelime birleşince veritabanı bütün ürünleri tarayıp 3 sn sınırına takılıyordu ("nayk", 22 Aralık 2026).
+  // Eşleşmeyi tek geçişte sıralayıp sayan veritabanı fonksiyonu (20261224120000_search_products.sql).
+  // Hata verirse ya da sayfa sonuçların dışındaysa null: aşağıdaki sorgularla aranır.
+  const searchOnce = async (toks: string[]): Promise<any> => {
+    const f = tokenFilters(toks, true);
+    const { data, error }: any = await withTimeoutRetry(() => supabase.rpc('search_products', {
+      p_regex: f.flatMap((x) => x.regex ?? []), p_like: f.flatMap((x) => x.like ?? []),
+      p_cats: catRow ? catRow.ids : null, p_brands: brandRows?.length ? brandRows.map((b: any) => b.id) : null,
+      p_min: minPrice || null, p_max: maxPrice || null, p_min_stores: multi === '3' ? 3 : multi ? 2 : null,
+      p_sort: sort, p_limit: pageSize, p_offset: from,
+    }).abortSignal(AbortSignal.timeout(9000)));
+    if (error) { console.error('[UrunlerPage] search_products:', error.message); return null; }
+    if (!data.length && from > 0) return null;
+    return { data, error: null, count: data.length ? Number(data[0].total) : 0 };
+  };
   const search = async (toks: string[]): Promise<any> => {
     if (!toks.length || storeId) return withTimeoutRetry(() => buildQuery(undefined, toks));
+    const found = (await searchOnce(toks)) ?? (await searchSteps(toks));
+    if (found.error || !found.data?.length) return found;
+    const ids = found.data.map((r: any) => r.id);
+    const [res, history]: any[] = await Promise.all([withTimeoutRetry(() => buildQuery(ids, toks, false, true)), readHistory(ids)]);
+    earlyHistory = { ids: new Set(ids), result: history };
+    // Sıra arama adımından gelir (eşit ürünlerde ayrıntı sorgusu başka sıralayabilir)
+    const at = new Map<string, number>(ids.map((id: string, i: number) => [id, i] as [string, number]));
+    return { ...res, data: res.data?.sort((a: any, b: any) => at.get(a.id)! - at.get(b.id)!), count: found.count };
+  };
+  // Fonksiyonsuz yedek yol
+  const searchSteps = async (toks: string[]): Promise<any> => {
     // Tek ve yaygın kelime ("puma"): eşleşme RANK_LIMIT'i kesin aşar, az eşleşme denemesi boşa bekletir, atlanır.
     const wide = toks.length === 1 && !cat && !brand && !minPrice && !maxPrice && !multi && isCommonWord(toks[0], RANK_LIMIT * 1.5);
     const few: any = wide ? null : await withTimeoutRetry(() => buildQuery(undefined, toks, true, false, true));
@@ -173,11 +198,7 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
       // Sayım alınamazsa sonuçlar yine gösterilir; bilinen en az eşleşme sayısı yazılır.
       found = { ...rows, count: total.count ?? few?.data?.length ?? rows.data?.length ?? null };
     }
-    if (found.error || !found.data?.length) return found;
-    const ids = found.data.map((r: any) => r.id);
-    const [res, history]: any[] = await Promise.all([withTimeoutRetry(() => buildQuery(ids, toks, false, true)), readHistory(ids)]);
-    earlyHistory = { ids: new Set(ids), result: history };
-    return { ...res, count: found.count };
+    return found;
   };
 
   // Bilinmeyen kategori/marka ya da bulunamayan barkod: sorgu atılmaz, boş liste gösterilir
