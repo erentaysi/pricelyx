@@ -13,7 +13,7 @@ import { routes, SITE_URL } from "@/lib/routes";
 import { brandSlug } from "@/lib/brands";
 import { withTimeoutRetry } from "@/lib/db-retry";
 import { searchTokens, asBarcode, applySearchTokens, rankRows, RANK_LIMIT } from "@/lib/search";
-import { correctTokens } from "@/lib/search-correct";
+import { correctTokens, isCommonWord } from "@/lib/search-correct";
 import { redirect } from "next/navigation";
 
 export const dynamic = 'force-dynamic';
@@ -110,13 +110,13 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
   // Arama: her kelime ayrı aranır, Türkçe karakter ve noktalama yok sayılır (products.search_norm, lib/search.ts).
   const tokens = q ? searchTokens(q) : [];
 
-  const buildQuery = (ids?: string[], toks: string[] = tokens, idsOnly = false, byIds = false, unsorted = false) => {
+  const buildQuery = (ids?: string[], toks: string[] = tokens, idsOnly = false, byIds = false, unsorted = false, countOnly = false) => {
     let query = supabase.from('products').select(idsOnly ? 'id, store_count, best_price, created_at' : `
     *,
     brands(name),
     categories${cat ? '' : '!inner'}(name, slug),
     product_prices!inner(price, vendor_id, last_updated_at, updated_at, vendors(id, name, blocked_since))${storeId ? ', sv:product_prices!inner(vendor_id)' : ''}
-  `, unsorted ? {} : { count: q ? 'exact' : 'estimated' }).is('canonical_id', null) as any; // kopya ürünler ve linksiz fiyatlar listelenmez
+  `, countOnly ? { count: 'exact', head: true } : unsorted || idsOnly ? {} : { count: q ? 'exact' : 'estimated' }).is('canonical_id', null) as any; // kopya ürünler ve linksiz fiyatlar listelenmez
     if (!idsOnly) query = query.neq('product_prices.product_url', '');
 
     // Önerilen: önce daha çok mağazada güncel fiyatı olanlar, sonra ucuz olan; fiyata göre sıralamada fiyatsızlar dışarıda.
@@ -140,20 +140,43 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
     if (storeId) query = query.eq('sv.vendor_id', storeId).neq('sv.product_url', '')
       .gte('sv.last_updated_at', new Date(Date.now() - 30 * 864e5).toISOString());
     // Veritabanı yavaşken (kota dolu) 30 sn bekleyip 504 vermek yerine 9 sn'de vazgeçip hata mesajı gösterilir.
-    return (byIds ? query : unsorted ? query.limit(RANK_LIMIT) : query.range(from, to)).abortSignal(AbortSignal.timeout(9000));
+    return (byIds || countOnly ? query : unsorted ? query.limit(RANK_LIMIT) : query.range(from, to)).abortSignal(AbortSignal.timeout(9000));
   };
+
+  // Kartlardaki fiyat yorumu için son 30 günün geçmişi. Aramada ürün ayrıntısıyla aynı anda okunur.
+  const readHistory = (ids: string[]) => supabase
+    .from('price_history')
+    .select('product_id, vendor_id, price, recorded_at')
+    .in('product_id', ids)
+    .gte('recorded_at', new Date(Date.now() - 30 * 864e5).toISOString())
+    .order('recorded_at', { ascending: false })
+    .abortSignal(AbortSignal.timeout(5000));
+  let earlyHistory: { ids: Set<string>; result: any } | null = null;
 
   // Arama iki adımdır: önce sıradaki kimlikler ve sayı, sonra yalnız onların ayrıntısı. Tek sorguda sıralama, fiyat ve
   // nadir kelime birleşince veritabanı bütün ürünleri tarayıp 3 sn sınırına takılıyordu ("nayk", 22 Aralık 2026).
   const search = async (toks: string[]): Promise<any> => {
     if (!toks.length || storeId) return withTimeoutRetry(() => buildQuery(undefined, toks));
-    const few: any = await withTimeoutRetry(() => buildQuery(undefined, toks, true, false, true));
+    // Tek ve yaygın kelime ("puma"): eşleşme RANK_LIMIT'i kesin aşar, az eşleşme denemesi boşa bekletir, atlanır.
+    const wide = toks.length === 1 && !cat && !brand && !minPrice && !maxPrice && !multi && isCommonWord(toks[0], RANK_LIMIT * 1.5);
+    const few: any = wide ? null : await withTimeoutRetry(() => buildQuery(undefined, toks, true, false, true));
     // Az eşleşme: hepsi geldi, sıralama ve sayfa burada. Çok eşleşme: veritabanı sıralama dizininden hızlıca verir.
-    const found: any = !few.error && few.data.length < RANK_LIMIT
-      ? { data: rankRows(few.data as any[], sort).slice(from, to + 1), error: null, count: few.data.length }
-      : await withTimeoutRetry(() => buildQuery(undefined, toks, true));
+    let found: any;
+    if (few && !few.error && few.data.length < RANK_LIMIT) {
+      found = { data: rankRows(few.data as any[], sort).slice(from, to + 1), error: null, count: few.data.length };
+    } else {
+      // Sıralı sayfa ile toplam sayı ayrı sorgularda, aynı anda: tek sorguda art arda çalışıp süreleri toplanıyordu (24 Aralık 2026).
+      const [rows, total]: any[] = await Promise.all([
+        withTimeoutRetry(() => buildQuery(undefined, toks, true)),
+        withTimeoutRetry(() => buildQuery(undefined, toks, true, false, true, true)),
+      ]);
+      // Sayım alınamazsa sonuçlar yine gösterilir; bilinen en az eşleşme sayısı yazılır.
+      found = { ...rows, count: total.count ?? few?.data?.length ?? rows.data?.length ?? null };
+    }
     if (found.error || !found.data?.length) return found;
-    const res: any = await withTimeoutRetry(() => buildQuery(found.data.map((r: any) => r.id), toks, false, true));
+    const ids = found.data.map((r: any) => r.id);
+    const [res, history]: any[] = await Promise.all([withTimeoutRetry(() => buildQuery(ids, toks, false, true)), readHistory(ids)]);
+    earlyHistory = { ids: new Set(ids), result: history };
     return { ...res, count: found.count };
   };
 
@@ -237,15 +260,10 @@ export default async function UrunlerPage({ searchParams }: { searchParams: { _u
   // Sayfadaki ürünler için son 30 günlük fiyat geçmişini ayrı hafif sorguyla çek
   if (filteredProducts.length > 0) {
     const productIds = filteredProducts.map((p: any) => p.id);
-    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-
-    const { data: historyData, error: historyErr } = await supabase
-      .from('price_history')
-      .select('product_id, vendor_id, price, recorded_at')
-      .in('product_id', productIds)
-      .gte('recorded_at', thirtyDaysAgo)
-      .order('recorded_at', { ascending: false })
-      .abortSignal(AbortSignal.timeout(5000));
+    const early = earlyHistory as { ids: Set<string>; result: any } | null;
+    const { data: historyData, error: historyErr } = early && productIds.every((id: string) => early.ids.has(id))
+      ? early.result
+      : await readHistory(productIds);
 
     if (historyErr) {
       console.error('[UrunlerPage] Fiyat geçmişi yüklenirken hata:', historyErr);
