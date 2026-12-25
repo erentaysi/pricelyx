@@ -13,8 +13,9 @@ import ServiceWorkerRegister from './components/ServiceWorkerRegister';
 import { Suspense } from 'react';
 import { SITE_URL } from '@/lib/routes';
 import { generateSeoSlug } from '@/lib/utils';
+import { getOpenStoreSlugs } from '@/lib/stores';
 
-// Sabit liste: alt kısım her sayfada var, veritabanına gitmesin. Tamamı /magaza sayfasında.
+// Öne çıkan mağazalar; sayfası kapalı olan (engelli, ürünsüz) gösterilmez. Tamamı /magaza sayfasında.
 const FOOTER_STORES = ['Hepsiburada', 'Trendyol', 'Teknosa', 'Vatan Bilgisayar', 'Turkcell', 'D&R', 'Karaca', 'Gratis', 'Rossmann', 'Koçtaş', 'English Home', 'Sportive', 'Puma', 'itopya', 'Troy', 'Boyner', 'IKEA', 'Beymen'];
 
 export const metadata: Metadata = {
@@ -84,7 +85,9 @@ export default function RootLayout({
 }
 
 
-function Footer() {
+async function Footer() {
+  const open = await getOpenStoreSlugs().catch(() => null); // okunamazsa liste olduğu gibi kalır
+  const stores = FOOTER_STORES.map((name) => ({ name, slug: generateSeoSlug(name) })).filter((s) => !open || open.includes(s.slug));
   const col = 'text-[13px] text-slate-600 hover:text-primary transition-colors';
   return (
     <footer className="bg-white border-t border-slate-200">
@@ -141,8 +144,8 @@ function Footer() {
         <nav aria-label="Mağazalar" className="mt-8">
           <h2 className="text-sm font-bold text-slate-900 mb-3">Mağazalar</h2>
           <ul className="flex flex-wrap gap-x-5 gap-y-2">
-            {FOOTER_STORES.map((name) => (
-              <li key={name}><Link href={`/magaza/${generateSeoSlug(name)}`} prefetch={false} className={col}>{name}</Link></li>
+            {stores.map(({ name, slug }) => (
+              <li key={slug}><Link href={`/magaza/${slug}`} prefetch={false} className={col}>{name}</Link></li>
             ))}
             <li><Link href="/magaza" prefetch={false} className={col}>Tüm mağazalar</Link></li>
           </ul>

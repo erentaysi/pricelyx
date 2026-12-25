@@ -54,6 +54,11 @@ export function isPriceStale(
 /** Engellendiğimiz mağazanın fiyatı en fazla bu kadar günlük olabilir (SQL: refresh_product_offer ile aynı). */
 export const BLOCKED_VENDOR_MAX_AGE_DAYS = 7;
 
+/** Mağaza sayfası gizlensin mi? Kısa engelde açık kalır; engel 7 günü geçince kapanır (SQL: piinti_refresh_store_stats, store_products). */
+export function isVendorHidden(blockedSince: string | null | undefined, now: number = Date.now()): boolean {
+  return !!blockedSince && now - Date.parse(blockedSince) >= BLOCKED_VENDOR_MAX_AGE_DAYS * 864e5;
+}
+
 export const AMAZON_PRICE_MAX_AGE_DAYS = 1;
 
 /** Fiyat satırı Amazon'a mı ait? (mağaza adı ya da link) */
