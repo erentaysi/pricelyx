@@ -40,7 +40,9 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 // Servisteki mağaza adı -> vendors.id. Listede olmayan (Evkur vb.) ve Amazon atlanır.
 // Hepsiburada YOK: servisin Hepsiburada fiyatı canlı sayfadan %25-45 düşük çıktı (15 Aralık 2026, 3 örneğin 3'ü:
 // XB7151/07 7.719 / gerçek 12.250, XB7150/07 7.169 / 9.499, HX6859/29 2.399 / 4.459) ve Telegram'a sahte indirim düştü.
-// MediaMarkt, Teknosa, Trendyol ve Vatan örnekleri canlıyla aynı ya da çok yakın.
+// MediaMarkt, Teknosa ve Trendyol örnekleri canlıyla aynı ya da çok yakın.
+// Vatan'da servisin fiyatı eski kalıyor (26 Aralık 2026: 33 kaydın 13'ü yanlış, 5'i tükenmiş; EP2331/10 20.699 / gerçek 12.999):
+// Vatan'ın yalnız linki servisten, fiyatı ve stoğu kendi sayfasından alınır. Sayfa okunamazsa hiçbir şey yazılmaz.
 const STORES = { 'MediaMarkt - TR': 5, 'Vatan - TR': 6, 'Teknosa - TR': 8, 'Trendyol - TR': 2 };
 const STORE_HOSTS = { 5: 'mediamarkt.com.tr', 6: 'vatanbilgisayar.com', 8: 'teknosa.com', 2: 'trendyol.com' };
 const CODE_RE = /\b([A-Z]{2,3}\d{3,5}[A-Z]?)\/(\d{2})\b/;
@@ -69,6 +71,19 @@ async function resolveBuyUrl(buyURL) {
   await sleep(300);
   if (loc) linkCache[buyURL] = loc;
   return loc;
+}
+
+/** Vatan ürün sayfası -> { price, inStock }; sayfa açılmaz, kod uyuşmaz ya da stok belirsizse null. */
+async function vatanOffer(url, code) {
+  const r = await fetch(url, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) return null;
+  const html = await r.text();
+  const price = Number(html.match(/"ProductPrice":"([\d.]+)"/)?.[1]);
+  const live = /schema\.org\/(InStock|InStoreOnly)/.test(html);
+  const soldOut = /data-value="Tükendi"/.test(html);
+  await sleep(400);
+  if (!(price > 0) || live === soldOut || !html.includes(code)) return null;
+  return { price, inStock: live };
 }
 
 async function wtb(code) {
@@ -117,14 +132,29 @@ for (const p of products) {
     const loc = await resolveBuyUrl(o.buyURL).catch(() => null);
     const url = loc && cleanStoreUrl(loc);
     if (!url || !url.includes(STORE_HOSTS[vendorId])) { console.log(`  ${o.name}: link açılmadı (${loc})`); stats.skipped++; continue; }
+    let price = o.price;
+    if (vendorId === 6) {
+      const page = await vatanOffer(url, p.code).catch(() => null);
+      if (!page) { console.log(`  ${o.name}: sayfa okunamadı, yazılmadı`); stats.skipped++; continue; }
+      if (!page.inStock) {
+        console.log(`  ${o.name}: sayfada tükenmiş`);
+        if (WRITE) {
+          const { error } = await sb.from('product_prices').update({ in_stock: false }).eq('product_id', p.id).eq('vendor_id', vendorId).eq('product_url', url);
+          if (error) console.log(`  HATA ${error.message}`);
+        }
+        stats.skipped++;
+        continue;
+      }
+      price = page.price;
+    }
     stats.stores++;
     let res = '';
     if (WRITE) {
-      const r = await upsertPriceAndHistory(sb, p.id, vendorId, o.price, url, true);
+      const r = await upsertPriceAndHistory(sb, p.id, vendorId, price, url, true);
       res = r.success ? (r.skipped || (r.unchanged ? 'aynı' : 'yazıldı')) : `HATA ${r.error}`;
       if (r.success && !r.skipped && !r.unchanged) stats.written++;
     }
-    console.log(`  ${o.name.padEnd(16)} ${String(o.price).padStart(8)} TL  ${url}  ${res}`);
+    console.log(`  ${o.name.padEnd(16)} ${String(price).padStart(8)} TL  ${url}  ${res}`);
   }
   if (args.amazon && amazon?.inStock) {
     const loc = await resolveBuyUrl(amazon.buyURL).catch(() => null);
