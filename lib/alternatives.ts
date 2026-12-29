@@ -63,11 +63,12 @@ export async function alternativesFor(
   const words = kindWords(product.title, brand);
   if (product.category_id == null || !words.length) return [];
   const since = new Date(Date.now() - STALE_PRICE_THRESHOLD_DAYS * 86_400_000).toISOString();
+  // İki adım: önce fiyat tablosuna dokunmadan adaylar, sonra yalnız seçilenlerin fiyatları. Tek sorguda sıralamadan önce
+  // kategorideki bütün adayların fiyatları okunuyordu: sorgu ~1 sn sürüp veritabanını doldurdu, sayfalar 504 verdi (29 Aralık 2026).
   const base = () => {
-    let q = supabase.from('products').select(CARD_FIELDS)
-      .eq('category_id', product.category_id).is('canonical_id', null).neq('id', product.id)
-      .not('best_price', 'is', null).not('slug', 'is', null).not('image_url', 'is', null)
-      .neq('product_prices.product_url', '').eq('product_prices.in_stock', true).gte('product_prices.last_updated_at', since);
+    let q = supabase.from('products').select('id, title, brand_id, best_price, store_count')
+      .eq('category_id', product.category_id).is('canonical_id', null).neq('id', product.id).gt('store_count', 0)
+      .not('best_price', 'is', null).not('slug', 'is', null).not('image_url', 'is', null);
     if (price > 0) q = q.gte('best_price', price * 0.4).lte('best_price', price * 2.5);
     return q;
   };
@@ -77,8 +78,10 @@ export async function alternativesFor(
     words.length > 1 ? byWords(words.slice(-2)) : null,
     product.brand_id != null ? base().eq('brand_id', product.brand_id).order('store_count', { ascending: false }).order('id').limit(60) : null,
   ]);
-  const rows = results.flatMap((r) => r?.data || [])
-    .map((p: any) => ({ ...p, product_prices: p.product_prices.filter((x: any) => !isPriceStale(x)) }))
-    .filter((p: any) => p.product_prices.length > 0);
-  return rankAlternatives({ ...product }, brand, rows, price);
+  const ranked = rankAlternatives({ ...product }, brand, results.flatMap((r): Item[] => r?.data || []), price, 20);
+  if (!ranked.length) return [];
+  const { data } = await supabase.from('products').select(CARD_FIELDS).in('id', ranked.map((r) => r.id))
+    .neq('product_prices.product_url', '').eq('product_prices.in_stock', true).gte('product_prices.last_updated_at', since);
+  const cards = new Map((data || []).map((p: any) => [p.id, { ...p, product_prices: p.product_prices.filter((x: any) => !isPriceStale(x)) }]));
+  return ranked.map((r) => cards.get(r.id)).filter((p) => p && p.product_prices.length > 0).slice(0, 5);
 }

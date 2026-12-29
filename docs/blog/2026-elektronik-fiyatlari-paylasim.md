@@ -2,7 +2,7 @@
 
 Yazı: https://www.piinti.com/blog/2026-elektronik-fiyatlari-laptoplar-pahalandi (yayında)
 
-Rakamlar 23 Aralık 2026’da veritabanından yeniden hesaplandı, tutuyor. Paylaşım: 28–29 Aralık akşamı.
+Rakamlar 29 Aralık 2026’da veritabanından yeniden hesaplandı, tutuyor (yazıdan sonra başka karta birleştirilen ürünler dahil sayılınca laptop 180/168/3). Paylaşım: 28–29 Aralık akşamı.
 
 Kural: Her sitede önce kuralları okuyun. Technopat ve DonanımHaber'de reklam/link paylaşımı genelde "Haberler" ya da "Genel Sohbet" gibi bölümlerde ve yalnız içerik değerliyse kabul görür. Linki başa değil sona koyun, veriyi mesajın içinde verin.
 
