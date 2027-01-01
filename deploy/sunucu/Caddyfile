@@ -1,0 +1,13 @@
+# SITE_ADDRESS=:80 iken deneme (sertifikasız), www.piinti.com iken otomatik HTTPS.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+	# Vercel güvenlik duvarındaki engellerin aynısı (30 Ara 2026)
+	@engelli header_regexp User-Agent (?i)(ExaSearchBot|PerplexityBot|Macintosh.*Edg/148\.0\.0\.0)
+	respond @engelli 403
+	reverse_proxy web:3000
+}
+
+# Denemede kapalı; geçişte APEX_ADDRESS=piinti.com (erken açılırsa sertifika denemeleri boşa gider)
+{$APEX_ADDRESS:http://kapali.invalid} {
+	redir https://www.piinti.com{uri} permanent
+}

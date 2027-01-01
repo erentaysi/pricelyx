@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 /** @type {import('next').NextConfig} */
 
 // Güvenlik başlıkları burada (middleware yerine): her istekte fonksiyon çalıştırmadan, CPU harcamadan eklenir.
@@ -15,6 +17,8 @@ const securityHeaders = [
 const nextConfig = {
   // Kendi sunucumuz (Dockerfile.web): küçük, tek başına çalışan çıktı. Vercel'de kapalı.
   output: process.env.SELF_HOSTED === '1' ? 'standalone' : undefined,
+  // Dolan sayfa eski 404 koduyla kalmasın (deploy/cache-handler.cjs). Vercel kendi önbelleğini kullanır.
+  cacheHandler: process.env.SELF_HOSTED === '1' ? fileURLToPath(new URL('./deploy/cache-handler.cjs', import.meta.url)) : undefined,
   images: {
     unoptimized: true,
     remotePatterns: [

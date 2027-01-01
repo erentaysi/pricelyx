@@ -63,6 +63,17 @@ async function isSafeUrl(targetUrl: string): Promise<boolean> {
 // "Robot değilim" sayfası 200 koduyla gelir (Reebok, Lumberjack, InStreet, 23 Aralık 2026): içerik değil, ret (403) sayılır; aşılmaz.
 const CHALLENGE_RE = /<base href="https:\/\/www\.google\.com\/recaptcha\/challengepage\//i;
 
+// Kendi sunucumuzun IP'sini reddeden ama Supabase'den açılan mağazalar (STORE_READER_HOSTS, virgülle): sayfa
+// supabase/functions/sayfa-oku üzerinden okunur. Yanıt kodu aynen gelir, mağaza reddederse okuma yine durur.
+function storeRequest(urlStr: string): { url: string; headers: Record<string, string> } {
+  const headers: Record<string, string> = { 'User-Agent': 'PiintiBot/1.0 (+https://piinti.com)' };
+  const hosts = (process.env.STORE_READER_HOSTS || '').split(',').map((h) => h.trim()).filter(Boolean);
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!base || !key || !hosts.includes(new URL(urlStr).host)) return { url: urlStr, headers };
+  return { url: `${base}/functions/v1/sayfa-oku?url=${encodeURIComponent(urlStr)}`, headers: { ...headers, authorization: `Bearer ${key}` } };
+}
+
 // Güvenli XML Fetch İşlemi (SSRF, Redirect ve DoS korumalı)
 export async function fetchSecureXml(urlStr: string, redirectCount = 0, maxBytes = MAX_FILE_SIZE): Promise<string> {
   if (redirectCount > MAX_REDIRECTS) {
@@ -75,7 +86,8 @@ export async function fetchSecureXml(urlStr: string, redirectCount = 0, maxBytes
   }
 
   // Yönlendirmeleri manuel kontrol et ki her adımda IP testi yapılabilsin
-  const response = await fetch(urlStr, { redirect: 'manual', signal: AbortSignal.timeout(60_000), headers: { 'User-Agent': 'PiintiBot/1.0 (+https://piinti.com)' } });
+  const target = storeRequest(urlStr);
+  const response = await fetch(target.url, { redirect: 'manual', signal: AbortSignal.timeout(60_000), headers: target.headers });
 
   // Yönlendirme (301, 302, 303, 307, 308) yakalama
   if (response.status >= 300 && response.status < 400) {

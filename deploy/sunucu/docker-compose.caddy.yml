@@ -1,0 +1,16 @@
+# docker-compose.coolify.yml ile birlikte: panel (Coolify) olmadan, HTTPS'i Caddy sağlar.
+# docker compose -f docker-compose.coolify.yml -f deploy/sunucu/docker-compose.caddy.yml up -d --build
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80} # denemede :80; geçişte "www.piinti.com"
+      APEX_ADDRESS: ${APEX_ADDRESS:-http://kapali.invalid} # geçişte "piinti.com"
+    volumes:
+      - ./deploy/sunucu/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [web]
+volumes:
+  caddy_data:

@@ -18,6 +18,9 @@ const MAX_SHOPIFY_ROUNDS = 8;
 // Aynı mağazaya aynı anda tek şerit gider; farklı mağazalar paralel ilerler.
 const LANES = 4;
 
+// Bu sunucuyu reddeden, GitHub'dan okunan mağazalar (.github/workflows/magaza_oku.yml): burada sıraya girmez.
+const SKIP_VENDORS = new Set((process.env.SYNC_SKIP_VENDORS || '').split(',').map(Number).filter(Boolean));
+
 async function notifyDiscord(message: string) {
   const webhookUrl = process.env.DISCORD_WEBHOOK_URL;
   if (!webhookUrl) return;
@@ -147,7 +150,7 @@ async function startNextShopify(request: Request, authHeader: string, afterId: n
     .or('source_type.in.(shopify,sitemap),and(source_type.eq.xml,max_rounds.not.is.null)')
     .gt('id', afterId)
     .order('id');
-  const data = (all || []).filter((v) => v.id % LANES === lane).slice(0, 1);
+  const data = (all || []).filter((v) => v.id % LANES === lane && !SKIP_VENDORS.has(v.id)).slice(0, 1);
   if (!data[0]) return null;
   const ok = await handoff(`${internalOrigin(request)}/api/cron/sync-xml?vendor=${data[0].id}&chain=1`, authHeader);
   return { vendorId: data[0].id, started: ok };
@@ -159,14 +162,15 @@ async function continueShopify(request: Request, authHeader: string, vendorId: n
 }
 
 async function dispatch(request: Request, authHeader: string) {
-  const { data: vendors, error } = await supabase
+  const { data: approved, error } = await supabase
     .from('vendors')
     .select('id, name')
     .eq('status', 'approved')
     .eq('source_type', 'xml')
     .is('max_rounds', null) // büyük feed'ler şeritlerde, turlu çalışır
     .not('xml_feed_url', 'is', null);
-  if (error || !vendors) return NextResponse.json({ error: 'Satıcılar çekilemedi.' }, { status: 500 });
+  if (error || !approved) return NextResponse.json({ error: 'Satıcılar çekilemedi.' }, { status: 500 });
+  const vendors = approved.filter((v) => !SKIP_VENDORS.has(v.id));
 
   const origin = internalOrigin(request);
   // Her şeridin ilk mağazası başlatılır (başladığı doğrulanır); her adım bitince sıradakini kendisi başlatır.

@@ -1,0 +1,37 @@
+name: Mağaza Okuma (GitHub)
+
+# Yeni sunucuyu reddeden (403) ama GitHub'dan açılan mağazalar: Evofone 55, Luxell 56, Kumtel 60, Gözde Spor 73 (31 Aralık 2026).
+# Sunucu bunları SYNC_SKIP_VENDORS ile atlar; mağaza eklenir ya da çıkarılırsa docker-compose.coolify.yml da değişmeli.
+on:
+  schedule:
+    - cron: '10 4 * * *' # 07:10 TR
+    - cron: '10 16 * * *' # 19:10 TR
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: magaza-oku
+  cancel-in-progress: false
+
+jobs:
+  oku:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Read stores and write prices
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/feeds/magaza-oku.mjs 55 56 60 73

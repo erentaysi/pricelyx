@@ -47,3 +47,9 @@ Site alan adı değişene kadar Vercel'de çalışmaya devam eder. Ters giden bi
 - Disk: üretilen sayfalar konteynerde birikir, her yayında sıfırlanır. Haftada bir doluluğa bak; %80'i geçerse yeniden yayınla.
 - Güvenlik güncellemeleri artık bizde: Ubuntu otomatik güncellemesi açık olsun, SSH parolayla değil anahtarla olsun, 8000 portu herkese açık kalmasın.
 - Sunucu tek: kapanırsa site de kapanır. GitHub'daki `uptime.yml` dışarıdan bakıp Telegram'a yazmaya devam eder.
+
+## Panelsiz yol (30 Aralık 2026, önerilen)
+Coolify paneli olmadan aynı üç parça, HTTPS için Caddy. Dosyalar `deploy/sunucu/`. Kod sunucuya SSH ile kopyalanır: GitHub'a push ve Vercel yayını gerekmez.
+1. `kur.sh` (root, bir kez) → 2. çalışma klasörünü `/opt/piinti`'ye kopyala, `.env` yaz (`CRON_ENABLED=0`, `chmod 600`) → 3. `docker compose -f docker-compose.coolify.yml -f deploy/sunucu/docker-compose.caddy.yml up -d --build` → 4. `docker compose ... exec web node deploy/check-stores.mjs` → 5. sunucu IP'siyle sayfaları dene.
+Geçiş: `SITE_ADDRESS=www.piinti.com`, `APEX_ADDRESS=piinti.com`, DNS (Hostinger) → sunucu IP'si, Vercel Cron kapalı, sonra `CRON_ENABLED=1`. DNS'e geçmeden mağaza testi temiz olmalı.
+Eksik ayarlar: terminalde `node deploy/sunucu/ayar-gonder.mjs`. Vercel gizli (Secret) ayarları geri vermez; Telegram ve Resend değerlerini betik sorar, ekranda göstermez.
